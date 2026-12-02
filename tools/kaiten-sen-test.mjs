@@ -54,8 +54,8 @@ async function page(w, h) {
       if (!__poly._parts.length) return 'の線が描かれていない（画面の外）';
       const box = __poly._path.getBoundingClientRect(), mc = map.getContainer().getBoundingClientRect(), c0 = map.getSize().divideBy(2);
       const ps = __poly.getLatLngs()[0].map(ll => { const p = map.latLngToContainerPoint(ll); return map._kmRad ? c0.add(rotPt(p.subtract(c0), map._kmRad)) : p; });
-      const xs = ps.map(p => p.x + mc.left), ys = ps.map(p => p.y + mc.top), w = __poly.options.weight / 2;
-      const d = [box.left - (Math.min(...xs) - w), box.right - (Math.max(...xs) + w), box.top - (Math.min(...ys) - w), box.bottom - (Math.max(...ys) + w)];
+      const xs = ps.map(p => p.x + mc.left), ys = ps.map(p => p.y + mc.top);
+      const d = [box.left - Math.min(...xs), box.right - Math.max(...xs), box.top - Math.min(...ys), box.bottom - Math.max(...ys)]; // getBoundingClientRect は線の太さをふくまない
       return Math.round(Math.max(...d.map(Math.abs)) * 10) / 10;
     };
     window.__gaps = () => ({ svg: __gap(__svg), canvas: __gap(dotRenderer), line: __lineGap() });
@@ -63,7 +63,7 @@ async function page(w, h) {
   return { pg, ctx, errs };
 }
 const TOL = 2; // 画面の点で2つまでは、丸めの差として許す
-const LINE_TOL = 3; // 線そのもの：線の点は1ドット単位に丸めて描き、線の太さもあるので、回していない Leaflet 本来の描き方でも2ドットほどの差が出る
+const LINE_TOL = 2; // 線そのもの：線の点は1ドット単位に丸めて描くので、1ドットほどの差は出る（外わくは線の太さをふくまない値でくらべる）
 const check = (name, g) => { ok(g.svg <= TOL, name + '：区域の線（SVG）の描く面', g); ok(g.canvas <= TOL, name + '：家の点など（canvas）の描く面', g); ok(typeof g.line === 'number' && g.line <= LINE_TOL, name + '：区域の線そのものの位置', g); };
 
 for (const [w, h, dev] of [[390, 844, 'スマホ縦'], [1180, 820, 'タブレット横']]) {
