@@ -13993,7 +13993,8 @@ function helloRusuPeriod(now) {
 function helloRusuDue(o, now) {
   if (!helloJa()) return false;
   const p = helloRusuPeriod(now), raw = lsGet(helloRusuKey());
-  if (!/^\d+$/.test(raw || '')) { lsSet(helloRusuKey(), String(p)); return false; } // 記録がない・壊れている
+  // 記録がない・壊れている・未来の区切り（時計が先に進んでいた日に開いた）：今の区切りに直して、今日は出さない
+  if (!/^\d+$/.test(raw || '') || Number(raw) > p) { lsSet(helloRusuKey(), String(p)); return false; }
   const last = Number(raw);
   if (helloPersonal(o) || helloWxKind()) return false;
   return p > last;

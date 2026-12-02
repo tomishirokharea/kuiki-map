@@ -95,6 +95,17 @@ async function main() {
     });
     ok(t3b.due === false && !t3b.err && t3b.rec === t3b.p, 'T3b 記録が壊れていても、エラーにならず記録しなおす', t3b);
 
+    const t3c = await pg.evaluate(() => {
+      // 時計が先に進んでいた日に開いて、未来の区切りが残った人：今の区切りに直して出さない（次の区切りでまた出る）
+      WX = null; const d0 = new Date(2026, 11, 2, 9), p = helloRusuPeriod(d0);
+      lsSet(helloRusuKey(), String(p + 20));
+      const due = helloRusuDue(myData(), d0), rec = lsGet(helloRusuKey());
+      let later = false;
+      for (let i = 1; i <= 70 && !later; i++) later = helloRusuDue(myData(), new Date(2026, 11, 2 + i, 9));
+      return { due, rec, p: String(p), later };
+    });
+    ok(t3c.due === false && t3c.rec === t3c.p && t3c.later === true, 'T3c 未来の区切りが残っていても、今の区切りに直し、次の区切りで出る', t3c);
+
     const t4 = await pg.evaluate(fn => {
       const firstOfNext = eval(fn);
       WX = null; const d0 = new Date(2026, 11, 2, 9);
