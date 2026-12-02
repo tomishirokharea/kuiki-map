@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.180';
+var APP_JS_VER = '2026.13.181';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2972,6 +2972,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.181', items: [
+    ['言', 'くわしい表示の毎日はじめのひと言に、聖書レッスンを勧める言葉と、留守の家を訪ね直す励ましの言葉（w21/5 15ページ・2か月に1回くらい）を加えました。']
+  ] },
   { v: '2026.13.180', items: [
     ['地', '地図を2本の指で回したまま拡大・縮小したり、大きく場所を移ったりしたときに、区域の線・家の点・土地の線が本来の場所からずれて見えることがあったのを直しました。']
   ] },
@@ -13968,6 +13971,34 @@ const HELLO_WORDS = [
   '天気や体調に合わせて、よい計画を。',
   'あなたの訪問を、待っている人がいるかもしれません。'
 ];
+/* 加えた2つの言葉（2026-12-02・docs/superpowers/specs/2026-12-02-hitokoto-tsuika-design.md）
+   ・聖書レッスンの言葉：ふだんの言葉の17番目として日替わりに入る
+   ・留守の言葉：人ごとに60日の区切り（区切りの日は人ごとにずれる）。区切りが進んだ最初のひと言で1回だけ出す。
+     記録はこの端末の人ごと。記録がないとき（更新した直後）は、今の区切りを残すだけで出さない。
+     個人の言葉・天気の言葉が出る日は出さず、次の日以降に回す
+   ・スペイン語の人には、どちらも出さない（訳がまだないため。HELLO_WORDS の16文は今までどおり） */
+const HELLO_LESSON = '興味がありそうな人にストレートに聖書レッスンを勧めてみては？';
+const HELLO_RUSU = { text: '留守であるということは，誰かがいつかは帰ってくる，ということです', src: 'w21/5 15ページ' };
+const HELLO_RUSU_DAYS = 60;
+const helloJa = () => !(window.KI && KI.lang && KI.lang !== 'ja');
+const helloWordsList = () => helloJa() ? HELLO_WORDS.concat([HELLO_LESSON]) : HELLO_WORDS;
+const helloRusuKey = () => 'kuiki_hello_rusu_' + me().id;
+/* 区切りの番号：1970年からの日数（端末の日付）に、人ごとの数を足して60で割る */
+function helloRusuPeriod(now) {
+  const t = now && typeof now.getTime === 'function' && !isNaN(now.getTime()) ? now : new Date();
+  const days = Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / DAY);
+  return Math.floor((days + helloSeed(t).hsh % HELLO_RUSU_DAYS) / HELLO_RUSU_DAYS);
+}
+/* 今日のひと言を留守の言葉にするか（記録を進めるのは showHello が出したとき） */
+function helloRusuDue(o, now) {
+  if (!helloJa()) return false;
+  const p = helloRusuPeriod(now), raw = lsGet(helloRusuKey());
+  // 記録がない・壊れている・未来の区切り（時計が先に進んでいた日に開いた）：今の区切りに直して、今日は出さない
+  if (!/^\d+$/.test(raw || '') || Number(raw) > p) { lsSet(helloRusuKey(), String(p)); return false; }
+  const last = Number(raw);
+  if (helloPersonal(o) || helloWxKind()) return false;
+  return p > last;
+}
 const helloKey = () => 'kuiki_hello_' + me().id;
 const helloDue = () => !!Store.data && UI.hello !== 'off' && lsGet(helloKey()) !== ymd(new Date());
 let helloTimer = null, helloTries = 0, helloWxWait = 0;
@@ -14022,18 +14053,20 @@ function helloSeed(now) {
   let hsh = 0; String(me().id).split('').forEach(c => { hsh = (hsh * 31 + c.charCodeAt(0)) >>> 0; });
   return { day, hsh };
 }
-/* 順：① 奉仕時間の個人の言葉 → ② みんなの奉仕の文（ob・obi.js） → ③ 天気の言葉 → ④ ふだんの言葉
+/* 順：① 奉仕時間の個人の言葉 → ② 留守の言葉（rusu・60日の区切りが来た日。2026-12-02） → ③ みんなの奉仕の文（ob・obi.js） → ④ 天気の言葉 → ⑤ ふだんの言葉（helloWordsList）
    ・みんなの奉仕は (day + hsh) が偶数の日だけ。ふだんの言葉・天気の言葉は (day + hsh) を2で割った数で選ぶ
      （偶奇で選ぶと、みんなの奉仕のない日はいつも奇数になり、半分の言葉が出なくなるため。R9）
    ・at：その日の時刻（showHello の now。省くと今） */
-function helloWord(o, ob, at) {
+function helloWord(o, ob, at, rusu) {
   const now = at || new Date();
   const p = helloPersonal(o); if (p) return p;
+  if (rusu) return HELLO_RUSU.text;
   if (ob) return ob;
   const sd = helloSeed(now), i = Math.floor((sd.day + sd.hsh) / 2);
   const wk = helloWxKind();
   if (wk) return HELLO_WX[wk][i % HELLO_WX[wk].length];
-  return HELLO_WORDS[i % HELLO_WORDS.length];
+  const words = helloWordsList();
+  return words[i % words.length];
 }
 /* 天気のひと言を出した日だけ、その下に今日の気温を小さく出す（出どころの表示も） */
 function helloWxLine() {
@@ -14062,14 +14095,18 @@ function showHello() {
   }
   const sc = schedsOn(today);
   const meet = sc.length ? `<p class="hmeet">今日の集まり：<b>${sc.map(s => schedLine(s)).join('／')}</b></p>` : '';
-  // ② みんなの奉仕の文（① の個人の言葉がない日だけ・1回開くごとに1回だけ選ぶ）。開いたあとに obi が届いても、開いているひと言は変えない
+  // ② 留守の言葉（60日の区切りが来た日・天気と個人の言葉のない日）。出す日は区切りを記録し、みんなの奉仕は選ばない（前の日の種類の記録も変えない）
+  let rusu = false;
+  try { rusu = helloRusuDue(o, now); } catch (e) { rusu = false; }
+  if (rusu) lsSet(helloRusuKey(), String(helloRusuPeriod(now)));
+  // ③ みんなの奉仕の文（① の個人の言葉・② の留守の言葉がない日だけ・1回開くごとに1回だけ選ぶ）。開いたあとに obi が届いても、開いているひと言は変えない
   let ob = null;
-  try { if (!helloPersonal(o) && window.ObiR && ObiR.helloText) ob = ObiR.helloText(now); } catch (e) { ob = null; }
+  try { if (!rusu && !helloPersonal(o) && window.ObiR && ObiR.helloText) ob = ObiR.helloText(now); } catch (e) { ob = null; }
   const obiMark = ob ? '<p class="hobi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M14.5 19a4 4 0 0 1 6.5-3.1"/></svg>みんなの奉仕</p>' : '';
   const el = $('#hello');
   el.innerHTML = `<div class="hback" data-hclose></div>
     <div class="hcard" role="dialog" aria-modal="true" aria-labelledby="helloTitle">
-      <div class="hhead"><p>${esc(me().name)}さん、${hi}　${fmtYmd(today)}</p>${obiMark}<h2 id="helloTitle">${esc(helloWord(o, ob && ob.text, now))}</h2>${helloWxLine()}</div>
+      <div class="hhead"><p>${esc(me().name)}さん、${hi}　${fmtYmd(today)}</p>${obiMark}<h2 id="helloTitle">${esc(helloWord(o, ob && ob.text, now, rusu))}</h2>${rusu ? `<p class="hwx"><span>${esc(HELLO_RUSU.src)}</span></p>` : helloWxLine()}</div>
       <div class="hbody">${goalPart}${meet}
         <p class="hsec">今（${esc(slotShort(slotOf(now)))}）のおすすめ</p><div id="helloReco"><p class="muted">さがしています…</p></div>
         <button type="button" class="btn primary block" data-hclose>閉じる</button>
