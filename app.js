@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.179';
+var APP_JS_VER = '2026.13.180';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2972,6 +2972,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.180', items: [
+    ['地', '地図を2本の指で回したまま拡大・縮小したり、大きく場所を移ったりしたときに、区域の線・家の点・土地の線が本来の場所からずれて見えることがあったのを直しました。']
+  ] },
   { v: '2026.13.179', role: 'admin', items: [
     ['状', '区域係：「分析用に書き出す」のファイルを見直しました。AI の答えが「ひと目で・今の様子・課題・決まりの提案・今月やること・このデータで分からないこと」の順に、短く分かりやすく出るようにしました。アプリが数えた要点（状態ごとの区域の数・年1回の期限・会えた割合など）と、親番号ごとのまとめも入れました。']
   ] },
@@ -3662,7 +3665,7 @@ const degNorm = d => ((d % 360) + 540) % 360 - 180; // -180〜180度に
   const rUpd = L.Renderer.prototype._update;
   L.Renderer.prototype._update = function () {
     const m = this._map;
-    if (!m._kmRad) return rUpd.call(this);
+    if (!m._kmRad) { this._kmView = null; return rUpd.call(this); }
     const r = m._kmHalf(), px = L.Browser.retina ? 2 : 1;
     const pad = Math.max(0, Math.min(this.options.padding || 0, (3800 / px / (2 * r) - 1) / 2));
     const half = Math.round(r * (1 + 2 * pad)), c = m.getSize().divideBy(2);
@@ -3670,6 +3673,18 @@ const degNorm = d => ((d % 360) + 540) % 360 - 180; // -180〜180度に
     this._bounds = L.bounds(min, min.add([2 * half, 2 * half]));
     this._center = m.getCenter();
     this._zoom = m.getZoom();
+    this._kmView = m.containerPointToLayerPoint(c).subtract(min); // 画面の真ん中から、描く面の左上までの長さ（下の _updateTransform で使う）
+  };
+  // 拡大・縮小の途中（ピンチ・なめらかな拡大）と、描き直し（viewreset）で、描く面を置き直すとき：
+  // Leaflet は「描く面＝画面の大きさ＋余白」として置くので、回したとき（対角線ぶんの正方形）は、線や点が
+  // 数百ドットずれて見えていた。上で描いた面の本当の大きさで置き直す（回していないときは、これまでどおり）
+  const rTf = L.Renderer.prototype._updateTransform;
+  L.Renderer.prototype._updateTransform = function (center, zoom) {
+    if (!this._kmView) return rTf.call(this, center, zoom);
+    const m = this._map, scale = m.getZoomScale(zoom, this._zoom);
+    const off = this._kmView.multiplyBy(-scale).add(m.project(this._center, zoom)).subtract(m._getNewPixelOrigin(center, zoom));
+    if (L.Browser.any3d) L.DomUtil.setTransform(this._container, off, scale);
+    else L.DomUtil.setPosition(this._container, off);
   };
   // 区域に合わせる：回した向きのまま、画面（上下の案内の分をのぞく）に入る大きさと中心
   const bcz = MP._getBoundsCenterZoom;
