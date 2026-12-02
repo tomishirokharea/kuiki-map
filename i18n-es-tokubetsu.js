@@ -367,6 +367,12 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 /* ---- 予定の印刷 ---- */
 "この月の予定を印刷": "Imprimir el programa del mes",
 "{0}月の予定を印刷": "Imprimir el programa del mes {0}",
+/* 年も出す・確認に年と前後の年の予定（2026.13.183） */
+"{0}年{1}月の予定を印刷": "Imprimir el programa del mes {1} de {0}",
+"このまま印刷しますか？": "¿Imprimir igualmente?",
+"{0}年{1}月の予定は、まだ入っていません。": "Aún no hay citas para el mes {1} de {0}.",
+"{0}年{1}月の予定は、まだ入っていません。{2}年{3}月には予定が{4}件あります。年がちがうときは、月の欄を直してから印刷してください。": "Aún no hay citas para el mes {1} de {0}. El mes {3} de {2} ya tiene citas ({4}). Si el año no es el correcto, corrija el mes antes de imprimir.",
+"月の予定の印刷：ボタンと確認に年も出すようにしました。来月の予定がまだなく今月にはあるときは、はじめに今月をえらんでおきます。空の月を印刷しようとしたとき、前後の年の同じ月に予定があれば知らせます": "Impresión del programa mensual: el botón y la confirmación ahora muestran también el año. Si el mes próximo aún no tiene citas y el actual sí, se elige primero el mes actual. Al intentar imprimir un mes vacío, se avisa si el mismo mes del año anterior o siguiente tiene citas",
 "人をさがす（名前・よみ）": "Buscar persona (nombre)",
 "グループの絞り込み": "Filtrar por grupo",
 "人の行を押すと、グループ・役割を直せます。": "Toque a una persona para cambiar su grupo y su función.",
