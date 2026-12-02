@@ -384,10 +384,52 @@ async function main() {
       'T-Y1 打っている間は15秒の予約だけ、閉じたら1回だけ今までどおり', { y1a, after });
     await reset();
 
+    /* ---------- Task 3：お知らせ・変更の一覧 ---------- */
+    const NEWS = '再訪問のメモは、書くと自動で保存されるようになりました。「メモを保存する」ボタンはなくなりました。';
+    const news = fFollow => pg.evaluate(([ff, txt]) => {
+      UI.fFollow = ff; lsSet(SEEN_VER, '2026.13.181');
+      const el = document.getElementById('news'); el.hidden = true; el.innerHTML = '';
+      let then = 0; showNewsIfAny(() => { then++; });
+      const r = { shown: !el.hidden, has: el.textContent.includes(txt), then };
+      el.hidden = true; return r;
+    }, [fFollow, NEWS]);
+    const n1 = await news('on');
+    ok(n1.shown && n1.has && n1.then === 0, 'T-N1 再訪問を使う人には、起動時のお知らせに出す', n1);
+    const n2 = await news('off');
+    ok(!n2.shown && n2.then === 1, 'T-N2 再訪問を使わない人には、起動時のお知らせに出さない', n2);
+    const n3 = await pg.evaluate(t => { UI.fFollow = 'off'; return changelogHtml().includes(t); }, NEWS);
+    ok(n3, 'T-N3 変更の一覧には、再訪問を使わない人にも出る', n3);
+
     await ja.ctx.close();
+
+    /* ---------- Task 3：スペイン語 ---------- */
+    const es = await open(browser, port, 'es', errs);
+    const keys = ['書いた内容は自動で保存されます', '書いた内容は自動で保存されます（最後に保存：{0}）', '✓ 自動で保存しました（{0}）',
+      'このスマホに保存できませんでした', 'ほかの端末で書いた内容を合わせました', 'メモの文を消しました', '先にメモを書いてください', NEWS];
+    const l2 = await es.pg.evaluate(ks => ks.filter(x => !(window.KUIKI_I18N.es || {})[x]), keys);
+    ok(l2.length === 0, 'T-L2 スペイン語の辞書に、足した文がすべてある', l2);
+    const ek = await setupFollow(es.pg);
+    await es.pg.evaluate(k => openMemo(k), ek);
+    await es.pg.waitForTimeout(300);
+    const l1a = await es.pg.evaluate(() => (document.getElementById('memoSt') || {}).textContent || '');
+    await es.pg.evaluate(() => { const el = document.getElementById('memoText'); el.value = 'hola'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await es.pg.waitForTimeout(1500);
+    const l1b = await es.pg.evaluate(() => (document.getElementById('memoSt') || {}).textContent || '');
+    const JP = /[぀-ヿ㐀-鿿]/;
+    ok(l1a && l1b && !JP.test(l1a) && !JP.test(l1b), 'T-L1 スペイン語：状態の行に日本語が残らない', { l1a, l1b });
+    await es.ctx.close();
   } finally { await browser.close(); srv.close(); }
 
-  ok(errs.length === 0, 'Z 画面のエラーが無い', errs.slice(0, 5));
+  // T-R1 版の番号がそろっている
+  const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const r1 = {
+    html: (rd('index.html').match(/name="app-version" content="([^"]+)"/) || [])[1],
+    js: (rd('app.js').match(/APP_JS_VER = '([^']+)'/) || [])[1],
+    sw: (rd('sw.js').match(/const APP_CACHE = '([^']+)'/) || [])[1]
+  };
+  ok(r1.html === '2026.13.182' && r1.js === '2026.13.182' && r1.sw === 'kuiki-app-v182', 'T-R1 版の番号（index.html・app.js・sw.js）', r1);
+
+  ok(errs.length === 0, 'T-Z1 画面のエラーが無い（日本語・スペイン語）', errs.slice(0, 5));
   console.log(ng ? `結果：不合格（NG ${ng}）` : '結果：合格');
   process.exit(ng ? 1 : 0);
 }

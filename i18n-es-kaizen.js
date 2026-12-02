@@ -6,6 +6,14 @@
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "この家を編集": "Editar esta casa",
+/* 再訪問のメモを自動で保存する（2026.13.182・2026-12-02） */
+"再訪問のメモは、書くと自動で保存されるようになりました。「メモを保存する」ボタンはなくなりました。": "Las notas de revisita ahora se guardan solas mientras escribe. Ya no hay botón «Guardar nota».",
+"書いた内容は自動で保存されます": "Lo que escriba se guarda automáticamente",
+"書いた内容は自動で保存されます（最後に保存：{0}）": "Lo que escriba se guarda automáticamente (último guardado: {0})",
+"✓ 自動で保存しました（{0}）": "✓ Guardado automáticamente ({0})",
+"ほかの端末で書いた内容を合わせました": "Se unió lo escrito en otro dispositivo",
+"メモの文を消しました": "Se borró el texto de la nota",
+"先にメモを書いてください": "Primero escriba la nota",
 /* 毎日はじめのひと言に2つの言葉（2026.13.181・2026-12-02）。ひと言そのものは日本語の人だけ（スペイン語は保留） */
 "くわしい表示の毎日はじめのひと言に、聖書レッスンを勧める言葉と、留守の家を訪ね直す励ましの言葉（w21/5 15ページ・2か月に1回くらい）を加えました。": "La frase diaria de la vista detallada ahora incluye una frase que anima a ofrecer cursos bíblicos y otra que anima a volver a las casas ausentes (w21/5 pág. 15, una vez cada dos meses aprox.). Por ahora solo en japonés.",
 /* 改善案A7：伝道者のボタンは「返す」「途中で返す」、閉じるだけのボタンは「閉じる」 */

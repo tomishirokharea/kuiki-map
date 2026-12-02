@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.181';
+var APP_JS_VER = '2026.13.182';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2972,6 +2972,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.182', news: 1, feat: 'follow', items: [ // 起動時のお知らせは再訪問を使う人だけ（R A さん承認・2026-12-02）
+    ['再', '再訪問のメモは、書くと自動で保存されるようになりました。「メモを保存する」ボタンはなくなりました。']
+  ] },
   { v: '2026.13.181', items: [
     ['言', 'くわしい表示の毎日はじめのひと言に、聖書レッスンを勧める言葉と、留守の家を訪ね直す励ましの言葉（w21/5 15ページ・2か月に1回くらい）を加えました。']
   ] },
@@ -3439,7 +3442,9 @@ function showNewsIfAny(then) {
   lsSet(SEEN_VER, verMax([seen || '0', APP_VERSION].concat(CHANGELOG.map(c => c.v))));
   if (!seen) { then(); return; } // はじめて使う人には出さない
   // 起動時に出すのは news の印がある変更だけ。印の無い変更は、設定の版を押したときの「変更の一覧」で見る
-  const items = CHANGELOG.filter(c => c.news && verCmp(c.v, seen) > 0 && clShow(c)).flatMap(c => c.items);
+  // feat: 'follow' の変更は、再訪問を使う人にだけ出す（変更の一覧には全員に出す）
+  const featOk = c => c.feat !== 'follow' || (() => { try { return featFollow(); } catch (e) { return false; } })();
+  const items = CHANGELOG.filter(c => c.news && verCmp(c.v, seen) > 0 && clShow(c) && featOk(c)).flatMap(c => c.items);
   if (!items.length) { then(); return; }
   const el = $('#news');
   el.innerHTML = `<div class="newsbox"><div class="newshead"><p>アップデートのお知らせ</p><h2>区域マップが新しくなりました</h2></div>
