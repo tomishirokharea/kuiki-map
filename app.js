@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.181';
+var APP_JS_VER = '2026.13.182';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2972,6 +2972,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.182', news: 1, feat: 'follow', items: [ // 起動時のお知らせは再訪問を使う人だけ（R A さん承認・2026-12-02）
+    ['再', '再訪問のメモは、書くと自動で保存されるようになりました。「メモを保存する」ボタンはなくなりました。']
+  ] },
   { v: '2026.13.181', items: [
     ['言', 'くわしい表示の毎日はじめのひと言に、聖書レッスンを勧める言葉と、留守の家を訪ね直す励ましの言葉（w21/5 15ページ・2か月に1回くらい）を加えました。']
   ] },
@@ -3439,7 +3442,9 @@ function showNewsIfAny(then) {
   lsSet(SEEN_VER, verMax([seen || '0', APP_VERSION].concat(CHANGELOG.map(c => c.v))));
   if (!seen) { then(); return; } // はじめて使う人には出さない
   // 起動時に出すのは news の印がある変更だけ。印の無い変更は、設定の版を押したときの「変更の一覧」で見る
-  const items = CHANGELOG.filter(c => c.news && verCmp(c.v, seen) > 0 && clShow(c)).flatMap(c => c.items);
+  // feat: 'follow' の変更は、再訪問を使う人にだけ出す（変更の一覧には全員に出す）
+  const featOk = c => c.feat !== 'follow' || (() => { try { return featFollow(); } catch (e) { return false; } })();
+  const items = CHANGELOG.filter(c => c.news && verCmp(c.v, seen) > 0 && clShow(c) && featOk(c)).flatMap(c => c.items);
   if (!items.length) { then(); return; }
   const el = $('#news');
   el.innerHTML = `<div class="newsbox"><div class="newshead"><p>アップデートのお知らせ</p><h2>区域マップが新しくなりました</h2></div>
@@ -3563,7 +3568,21 @@ document.addEventListener('click', e => {
   if (t) { sheetKeep = true; setTimeout(() => { sheetKeep = false; }, 0); }
 }, true);
 let sheetGuard = null; // 外側（#backdrop）を押して閉じる前に確かめる画面だけが入れる（setSheet・closeSheet で外れる）
+/* 書きかけを保存する入れ物（再訪問のメモの画面だけが使う・2026.13.182）
+   ・閉じる（×・外側・下スワイプ・Esc・もどる）・別の画面に移る前に、leave=true で1回だけ呼んで空にする
+   ・画面が隠れた（アプリを離れた）ときは leave=false で呼ぶ（画面は開いたまま・入れ物も残す）
+   ・保存ボタンを押さなくても書いた内容が残るように（「自動で保存されると思って閉じたら消えていた」の声から） */
+let sheetSave = null;
+function flushSheetSave(leave) {
+  if (!sheetSave) return;
+  const f = sheetSave;
+  if (leave) sheetSave = null;
+  try { f(leave); } catch (e) { console.error(e); } // 保存に失敗しても、画面の切りかえは止めない
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSheetSave(false); });
+window.addEventListener('pagehide', () => flushSheetSave(false));
 function setSheet(html) {
+  flushSheetSave(true);
   sheetGuard = null;
   const s = $('#sheet');
   document.body.classList.add('sheet-open');
@@ -3596,6 +3615,7 @@ function setSheet(html) {
 }
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
 function closeSheet() {
+  flushSheetSave(true);
   sheetGuard = null;
   hideWheel();
   qrWatching = false;
@@ -6104,21 +6124,65 @@ function openMemo(k, back) {
   const f = fol(k);
   if (!f || f.by !== me().id) { toast('メモは、自分の再訪問にだけ書けます'); return; }
   const m = memoOf(k), met = sum(k).met, last = sum(k).last;
-  const done = () => { MemoSync.editing = null; if (back) back(); else { closeSheet(); renderAll(); } };
-  let openedText = m ? m.text : ''; // 開いたときのメモ（開いているあいだに、ほかの端末の内容が届いたかを見分ける）
+  const done = () => { flushSheetSave(true); MemoSync.editing = null; if (back) back(); else { closeSheet(); renderAll(); } };
+  /* 自動で保存する（2026.13.182：「自動で保存されると思って閉じたら消えていた」の声から。保存ボタンはなくした）
+     ・打つ手が止まって約1秒後・欄を離れたとき・約束を変えたときに、このスマホに保存する
+     ・閉じる（もどる・×・外側・下スワイプ・Esc）・別の画面に移る・アプリを離れるときも、その場で保存する（sheetSave）
+     ・打っている途中で空になっても保存しない。文も約束もないまま閉じたときだけ消して［取り消す］を出す
+     ・ほかの端末へは、打っている間は15秒に1回まで、閉じたときは今までどおり（約2秒後）に送る */
+  const nKey = n => (n ? n.date + ' ' + (n.time || '') : '');
+  let lastText = m ? m.text : ''; // 保存されている文（開いたとき・書いたとき・ほかの端末から取りこんだとき）
+  let lastNext = nKey(m && m.next); // 保存されている約束（同じく。ほかの端末で変えた約束を、開いていただけで戻さないため）
+  let dirty = false;              // この画面を開いているあいだに書いたか
+  let tmr = 0;
   MemoSync.editing = k;
-  /* 書きかけのメモと「次の約束」を保存する */
-  const keepMemo = () => {
+  const setSt = s => { const e = $('#memoSt'); if (e && e.closest('#sheet') && $('#memoText') && $('#memoText').dataset.mk === k) e.textContent = s; };
+  const rerender = () => setTimeout(() => { if (currentView === 'follow') renderFollowList(); else if (currentView === 'home') renderHome(); }, 0);
+  const undoTo = before => () => { const o2 = memoAll(); o2[k] = before; memoSaveAll(o2); rerender(); };
+  const saveNow = leave => {
     const el = $('#memoText');
-    if (!el) return true;
-    let text = el.value.trim();
-    const nx = readNext('memoNext'), o = memoAll();
-    // 開いているあいだに、ほかの端末で書いた内容が届いていたら、消さずに合わせる
-    const cur = o[k] ? o[k].text : '';
-    if (cur !== openedText && cur !== text) text = text === openedText ? cur : mergeMemoText(text, cur);
-    openedText = text;
-    if (text || nx) o[k] = Object.assign({ text, at: new Date().toISOString() }, nx ? { next: nx } : {}); else delete o[k];
-    return memoSaveAll(o);
+    if (!el || el.dataset.mk !== k) return; // 別の家の画面（古い処理が、ほかの家のメモに書かないように）
+    if (!Store.data || Store.authLost || Store.inactive) return; // 登録を外された・使えなくなった：消したメモを書き戻さない（監査 I-1）
+    let text = el.value.trim(), nx = readNext('memoNext');
+    const o = memoAll(), st = o[k] || null, cur = st ? st.text : '', stN = nKey(st && st.next);
+    if (stN !== lastNext) { // 開いているあいだに、ほかの端末で約束が変わった（消えた）：自分で変えていなければ、届いた約束を使い、欄にも入れる（監査 I-2）
+      if (nKey(nx) === lastNext) {
+        nx = st && st.next ? { date: st.next.date, time: st.next.time || '' } : null;
+        const d = $('#memoNextD'), t = $('#memoNextT');
+        if (d) d.value = nx ? nx.date : '';
+        if (t) t.value = nx ? nx.time : '';
+      }
+      lastNext = stN;
+    }
+    if (cur !== lastText) { // 開いているあいだに、ほかの端末（またはスタンプ）で変わった：消さずに合わせ、欄にも入れる
+      text = text === lastText || text === cur ? cur : mergeMemoText(text, cur);
+      lastText = cur;
+      if (el.value.trim() !== text) { el.value = text; setSt('ほかの端末で書いた内容を合わせました'); }
+    }
+    if (!leave && !text) text = cur; // 打っている途中の空は保存しない（約束の変更だけは保存する）
+    if (!text && !nx) { // 文も約束もない：閉じたときだけ消す（取り消せる）
+      if (leave && st) { delete o[k]; memoSaveAll(o); toast('メモを消しました', undoTo(st)); rerender(); }
+      if (leave) MemoSync.editing = null;
+      return;
+    }
+    if (text !== cur || nKey(nx) !== stN) { // 変わっていないときは書かない（日時だけ新しくしない）
+      o[k] = Object.assign({ text, at: new Date().toISOString() }, nx ? { next: nx } : {});
+      if (memoSaveRaw(o) === false) {
+        setSt('このスマホに保存できませんでした');
+        if (leave) { toast('このスマホに保存できませんでした'); MemoSync.editing = null; }
+        return;
+      }
+      lastText = text; lastNext = nKey(nx); dirty = true;
+      setSt(`✓ 自動で保存しました（${fmtTime(new Date())}）`);
+      if (!leave && onMemoVer) MemoSync.soon(15000); // 打っている間は、ほかの端末へ送るのを15秒に1回まで
+    }
+    if (!leave) return;
+    MemoSync.editing = null;
+    if (!dirty) return;
+    if (onMemoVer) MemoSync.soon(); // 閉じたときは今までどおり（約2秒後）
+    if (cur && !text && st) toast('メモの文を消しました', undoTo(st)); // 約束は残して、文だけ消した
+    else toast(`メモを保存しました（${memoScope()}）`);
+    rerender();
   };
   setSheet(headHtml(terrById(h.terrId), 'メモ・記録', targetName(h, unit)) + `
     <div class="stamps"><button type="button" class="choice c-met" data-stamp="met"><i class="pin st-met">会</i>会えた</button>
@@ -6126,12 +6190,11 @@ function openMemo(k, back) {
     <p class="hint">押すと訪問の記録になり（区域の地図にも反映）、メモのいちばん上に日時と結果が入ります。入った文字は消せます。</p>
     ${met ? `<p class="metline">前回 会えた日：${fmtDate(met.at)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません。</p>'}
     ${last ? `<p class="muted">前回の記録：${fmtDate(last.at)}　${RESULT_LABEL[last.result]}</p>` : ''}
-    <label class="field"><span>メモ（${memoScope()}）</span><textarea id="memoText" rows="8" maxlength="1000" placeholder="例：次は土曜の午前に。前回の話の続きから">${esc(m ? m.text : '')}</textarea></label>
+    <label class="field"><span>メモ（${memoScope()}）</span><textarea id="memoText" data-mk="${esc(k)}" rows="8" maxlength="1000" placeholder="例：次は土曜の午前に。前回の話の続きから">${esc(m ? m.text : '')}</textarea></label>
+    <p class="hint" id="memoSt" role="status" aria-live="polite">${m ? `書いた内容は自動で保存されます（最後に保存：${fmtDate(m.at)}）` : '書いた内容は自動で保存されます'}</p>
     ${nextInputsHtml('memoNext', m && m.next)}
     <p class="hint">約束の日は、ホームのカレンダーと「今日やること」に出ます（${memoScope()}）。</p>
     ${m && m.next ? `<a class="btn small" href="${gcalUrl('再訪問の約束', m.next.date, m.next.time, '', '', '')}" target="_blank" rel="noopener">約束をGoogleカレンダーに入れる</a>` : ''}
-    ${m ? `<p class="muted">最後に保存：${fmtDate(m.at)}</p>` : ''}
-    <button class="btn primary block" id="memoSave">メモを保存する</button>
     <a class="btn block" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=walking" target="_blank" rel="noopener">Googleマップで道順を見る</a>
     <details class="more"><summary>ほかの記録（拒否など）・外に残す・メモを消す</summary>
       <button class="btn block" id="memoRec">くわしく記録する（年代・拒否など）</button>
@@ -6140,23 +6203,27 @@ function openMemo(k, back) {
     </details>
     <p class="hint">${memoPrivacyNote()}住んでいる人の名前・電話番号は書かないでください。再訪問が終わると、メモも自動で消えます。</p>
     <button class="btn block" id="memoBack">もどる</button>`);
-  $$('[data-stamp]', $('#sheet')).forEach(b => b.onclick = () => {
+  sheetSave = leave => { clearTimeout(tmr); saveNow(leave); };
+  const ta = $('#memoText');
+  ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => saveNow(false), 1000); });
+  ta.addEventListener('change', () => { clearTimeout(tmr); saveNow(false); });
+  ['memoNextD', 'memoNextT'].forEach(id => { const x = $('#' + id); if (x) ['input', 'change'].forEach(ev => x.addEventListener(ev, () => saveNow(false))); });
+  $$('[data-stamp]', $('#sheet')).forEach(b => b.onclick = async () => {
+    clearTimeout(tmr); saveNow(false); // 書きかけを先に保存する
     const nx = readNext('memoNext'), o = memoAll();
     if (nx) { o[k] = Object.assign({ text: '', at: new Date().toISOString() }, o[k] || {}, { next: nx }); memoSaveAll(o); }
     else if (o[k] && o[k].next) { delete o[k].next; memoSaveAll(o); }
-    stampFollow(k, b.dataset.stamp, $('#memoText').value, () => openMemo(k, back));
+    // 記録のお知らせ（［取り消す］つき）を、閉じるときの「保存しました」で上書きしないよう、いったん入れ物から外す
+    const hook = sheetSave, elRef = $('#memoText');
+    sheetSave = null;
+    await stampFollow(k, b.dataset.stamp, $('#memoText').value, () => openMemo(k, back));
+    if (sheetSave === null && $('#memoText') === elRef) sheetSave = hook; // 「もう一度記録しますか？」でやめた：自動保存を続ける
   });
-  $$('[data-share]', $('#sheet')).forEach(x => x.onclick = () => { keepMemo(); shareMemo(k, x.dataset.share, () => openMemo(k, back)); });
-  $('#memoRec').onclick = () => { keepMemo(); openTarget(hid, unit, false); };
-  $('#memoSave').onclick = () => {
-    const text = $('#memoText').value.trim(), nx = readNext('memoNext');
-    if (keepMemo() === false) { toast('このスマホに保存できませんでした'); return; }
-    toast(text || nx ? `メモを保存しました（${memoScope()}）` : 'メモを消しました');
-    if (currentView === 'home') renderHome();
-    done();
-  };
+  $$('[data-share]', $('#sheet')).forEach(x => x.onclick = () => { clearTimeout(tmr); saveNow(false); shareMemo(k, x.dataset.share, () => openMemo(k, back)); });
+  $('#memoRec').onclick = () => { clearTimeout(tmr); saveNow(false); openTarget(hid, unit, false); };
   if ($('#memoDel')) $('#memoDel').onclick = async () => {
     if (!await ask('このメモを消します。よろしいですか？')) return;
+    clearTimeout(tmr); sheetSave = null; // 自動保存でメモを作り直さない
     const o = memoAll(); delete o[k]; memoSaveAll(o);
     toast('メモを消しました');
     done();
@@ -6193,7 +6260,7 @@ async function copyText(text) {
 }
 function shareMemo(k, how, back) {
   if (!shareOn()) { toast('会衆の設定で、メモを外に残す機能は使えません'); return; }
-  if (!memoOf(k)) { toast('先にメモを保存してください'); return; }
+  if (!memoOf(k)) { toast('先にメモを書いてください'); return; }
   const okKey = 'kuiki_share_ok_' + me().id;
   if (!lsGet(okKey)) { // はじめての1回だけ、注意を読んでもらう
     setSheet(headHtml(null, 'メモをアプリの外に残す前に', '') + `

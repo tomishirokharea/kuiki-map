@@ -84,27 +84,33 @@ async function main() {
     const { ctx, pg } = await open(browser, port, 'ja', errs);
 
     // N1：前に見た版が 13.170 で、それより新しい変更に印が無い → お知らせを出さない
+    // 本物の news:1 の変更（2026.13.182 の再訪問のメモなど）は、しくみだけを確かめるため、この試験のあいだ外しておく
     const n1 = await pg.evaluate(() => {
-      lsSet(SEEN_VER, '2026.13.170');
-      let called = false;
-      showNewsIfAny(() => { called = true; });
-      const el = document.getElementById('news');
-      const r = { shown: !el.hidden, called };
-      el.hidden = true;
-      return r;
+      const hold = CHANGELOG.filter(c => c.news); hold.forEach(c => { delete c.news; });
+      try {
+        lsSet(SEEN_VER, '2026.13.170');
+        let called = false;
+        showNewsIfAny(() => { called = true; });
+        const el = document.getElementById('news');
+        const r = { shown: !el.hidden, called };
+        el.hidden = true;
+        return r;
+      } finally { hold.forEach(c => { c.news = 1; }); }
     });
     ok(!n1.shown && n1.called, 'N1 印の無い変更だけなら、起動時のお知らせを出さずに次へ進む', n1);
 
     // N2：印（news:1）のある変更だけを出す
     const n2 = await pg.evaluate(([ALL]) => {
+      const hold = CHANGELOG.filter(c => c.news); hold.forEach(c => { delete c.news; });
       CHANGELOG.unshift({ v: '2026.13.999', news: 1, items: [['試', '大きな変更の試験']] });
-      lsSet(SEEN_VER, '2026.13.170');
-      showNewsIfAny(() => {});
-      const el = document.getElementById('news');
-      const r = { shown: !el.hidden, big: el.textContent.includes('大きな変更の試験'), small: el.textContent.includes(ALL), n: el.querySelectorAll('.newslist li').length };
-      el.hidden = true;
-      CHANGELOG.shift();
-      return r;
+      try {
+        lsSet(SEEN_VER, '2026.13.170');
+        showNewsIfAny(() => {});
+        const el = document.getElementById('news');
+        const r = { shown: !el.hidden, big: el.textContent.includes('大きな変更の試験'), small: el.textContent.includes(ALL), n: el.querySelectorAll('.newslist li').length };
+        el.hidden = true;
+        return r;
+      } finally { CHANGELOG.shift(); hold.forEach(c => { c.news = 1; }); }
     }, [ALL_TXT]);
     ok(n2.shown && n2.big && !n2.small && n2.n === 1, 'N2 news:1 の変更だけをお知らせに出す（印の無い 13.171〜は出さない）', n2);
 
