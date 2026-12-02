@@ -33,7 +33,7 @@ async function page(w, h) {
     UI.mode = 'detail'; UI.mapRot = 'on'; applyUi(); showView('map'); map.invalidateSize(false);
     if (map.getSize().x < 100) throw new Error('地図が画面に出ていない');
     map.setView([26.18, 127.68], 16, { animate: false });
-    const c = map.getCenter(), d = 0.002;
+    const c = map.getCenter(), d = 0.0002; // 約20m四方（いちばん拡大しても画面からはみ出さず、Leaflet に切り取られない大きさ）
     // 区域の線と同じ「ふつうの描き方（SVG）」の線と、家の点と同じ canvas の点を置く
     window.__poly = L.polygon([[c.lat - d, c.lng - d], [c.lat - d, c.lng + d], [c.lat + d, c.lng + d], [c.lat + d, c.lng - d]], { color: '#000' }).addTo(map);
     window.__dot = L.circleMarker(c, { renderer: dotRenderer, radius: 4 }).addTo(map);
@@ -49,19 +49,29 @@ async function page(w, h) {
       const exp = map._kmRad ? c0.add(rotPt(p.subtract(c0), map._kmRad)) : p;
       return Math.round(act.distanceTo(exp) * 10) / 10;
     };
-    window.__gaps = () => ({ svg: __gap(__svg), canvas: __gap(dotRenderer) });
+    // 線そのもの：画面に出ている四角の線の外わく（実際）と、4つの角を地図の計算で置いた外わく（正しい）の、いちばん大きな差
+    window.__lineGap = () => {
+      if (!__poly._parts.length) return 'の線が描かれていない（画面の外）';
+      const box = __poly._path.getBoundingClientRect(), mc = map.getContainer().getBoundingClientRect(), c0 = map.getSize().divideBy(2);
+      const ps = __poly.getLatLngs()[0].map(ll => { const p = map.latLngToContainerPoint(ll); return map._kmRad ? c0.add(rotPt(p.subtract(c0), map._kmRad)) : p; });
+      const xs = ps.map(p => p.x + mc.left), ys = ps.map(p => p.y + mc.top), w = __poly.options.weight / 2;
+      const d = [box.left - (Math.min(...xs) - w), box.right - (Math.max(...xs) + w), box.top - (Math.min(...ys) - w), box.bottom - (Math.max(...ys) + w)];
+      return Math.round(Math.max(...d.map(Math.abs)) * 10) / 10;
+    };
+    window.__gaps = () => ({ svg: __gap(__svg), canvas: __gap(dotRenderer), line: __lineGap() });
   });
   return { pg, ctx, errs };
 }
 const TOL = 2; // 画面の点で2つまでは、丸めの差として許す
-const check = (name, g) => { ok(g.svg <= TOL, name + '：区域の線（SVG）', g); ok(g.canvas <= TOL, name + '：家の点など（canvas）', g); };
+const LINE_TOL = 3; // 線そのもの：線の点は1ドット単位に丸めて描き、線の太さもあるので、回していない Leaflet 本来の描き方でも2ドットほどの差が出る
+const check = (name, g) => { ok(g.svg <= TOL, name + '：区域の線（SVG）の描く面', g); ok(g.canvas <= TOL, name + '：家の点など（canvas）の描く面', g); ok(typeof g.line === 'number' && g.line <= LINE_TOL, name + '：区域の線そのものの位置', g); };
 
 for (const [w, h, dev] of [[390, 844, 'スマホ縦'], [1180, 820, 'タブレット横']]) {
   for (const deg of [40, 0]) {
     const tag = `${dev}・${deg ? `${deg}°回した` : '回していない'}`;
     const { pg, ctx, errs } = await page(w, h);
     await pg.waitForTimeout(600); // 地図を開いたときの動き（なめらかな拡大など）が終わるのを待つ
-    await pg.evaluate(deg => { setMapDeg(deg); map.fire('moveend'); }, deg);
+    await pg.evaluate(deg => { map.setView(__poly.getCenter(), 17, { animate: false }); setMapDeg(deg); map.fire('moveend'); }, deg); // 開いたときに地図が初めの場所へ動くので、線のある所へもどす
     await pg.waitForTimeout(50);
     check(`${tag}・止まっているとき`, await pg.evaluate(() => __gaps()));
     // ピンチの途中（Leaflet の2本指の拡大と同じ呼び方）
@@ -77,13 +87,29 @@ for (const [w, h, dev] of [[390, 844, 'スマホ縦'], [1180, 820, 'タブレッ
     await pg.evaluate(() => map.setView(map.getCenter(), map.getZoom() - 5));
     await pg.waitForTimeout(300);
     check(`${tag}・大きく縮小して描き直したあと`, await pg.evaluate(() => __gaps()));
-    await pg.evaluate(() => map.setView([26.18, 127.68], 17, { animate: false }));
+    await pg.evaluate(() => map.setView(__poly.getCenter(), 17, { animate: false }));
     await pg.waitForTimeout(300);
     check(`${tag}・場所を飛んで描き直したあと`, await pg.evaluate(() => __gaps()));
     // なめらかな拡大の途中で回し始めた（2本の指で拡大しながらひねった）とき
     await pg.evaluate(deg => { setMapDeg(0); map.setZoom(map.getZoom() + 1); setMapDeg(deg); }, deg);
     await pg.waitForTimeout(600);
     check(`${tag}・なめらかな拡大の途中で回し始めたあと`, await pg.evaluate(() => __gaps()));
+    // ピンチで拡大している途中で、ひねって回し始めた（ふつうの操作：12°ひねった時点で回り始めるので、ピンチの途中になる）
+    await pg.evaluate(() => { setMapDeg(0); map.setView(__poly.getCenter(), 17, { animate: false }); });
+    await pg.waitForTimeout(100);
+    await pg.evaluate(deg => { const z = map.getZoom(); map._moveStart(true, false); map._move(map.getCenter(), z + 0.5, { pinch: true, round: false }); setMapDeg(deg || 40); }, deg);
+    check(`${tag}・ピンチの途中で回し始めた直後`, await pg.evaluate(() => __gaps()));
+    await pg.evaluate(() => { const z = map.getZoom(); map._move(map.getCenter(), z + 0.3, { pinch: true, round: false }); });
+    check(`${tag}・回し始めたあとも、ピンチを続けている途中`, await pg.evaluate(() => __gaps()));
+    await pg.evaluate(() => map._moveEnd(true));
+    await pg.waitForTimeout(100);
+    check(`${tag}・そのピンチを終えたあと`, await pg.evaluate(() => __gaps()));
+    // ピンチの途中で、北にもどした（回したまま→北）
+    await pg.evaluate(deg => { setMapDeg(deg || 40); map.fire('moveend'); const z = map.getZoom(); map._moveStart(true, false); map._move(map.getCenter(), z - 0.5, { pinch: true, round: false }); setMapDeg(0); }, deg);
+    check(`${tag}・ピンチの途中で北にもどした直後`, await pg.evaluate(() => __gaps()));
+    await pg.evaluate(() => map._moveEnd(true));
+    await pg.waitForTimeout(100);
+    check(`${tag}・そのピンチを終えたあと（北）`, await pg.evaluate(() => __gaps()));
     ok(!errs.length, `${tag}・画面のエラーなし`, errs);
     await ctx.close();
   }

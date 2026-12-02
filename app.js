@@ -3775,7 +3775,12 @@ function rotCover() {
   map.eachLayer(l => {
     if (!l._map) return;
     if (l instanceof L.GridLayer) l._update();
-    else if (l instanceof L.Renderer) l._update();
+    else if (l instanceof L.Renderer) {
+      // ピンチの途中で回し始めた・北にもどしたとき：描く面は今の拡大率で作り直すので、線や点の位置も今の拡大率で計算し直す
+      // （しないと、ピンチを終えるまで線や点がずれて見える）。なめらかな拡大の途中は、面を作り直さないので、計算もしない
+      if (!map._animatingZoom) for (const id in l._layers) l._layers[id]._project();
+      l._update();
+    }
   });
 }
 /* なめらかに向きを変える（北のボタン・北の近くで指をはなしたとき） */
