@@ -3563,7 +3563,21 @@ document.addEventListener('click', e => {
   if (t) { sheetKeep = true; setTimeout(() => { sheetKeep = false; }, 0); }
 }, true);
 let sheetGuard = null; // 外側（#backdrop）を押して閉じる前に確かめる画面だけが入れる（setSheet・closeSheet で外れる）
+/* 書きかけを保存する入れ物（再訪問のメモの画面だけが使う・2026.13.182）
+   ・閉じる（×・外側・下スワイプ・Esc・もどる）・別の画面に移る前に、leave=true で1回だけ呼んで空にする
+   ・画面が隠れた（アプリを離れた）ときは leave=false で呼ぶ（画面は開いたまま・入れ物も残す）
+   ・保存ボタンを押さなくても書いた内容が残るように（「自動で保存されると思って閉じたら消えていた」の声から） */
+let sheetSave = null;
+function flushSheetSave(leave) {
+  if (!sheetSave) return;
+  const f = sheetSave;
+  if (leave) sheetSave = null;
+  try { f(leave); } catch (e) { console.error(e); } // 保存に失敗しても、画面の切りかえは止めない
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSheetSave(false); });
+window.addEventListener('pagehide', () => flushSheetSave(false));
 function setSheet(html) {
+  flushSheetSave(true);
   sheetGuard = null;
   const s = $('#sheet');
   document.body.classList.add('sheet-open');
@@ -3596,6 +3610,7 @@ function setSheet(html) {
 }
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
 function closeSheet() {
+  flushSheetSave(true);
   sheetGuard = null;
   hideWheel();
   qrWatching = false;
