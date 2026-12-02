@@ -113,6 +113,277 @@ async function main() {
     });
     ok(k4.h && k4.left === null, 'K4 保存の処理で例外が起きても、次の画面は出る', k4);
 
+    /* ---------- Task 2：メモの画面を自動で保存する ---------- */
+    // お知らせを数える（toast をつつむ）。各試験の前に reset() で空にする
+    await pg.evaluate(() => {
+      const orig = toast; window.__toasts = [];
+      toast = function (...a) { window.__toasts.push(String(a[0])); return orig.apply(this, a); };
+      lsSet('kuiki_share_ok_' + me().id, '1'); // 外に残す：はじめの注意の画面は、この試験では出さない
+    });
+    const reset = () => pg.evaluate(() => { try { closeSheet(); } catch (e) { /* なにもしない */ } window.__toasts = []; document.getElementById('toast').hidden = true; });
+    const memo = k => pg.evaluate(k => memoOf(k), k);
+    const openM = (k, withBack) => pg.evaluate(([k, wb]) => { window.__b = 0; openMemo(k, wb ? () => { window.__b = 1; closeSheet(); } : undefined); }, [k, !!withBack]);
+    const typeNow = text => pg.evaluate(t => { const el = document.getElementById('memoText'); el.value = t; el.dispatchEvent(new Event('input', { bubbles: true })); }, text);
+    const toasts = () => pg.evaluate(() => window.__toasts.slice());
+    const undoBtn = () => pg.evaluate(() => { const t = document.getElementById('toast'), b = t.querySelector('button.tact'); return !t.hidden && b ? b.textContent : ''; });
+    const clickUndo = () => pg.evaluate(() => document.querySelector('#toast button.tact').click());
+
+    // T-U1 画面
+    await reset();
+    let k = await setupFollow(pg);
+    await openM(k);
+    const u1 = await pg.evaluate(() => {
+      const st = document.getElementById('memoSt');
+      return { save: !!document.getElementById('memoSave'), back: !!document.getElementById('memoBack'), role: st && st.getAttribute('role'),
+        txt: st && st.textContent, mk: document.getElementById('memoText').dataset.mk,
+        order: !!(st && document.getElementById('memoText').closest('label').nextElementSibling === st) };
+    });
+    ok(!u1.save && u1.back && u1.role === 'status' && u1.txt === '書いた内容は自動で保存されます' && u1.mk === k && u1.order,
+      'T-U1 保存ボタンがなく、もどるがあり、メモ欄のすぐ下に状態の行', u1);
+
+    // T-W1 幅390で横のはみ出しがない
+    const w1 = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    ok(w1 <= 0, 'T-W1 幅390：メモの画面に横のはみ出しがない', w1);
+
+    // T-A1 約1秒で保存
+    await pg.fill('#memoText', '土曜の午前');
+    await pg.waitForTimeout(400);
+    const a1a = await memo(k);
+    await pg.waitForTimeout(900);
+    const a1b = await memo(k), a1st = await pg.evaluate(() => (document.getElementById('memoSt') || {}).textContent);
+    ok(!a1a && a1b && a1b.text === '土曜の午前' && /^✓ 自動で保存しました（\d{1,2}:\d{2}）$/.test(a1st), 'T-A1 打つ手が止まって約1秒で保存し、状態の行に出す', { a1a, a1b, a1st });
+
+    // T-A2 約束の日はすぐ保存
+    await pg.fill('#memoNextD', '2026-12-20');
+    const a2 = await memo(k);
+    ok(a2 && a2.next && a2.next.date === '2026-12-20' && a2.text === '土曜の午前', 'T-A2 約束の日は、変えたらすぐ保存', a2);
+    await reset();
+
+    // T-A3 約束の日だけを空にする
+    k = await setupFollow(pg, { text: 'abc', next: { date: '2026-12-20', time: '10:00' } });
+    await openM(k);
+    await pg.fill('#memoNextD', '');
+    const a3 = await memo(k);
+    ok(a3 && !a3.next && a3.text === 'abc', 'T-A3 約束の日を空にすると約束が消え、文は残る', a3);
+    await reset();
+
+    // T-A4 1000字を貼り付けてすぐもどる
+    k = await setupFollow(pg);
+    await openM(k);
+    const long = 'あ'.repeat(999) + 'ん';
+    await typeNow(long);
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const a4 = await memo(k);
+    ok(a4 && a4.text.length === 1000 && a4.text.endsWith('ん'), 'T-A4 1000字を貼ってすぐ閉じても、1000字のまま残る', a4 && a4.text.length);
+    await reset();
+
+    // T-B1〜B8 閉じ方ごと（打ってすぐ閉じる）
+    const closers = [
+      ['T-B1 もどる', () => pg.evaluate(() => document.getElementById('memoBack').click())],
+      ['T-B2 ×', () => pg.evaluate(() => document.querySelector('#sheet [data-close]').click())],
+      ['T-B3 外側のタップ', () => pg.evaluate(() => document.getElementById('backdrop').click())],
+      ['T-B4 Esc', () => pg.keyboard.press('Escape')],
+      ['T-B5 下スワイプ（closeSheet）', () => pg.evaluate(() => closeSheet())],
+      ['T-B6 くわしく記録する', () => pg.evaluate(() => document.getElementById('memoRec').click())],
+      ['T-B7 外に残す（コピー）', () => pg.evaluate(() => document.querySelector('#sheet [data-share="copy"]').click())]
+    ];
+    for (const [name, close] of closers) {
+      k = await setupFollow(pg, name.startsWith('T-B7') ? { text: 'まえ' } : {});
+      await openM(k);
+      const txt = name + 'のメモ';
+      await typeNow(txt);
+      await close();
+      await pg.waitForTimeout(50);
+      const m = await memo(k);
+      ok(m && m.text === txt, name + '：閉じる・移ると、書いた文が残る', m);
+      await reset();
+    }
+    k = await setupFollow(pg);
+    await openM(k, true);
+    await typeNow('もどり先つき');
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const b8 = { m: await memo(k), back: await pg.evaluate(() => window.__b) };
+    ok(b8.m && b8.m.text === 'もどり先つき' && b8.back === 1, 'T-B8 もどり先のある画面でも、もどるで残り、もどり先に行く', b8);
+    await reset();
+
+    // T-B9 もどるを2回続けて押す
+    k = await setupFollow(pg);
+    await openM(k);
+    await typeNow('2回押し');
+    const errsBefore = errs.length;
+    await pg.evaluate(() => { const b = document.getElementById('memoBack'); b.click(); b.click(); });
+    await pg.waitForTimeout(100);
+    const b9 = { t: (await toasts()).filter(x => x.startsWith('メモを保存しました')).length, m: await memo(k), e: errs.length - errsBefore };
+    ok(b9.t === 1 && b9.m && b9.m.text === '2回押し' && b9.e === 0, 'T-B9 もどるを2回押しても、エラーなし・お知らせ1回', b9);
+    await reset();
+
+    // T-B10 再訪問のタブのカードに、閉じたあとすぐ出る
+    k = await setupFollow(pg);
+    await pg.evaluate(() => { UI.fFollow = 'on'; showView('follow'); });
+    await openM(k);
+    await typeNow('カードに出る文');
+    await pg.evaluate(() => document.querySelector('#sheet [data-close]').click());
+    await pg.waitForTimeout(150);
+    const b10 = await pg.evaluate(() => [...document.querySelectorAll('.fcard .fmemo')].some(x => x.textContent.includes('カードに出る文')));
+    ok(b10, 'T-B10 閉じたら、再訪問のカードに書いた文が出る', b10);
+    await pg.evaluate(() => showView('map'));
+    await reset();
+
+    // T-V1 アプリを離れた（画面が隠れた）
+    k = await setupFollow(pg);
+    await openM(k);
+    await typeNow('離れる前');
+    const v1 = await pg.evaluate(k => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+      return { m: memoOf(k), open: !document.getElementById('sheet').hidden };
+    }, k);
+    ok(v1.m && v1.m.text === '離れる前' && v1.open, 'T-V1 アプリを離れたら保存し、画面は開いたまま', v1);
+    await reset();
+
+    // T-C1・C2 途中の空は保存しない。空で閉じたら消して、取り消せる
+    k = await setupFollow(pg, { text: 'abc' });
+    await openM(k);
+    await typeNow('');
+    await pg.waitForTimeout(1300);
+    const c1 = await memo(k);
+    ok(c1 && c1.text === 'abc', 'T-C1 打っている途中で空になっても、前の文を残す', c1);
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const c2a = { m: await memo(k), undo: await undoBtn(), t: await toasts() };
+    ok(c2a.m === null && c2a.undo === '取り消す' && c2a.t.includes('メモを消しました'), 'T-C2 空のまま閉じると消え、［取り消す］が出る', c2a);
+    if (c2a.undo) await clickUndo();
+    const c2b = await memo(k);
+    ok(c2b && c2b.text === 'abc', 'T-C2 ［取り消す］で元のメモに戻る', c2b);
+    await reset();
+
+    // T-C3 空白・改行だけ
+    k = await setupFollow(pg, { text: 'abc' });
+    await openM(k);
+    await typeNow('  \n  ');
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const c3a = { m: await memo(k), undo: await undoBtn() };
+    if (c3a.undo) await clickUndo();
+    const c3b = await memo(k);
+    ok(c3a.m === null && c3a.undo === '取り消す' && c3b && c3b.text === 'abc', 'T-C3 空白・改行だけは空と同じ（消えて、取り消せる）', { c3a, c3b });
+    await reset();
+
+    // T-C4 約束ありで文だけ空にする
+    k = await setupFollow(pg, { text: 'abc', next: { date: '2026-12-20', time: '' } });
+    await openM(k);
+    await typeNow('');
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const c4a = { m: await memo(k), undo: await undoBtn(), t: await toasts() };
+    if (c4a.undo) await clickUndo();
+    const c4b = await memo(k);
+    ok(c4a.m && c4a.m.text === '' && c4a.m.next && c4a.m.next.date === '2026-12-20' && c4a.t.includes('メモの文を消しました') && c4a.undo === '取り消す' && c4b && c4b.text === 'abc',
+      'T-C4 文だけ空にすると約束は残り、［取り消す］で文が戻る', { c4a, c4b });
+    await reset();
+
+    // T-D1 メモを消す（打ちかけのタイマーが残っていても、作り直さない）
+    k = await setupFollow(pg, { text: 'abc' });
+    await openM(k);
+    await typeNow('abcd');
+    await pg.evaluate(() => document.getElementById('memoDel').click());
+    await pg.waitForSelector('#askBox [data-askyes]');
+    await pg.evaluate(() => document.querySelector('#askBox [data-askyes]').click());
+    await pg.waitForTimeout(1500);
+    const d1 = await memo(k);
+    ok(d1 === null, 'T-D1 メモを消したあと、自動保存でメモが戻らない', d1);
+    await reset();
+
+    // T-E1 何もせず閉じたら書かない
+    k = await setupFollow(pg, { text: 'abc' });
+    await openM(k);
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const e1 = { m: await memo(k), t: await toasts() };
+    ok(e1.m && e1.m.at === '2026-11-01T01:00:00.000Z' && !e1.t.some(x => x.startsWith('メモを保存しました')), 'T-E1 何も変えずに閉じたら書かない（日時もそのまま）', e1);
+    await reset();
+
+    // T-F1 このスマホに保存できない
+    k = await setupFollow(pg);
+    await openM(k);
+    await pg.evaluate(() => { window.__setItem = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('QuotaExceededError'); }; });
+    await typeNow('入らない');
+    await pg.waitForTimeout(1300);
+    const f1st = await pg.evaluate(() => (document.getElementById('memoSt') || {}).textContent);
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const f1t = await toasts();
+    await pg.evaluate(() => { Storage.prototype.setItem = window.__setItem; });
+    ok(f1st === 'このスマホに保存できませんでした' && f1t.includes('このスマホに保存できませんでした') && !f1t.some(x => x.startsWith('メモを保存しました')),
+      'T-F1 保存できないときは、状態の行とお知らせで伝え、「保存しました」とは出さない', { f1st, f1t });
+    await reset();
+
+    // T-S1・S2 会えた・留守のスタンプ
+    k = await setupFollow(pg);
+    await openM(k);
+    await typeNow('xyz');
+    await pg.evaluate(() => document.querySelector('#sheet [data-stamp="met"]').click());
+    await pg.waitForTimeout(150);
+    const s1 = { m: await memo(k), undo: await undoBtn() };
+    ok(s1.m && /^\d{1,2}月\d{1,2}日 \d{1,2}:\d{2}　会えた$/.test(s1.m.text.split('\n')[0]) && s1.m.text.includes('xyz') && s1.undo === '取り消す',
+      'T-S1 打ってすぐ「会えた」：1行目に日時と結果、書いた文も残り、記録の［取り消す］が見えている', s1);
+    await pg.evaluate(() => document.querySelector('#sheet [data-stamp="met"]').click());
+    await pg.waitForSelector('#askBox .askbtn[data-askno]');
+    await pg.evaluate(() => document.querySelector('#askBox .askbtn[data-askno]').click());
+    await typeNow('xyz2');
+    await pg.waitForTimeout(1300);
+    const s2 = await memo(k);
+    ok(s2 && s2.text.includes('xyz2'), 'T-S2 「もう一度記録しますか？」でやめても、自動保存が続く', s2);
+    await reset();
+
+    // T-G1 別の家のメモを続けて開いても混ざらない
+    const g1k = await setupFollow(pg), g2k = await setupFollow(pg, { skip: 1 });
+    await openM(g1k);
+    await typeNow('one');
+    await openM(g2k);
+    const g1a = { a: await memo(g1k), b: await memo(g2k) };
+    await typeNow('two');
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const g1b = { a: await memo(g1k), b: await memo(g2k) };
+    ok(g1k !== g2k && g1a.a && g1a.a.text === 'one' && g1a.b === null && g1b.a.text === 'one' && g1b.b && g1b.b.text === 'two',
+      'T-G1 別の家のメモを続けて開いても、文が混ざらない', { g1a, g1b });
+    await reset();
+
+    // T-H1 開いている間にほかの端末の内容が届いた（自分は打っていない）
+    k = await setupFollow(pg, { text: 'base' });
+    await openM(k);
+    await pg.evaluate(k => { const o = memoAll(); o[k] = { text: 'base\nipad', at: '2026-11-02T01:00:00.000Z' }; memoSaveRaw(o); }, k);
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const h1 = await memo(k);
+    ok(h1 && h1.text === 'base\nipad' && h1.at === '2026-11-02T01:00:00.000Z', 'T-H1 打っていなければ、届いた内容をそのまま残す（書きかえない）', h1);
+    await reset();
+
+    // T-H2 打っている間にほかの端末の内容が届いた
+    k = await setupFollow(pg, { text: 'base' });
+    await openM(k);
+    await typeNow('base mine');
+    await pg.evaluate(k => { const o = memoAll(); o[k] = { text: 'base\nipad', at: '2026-11-02T01:00:00.000Z' }; memoSaveRaw(o); }, k);
+    await pg.waitForTimeout(1300);
+    const h2a = { m: await memo(k), v: await pg.evaluate(() => document.getElementById('memoText').value) };
+    await pg.evaluate(() => { const el = document.getElementById('memoText'); el.value += '!'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await pg.waitForTimeout(1300);
+    const h2b = await memo(k);
+    ok(h2a.m && h2a.m.text.includes('mine') && h2a.m.text.includes('ipad') && h2a.v.includes('mine') && h2a.v.includes('ipad') && h2b.text.includes('ipad') && h2b.text.includes('!'),
+      'T-H2 打っている間に届いた内容も、自分の文も残る（次の保存で消えない）', { h2a, h2b });
+    await reset();
+
+    // T-Y1 ほかの端末へ送る予約：打っている間は15秒、閉じたら今までどおり1回
+    k = await setupFollow(pg);
+    await openM(k);
+    await pg.evaluate(() => { window.__soon = []; window.__soonOrig = MemoSync.soon; MemoSync.soon = function (ms) { window.__soon.push(ms === undefined ? 'none' : ms); return window.__soonOrig.call(this, ms); }; });
+    await typeNow('一');
+    await pg.waitForTimeout(1300);
+    await typeNow('一二');
+    await pg.waitForTimeout(1300);
+    const y1a = await pg.evaluate(() => window.__soon.slice());
+    await pg.evaluate(() => document.getElementById('memoBack').click());
+    const y1b = await pg.evaluate(() => { const r = window.__soon.slice(); MemoSync.soon = window.__soonOrig; return r; });
+    const after = y1b.slice(y1a.length);
+    ok(y1a.length >= 1 && y1a.every(x => x === 15000) && after.length === 1 && (after[0] === 'none' || after[0] <= 2000),
+      'T-Y1 打っている間は15秒の予約だけ、閉じたら1回だけ今までどおり', { y1a, after });
+    await reset();
+
     await ja.ctx.close();
   } finally { await browser.close(); srv.close(); }
 
