@@ -6,6 +6,8 @@
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "この家を編集": "Editar esta casa",
+/* 毎日はじめのひと言に2つの言葉（2026.13.181・2026-12-02）。ひと言そのものは日本語の人だけ（スペイン語は保留） */
+"くわしい表示の毎日はじめのひと言に、聖書レッスンを勧める言葉と、留守の家を訪ね直す励ましの言葉（w21/5 15ページ・2か月に1回くらい）を加えました。": "La frase diaria de la vista detallada ahora incluye una frase que anima a ofrecer cursos bíblicos y otra que anima a volver a las casas ausentes (w21/5 pág. 15, una vez cada dos meses aprox.). Por ahora solo en japonés.",
 /* 改善案A7：伝道者のボタンは「返す」「途中で返す」、閉じるだけのボタンは「閉じる」 */
 "くわしい表示の「返却する」ボタンを、かんたんな表示と同じ「返す」「途中で返す」にそろえました。下から出る画面のいちばん下のボタンは、閉じるだけのときは「閉じる」、入力をやめるときは「やめる」にそろえました": "En la vista detallada, el botón de devolver ahora dice «Devolver» y «Devolver sin terminar», igual que en la vista sencilla. El último botón de las pantallas que suben desde abajo dice «Cerrar» cuando solo cierra y «Cancelar» cuando deja de escribir",
 "留守宅を十分に訪ね直しました。返すと、今日が区域を回り終えた日（S-13 の完了した日付）になります。": "Ya se revisitaron suficientes casas ausentes. Al devolver, hoy será la fecha en que se completó el territorio (S-13).",
