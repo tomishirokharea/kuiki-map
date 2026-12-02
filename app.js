@@ -6130,19 +6130,30 @@ function openMemo(k, back) {
      ・閉じる（もどる・×・外側・下スワイプ・Esc）・別の画面に移る・アプリを離れるときも、その場で保存する（sheetSave）
      ・打っている途中で空になっても保存しない。文も約束もないまま閉じたときだけ消して［取り消す］を出す
      ・ほかの端末へは、打っている間は15秒に1回まで、閉じたときは今までどおり（約2秒後）に送る */
+  const nKey = n => (n ? n.date + ' ' + (n.time || '') : '');
   let lastText = m ? m.text : ''; // 保存されている文（開いたとき・書いたとき・ほかの端末から取りこんだとき）
+  let lastNext = nKey(m && m.next); // 保存されている約束（同じく。ほかの端末で変えた約束を、開いていただけで戻さないため）
   let dirty = false;              // この画面を開いているあいだに書いたか
   let tmr = 0;
   MemoSync.editing = k;
   const setSt = s => { const e = $('#memoSt'); if (e && e.closest('#sheet') && $('#memoText') && $('#memoText').dataset.mk === k) e.textContent = s; };
-  const sameNext = (a, b) => (a ? a.date + ' ' + (a.time || '') : '') === (b ? b.date + ' ' + (b.time || '') : '');
   const rerender = () => setTimeout(() => { if (currentView === 'follow') renderFollowList(); else if (currentView === 'home') renderHome(); }, 0);
   const undoTo = before => () => { const o2 = memoAll(); o2[k] = before; memoSaveAll(o2); rerender(); };
   const saveNow = leave => {
     const el = $('#memoText');
     if (!el || el.dataset.mk !== k) return; // 別の家の画面（古い処理が、ほかの家のメモに書かないように）
-    let text = el.value.trim();
-    const nx = readNext('memoNext'), o = memoAll(), st = o[k] || null, cur = st ? st.text : '';
+    if (!Store.data || Store.authLost || Store.inactive) return; // 登録を外された・使えなくなった：消したメモを書き戻さない（監査 I-1）
+    let text = el.value.trim(), nx = readNext('memoNext');
+    const o = memoAll(), st = o[k] || null, cur = st ? st.text : '', stN = nKey(st && st.next);
+    if (stN !== lastNext) { // 開いているあいだに、ほかの端末で約束が変わった（消えた）：自分で変えていなければ、届いた約束を使い、欄にも入れる（監査 I-2）
+      if (nKey(nx) === lastNext) {
+        nx = st && st.next ? { date: st.next.date, time: st.next.time || '' } : null;
+        const d = $('#memoNextD'), t = $('#memoNextT');
+        if (d) d.value = nx ? nx.date : '';
+        if (t) t.value = nx ? nx.time : '';
+      }
+      lastNext = stN;
+    }
     if (cur !== lastText) { // 開いているあいだに、ほかの端末（またはスタンプ）で変わった：消さずに合わせ、欄にも入れる
       text = text === lastText || text === cur ? cur : mergeMemoText(text, cur);
       lastText = cur;
@@ -6154,14 +6165,14 @@ function openMemo(k, back) {
       if (leave) MemoSync.editing = null;
       return;
     }
-    if (text !== cur || !sameNext(nx, st && st.next)) { // 変わっていないときは書かない（日時だけ新しくしない）
+    if (text !== cur || nKey(nx) !== stN) { // 変わっていないときは書かない（日時だけ新しくしない）
       o[k] = Object.assign({ text, at: new Date().toISOString() }, nx ? { next: nx } : {});
       if (memoSaveRaw(o) === false) {
         setSt('このスマホに保存できませんでした');
         if (leave) { toast('このスマホに保存できませんでした'); MemoSync.editing = null; }
         return;
       }
-      lastText = text; dirty = true;
+      lastText = text; lastNext = nKey(nx); dirty = true;
       setSt(`✓ 自動で保存しました（${fmtTime(new Date())}）`);
       if (!leave && onMemoVer) MemoSync.soon(15000); // 打っている間は、ほかの端末へ送るのを15秒に1回まで
     }

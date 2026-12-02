@@ -384,6 +384,38 @@ async function main() {
       'T-Y1 打っている間は15秒の予約だけ、閉じたら1回だけ今までどおり', { y1a, after });
     await reset();
 
+    /* ---------- 監査 I-2：ほかの端末で変えた約束・消したメモを、開いていただけの端末が戻さない ---------- */
+    const extNext = (k, nx) => pg.evaluate(([k, nx]) => { const o = memoAll(); o[k] = { text: 'abc', at: '2026-11-03T01:00:00.000Z', next: nx }; memoSaveRaw(o); }, [k, nx]);
+    k = await setupFollow(pg, { text: 'abc', next: { date: '2026-12-20', time: '10:00' } });
+    await openM(k);
+    await extNext(k, { date: '2026-12-25', time: '14:00' });
+    await pg.evaluate(() => document.querySelector('#sheet [data-close]').click());
+    const q2 = { m: await memo(k), t: await toasts() };
+    ok(q2.m && q2.m.next && q2.m.next.date === '2026-12-25' && q2.m.next.time === '14:00' && q2.m.at === '2026-11-03T01:00:00.000Z' && !q2.t.some(x => x.startsWith('メモを保存しました')),
+      'T-Q2 ほかの端末で変えた約束を、開いていただけの端末が閉じても戻さない', q2);
+    await reset();
+
+    k = await setupFollow(pg, { text: 'abc', next: { date: '2026-12-20', time: '10:00' } });
+    await openM(k);
+    await extNext(k, { date: '2026-12-25', time: '14:00' });
+    const q3 = await pg.evaluate(k => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+      return { m: memoOf(k), d: document.getElementById('memoNextD').value, t: document.getElementById('memoNextT').value };
+    }, k);
+    ok(q3.m && q3.m.next.date === '2026-12-25' && q3.m.at === '2026-11-03T01:00:00.000Z' && q3.d === '2026-12-25' && q3.t === '14:00',
+      'T-Q3 アプリを離れても戻さず、届いた約束を欄にも入れる', q3);
+    await reset();
+
+    k = await setupFollow(pg, { text: 'abc', next: { date: '2026-12-20', time: '10:00' } });
+    await openM(k);
+    await pg.evaluate(k => { const o = memoAll(); delete o[k]; memoSaveRaw(o); }, k);
+    await pg.evaluate(() => document.querySelector('#sheet [data-close]').click());
+    const p3 = await memo(k);
+    ok(p3 === null, 'T-P3 ほかの端末で消したメモを、開いていただけの端末が作り直さない', p3);
+    await reset();
+
     /* ---------- Task 3：お知らせ・変更の一覧 ---------- */
     const NEWS = '再訪問のメモは、書くと自動で保存されるようになりました。「メモを保存する」ボタンはなくなりました。';
     const news = fFollow => pg.evaluate(([ff, txt]) => {
@@ -399,6 +431,21 @@ async function main() {
     ok(!n2.shown && n2.then === 1, 'T-N2 再訪問を使わない人には、起動時のお知らせに出さない', n2);
     const n3 = await pg.evaluate(t => { UI.fFollow = 'off'; return changelogHtml().includes(t); }, NEWS);
     ok(n3, 'T-N3 変更の一覧には、再訪問を使わない人にも出る', n3);
+
+    /* ---------- 監査 I-1：端末の登録を外された（authLost）あとに、メモを書き戻さない（この試験はページの最後に） ---------- */
+    k = await setupFollow(pg, { text: 'abc', next: { date: '2026-12-20', time: '10:00' } });
+    await openM(k);
+    await typeNow('abc secret');
+    await pg.evaluate(() => authLost());
+    await pg.waitForTimeout(1300);
+    const p1 = await pg.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+      try { closeSheet(); } catch (e) { /* なにもしない */ }
+      return Object.keys(localStorage).filter(x => /kuiki_memo_/.test(x)).map(x => [x, localStorage.getItem(x)]);
+    });
+    ok(p1.length === 0, 'T-P1 登録を外されたあとは、打ちかけ・離れる・閉じるのどれでもメモを書き戻さない', p1);
 
     await ja.ctx.close();
 
