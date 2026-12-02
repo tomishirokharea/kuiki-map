@@ -16830,7 +16830,7 @@ function openS12() {
 }
 
 /* =========================================================
-   翌月の奉仕の予定を印刷（掲示板に張る用・A4よこ）
+   月の奉仕の予定を印刷（掲示板に張る用・A4よこ。はじめの月は printMonthPicker を見る）
    ========================================================= */
 /* 印刷に入る集まりの予定（y 年・m は 0〜11）：区域係は全部、監督は自分のグループと全体の予定 */
 function printSchedList(y, m) {
@@ -16840,11 +16840,14 @@ function printSchedList(y, m) {
 /* 予定の印刷：月をえらぶ。はじめは来月。ただし来月の予定がまだなく、今月にはあるときは今月（2026.13.183）。
    利用者の声 wy65zp（2026-12-02）：月のはじめに今月の分を印刷しようとして、はじめの「2027年1月」の月だけを 12 に回すと
    （iPhone の月の欄は、月を回しても年は変わらない）2027年12月になり、「12月の予定は、まだ入っていません」と出た。
-   ボタンと確認に年が出ていなかったので、年のちがいに気づけなかった → 年も出す */
+   ボタンと確認に年が出ていなかったので、年のちがいに気づけなかった → 年も出す。
+   ホームは同期のたびに描き直すので、自分で変えた月があれば、それを残す（監査 I-1：前は描き直しで、はじめの月にもどった） */
 function printMonthPicker(id) {
   const n = new Date(), next = new Date(n.getFullYear(), n.getMonth() + 1, 1);
-  const d = !printSchedList(next.getFullYear(), next.getMonth()).length && printSchedList(n.getFullYear(), n.getMonth()).length
-    ? new Date(n.getFullYear(), n.getMonth(), 1) : next;
+  const old = /^(\d{4})-(\d{2})$/.exec((document.getElementById(id + 'M') || {}).value || '');
+  const d = old ? new Date(Number(old[1]), Number(old[2]) - 1, 1)
+    : !printSchedList(next.getFullYear(), next.getMonth()).length && printSchedList(n.getFullYear(), n.getMonth()).length
+      ? new Date(n.getFullYear(), n.getMonth(), 1) : next;
   const val = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
   return `<div class="printpick"><input type="month" id="${id}M" value="${val}" aria-label="印刷する月">
     <button class="btn" id="${id}"><span id="${id}L">${d.getFullYear()}年${d.getMonth() + 1}月の予定を印刷</span><small>掲示板用</small></button></div>`;
@@ -16882,9 +16885,10 @@ async function printMonthSchedule(y, m) {
       <tbody>${weeks.join('').replace(/<td/g, `<td style="height:${h}mm"`)}</tbody></table>
     <p class="mfoot"><span>変更があるときは、区域マップのホーム画面でお知らせします。</span><span>${fmtDay(new Date().toISOString())} 作成</span></p></div>`;
   if (!list.length) {
-    // 前後の年の同じ月に予定があれば知らせる（月だけを回して、年がずれたとき・利用者の声 wy65zp）。両方あれば今日に近いほう
-    const now = new Date(), far = yy => Math.abs((yy - now.getFullYear()) * 12 + (m - now.getMonth()));
-    const alt = [y - 1, y + 1].map(yy => ({ y: yy, n: printSchedList(yy, m).length })).filter(x => x.n)
+    // 前後の年の同じ月に予定があれば知らせる（月だけを回して、年がずれたとき・利用者の声 wy65zp）。両方あれば今日に近いほう。
+    // 先月より前の月は知らせない（去年の同じ月を知らせると、古い予定を印刷してしまうため・監査 I-2）
+    const now = new Date(), cur = now.getFullYear() * 12 + now.getMonth(), far = yy => Math.abs(yy * 12 + m - cur);
+    const alt = [y - 1, y + 1].filter(yy => yy * 12 + m >= cur - 1).map(yy => ({ y: yy, n: printSchedList(yy, m).length })).filter(x => x.n)
       .sort((a, b) => far(a.y) - far(b.y))[0];
     const hint = alt ? `${alt.y}年${m + 1}月には予定が${alt.n}件あります。年がちがうときは、月の欄を直してから印刷してください。` : '';
     if (!await ask(`${y}年${m + 1}月の予定は、まだ入っていません。${hint}このまま印刷しますか？`, { danger: false, ok: '印刷する' })) return;

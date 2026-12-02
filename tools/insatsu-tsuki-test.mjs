@@ -13,6 +13,9 @@
    ・P9    司会者だけの人には月の欄を出さない（今までどおり）
    ・P10   スペイン語：ボタンと確認に日本語が残らない
    ・P11   画面のエラーが無い
+   ・P12   版の番号がそろっている
+   ・P13   描き直し（同期）のあとも、自分で変えた月が残る（監査 I-1）
+   ・P14〜P16 去年の同じ月は知らせない。来年・先月は知らせる（監査 I-2）
    使い方（リポジトリのいちばん上で）：node tools/insatsu-tsuki-test.mjs
    必要なもの：playwright と chromium。試作モード（GAS のURLなし）で、ネットにはつながない
    ===================================================================== */
@@ -76,6 +79,7 @@ const setup = (pg, kind, scheds, when) => pg.evaluate(async ([kind, scheds, when
   d.schedules = scheds.map((s, i) => Object.assign({ id: 'tsc' + i, time: '11:30', place: '試験の会場' + i, group: '' }, s));
   const ab = document.getElementById('askBox'); if (ab) { ab.hidden = true; ab.innerHTML = ''; }
   window.__printed = null;
+  const st = document.getElementById('homeSchedTools'); if (st) st.innerHTML = ''; // 前の場面で変えた月を持ちこさない
   showView('home');
   renderHome();
   await new Promise(r => setTimeout(r, 300));
@@ -167,6 +171,38 @@ async function main() {
     await setMonth(pg, '2026-12');
     p = await pressPrint(pg);
     ok(!p.shown && !!p.printed && p.printed.includes('2026年12月　奉仕の予定') && p.printed.includes('試験の会場0'), 'P7 予定のある月 → 確認なしで、その月の予定を印刷', { shown: p.shown, has: !!p.printed });
+
+    // ---------- 描き直し（同期）のあとも、自分で変えた月が残る（監査 I-1） ----------
+    await setup(pg, 'admin', [DEC], '12/02');
+    await setMonth(pg, '2027-03');
+    const rr = await pg.evaluate(async () => { renderAll(true); await new Promise(r => setTimeout(r, 400)); renderHome(); await new Promise(r => setTimeout(r, 200));
+      return { val: document.getElementById('homeScPrintM').value, label: document.getElementById('homeScPrintL').textContent.trim() }; });
+    ok(rr.val === '2027-03' && rr.label === '2027年3月の予定を印刷', 'P13 描き直しのあとも、自分で変えた月（2027年3月）のまま', rr);
+
+    // ---------- 去年の同じ月は知らせない（監査 I-2） ----------
+    await pg.clock.setFixedTime(new Date('2027-12-01T10:00:00+09:00'));
+    await setup(pg, 'admin', [DEC], '2027-12-01');
+    await setMonth(pg, '2027-12');
+    p = await pressPrint(pg);
+    ok(p.shown && p.body === '2027年12月の予定は、まだ入っていません。', 'P14 2027/12/1：空の2027年12月 → 去年（2026年12月）の予定は知らせない', p.body);
+    await pg.evaluate(() => document.querySelector('#askBox [data-askno]').click());
+    await pg.waitForTimeout(250);
+    // 1月の逆向き：12月に「来年の1月」のつもりで、年を回さずに今年の1月をえらんだとき
+    await pg.clock.setFixedTime(new Date('2026-12-20T10:00:00+09:00'));
+    await setup(pg, 'admin', [DEC, { date: '2027-01-10' }], '12/20');
+    await setMonth(pg, '2026-01');
+    p = await pressPrint(pg);
+    ok(/^2026年1月の予定は、まだ入っていません。2027年1月には予定が1件あります。/.test(p.body), 'P15 12/20：空の2026年1月 → 2027年1月の予定を知らせる', p.body);
+    await pg.evaluate(() => document.querySelector('#askBox [data-askno]').click());
+    await pg.waitForTimeout(250);
+    // 先月は知らせる（12/2 に、まだ印刷していない11月の分を見たいとき）
+    await pg.clock.setFixedTime(new Date('2026-12-02T17:49:00+09:00'));
+    await setup(pg, 'admin', [{ date: '2026-11-28' }], '12/02');
+    await setMonth(pg, '2027-11');
+    p = await pressPrint(pg);
+    ok(/2026年11月には予定が1件あります。/.test(p.body), 'P16 先月（2026年11月）の予定は知らせる', p.body);
+    await pg.evaluate(() => document.querySelector('#askBox [data-askno]').click());
+    await pg.waitForTimeout(250);
 
     // ---------- 監督：ほかのグループの予定では、はじめの月を変えない ----------
     r = await setup(pg, 'ov', [{ date: '2026-12-13', group: 'グループB' }], '12/02');
