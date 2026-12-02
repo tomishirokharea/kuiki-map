@@ -15,6 +15,7 @@
    ・P11   画面のエラーが無い
    ・P12   版の番号がそろっている
    ・P13   描き直し（同期）のあとも、自分で変えた月が残る（監査 I-1）
+   ・P17・P18 自分で変えていない月は描き直しで計算し直す。自分で変えた月も、月が変わったら計算し直す
    ・P14〜P16 去年の同じ月は知らせない。来年・先月は知らせる（監査 I-2）
    使い方（リポジトリのいちばん上で）：node tools/insatsu-tsuki-test.mjs
    必要なもの：playwright と chromium。試作モード（GAS のURLなし）で、ネットにはつながない
@@ -178,6 +179,22 @@ async function main() {
     const rr = await pg.evaluate(async () => { renderAll(true); await new Promise(r => setTimeout(r, 400)); renderHome(); await new Promise(r => setTimeout(r, 200));
       return { val: document.getElementById('homeScPrintM').value, label: document.getElementById('homeScPrintL').textContent.trim() }; });
     ok(rr.val === '2027-03' && rr.label === '2027年3月の予定を印刷', 'P13 描き直しのあとも、自分で変えた月（2027年3月）のまま', rr);
+    // 自分で変えていない「はじめの月」は、描き直すたびに計算し直す（再監査 I-1）
+    await setup(pg, 'admin', [DEC], '12/02');
+    const r17 = await pg.evaluate(async () => {
+      const a = document.getElementById('homeScPrintM').value;
+      D().schedules.push({ id: 'tscJan', date: '2027-01-10', time: '10:00', place: 'x', group: '' });
+      renderHome(); await new Promise(r => setTimeout(r, 200));
+      return { a, b: document.getElementById('homeScPrintM').value, label: document.getElementById('homeScPrintL').textContent.trim(), picked: document.getElementById('homeScPrintM').dataset.picked || '' };
+    });
+    ok(r17.a === '2026-12' && r17.b === '2027-01' && r17.label === '2027年1月の予定を印刷' && !r17.picked, 'P17 変えていなければ、1月の予定が届いた描き直しで来月（2027年1月）にもどる', r17);
+    // 自分で変えた月も、月が変わったら計算し直す
+    await setup(pg, 'admin', [DEC], '12/02');
+    await setMonth(pg, '2027-03');
+    await pg.clock.setFixedTime(new Date('2027-01-05T10:00:00+09:00'));
+    const r18 = await pg.evaluate(async () => { renderHome(); await new Promise(r => setTimeout(r, 200)); return document.getElementById('homeScPrintM').value; });
+    ok(r18 === '2027-02', 'P18 12月に変えた月は、1月になったら残さず、はじめの月（来月＝2027年2月）にする', r18);
+    await pg.clock.setFixedTime(new Date('2026-12-02T17:49:00+09:00'));
 
     // ---------- 去年の同じ月は知らせない（監査 I-2） ----------
     await pg.clock.setFixedTime(new Date('2027-12-01T10:00:00+09:00'));
@@ -253,7 +270,8 @@ async function main() {
     const html = (/name="app-version" content="([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) || [])[1];
     const js = (/var APP_JS_VER = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8')) || [])[1];
     const sw = (/const APP_CACHE = 'kuiki-app-v(\d+)'/.exec(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')) || [])[1];
-    ok(html === '2026.13.183' && js === html && sw === html.split('.').pop(), 'P12 版の番号（2026.13.183）がそろっている', { html, js, sw });
+    const last = Number(String(html || '').split('.').pop());
+    ok(/^\d{4}\.\d+\.\d+$/.test(html || '') && last >= 183 && js === html && sw === String(last), 'P12 版の番号が3か所でそろっていて、2026.13.183 以上', { html, js, sw });
   } finally {
     await browser.close();
     srv.close();

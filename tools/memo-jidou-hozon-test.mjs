@@ -476,7 +476,7 @@ async function main() {
   };
   // 2026.13.183 から：番号の決め打ちをやめ、3か所がそろっていて 2026.13.182 以上かを見る（次の版でも、この試験が版の上げだけで落ちないように）
   const last = Number(String(r1.html || '').split('.').pop());
-  ok(/^2026\.13\.\d+$/.test(r1.html || '') && last >= 182 && r1.js === r1.html && r1.sw === 'kuiki-app-v' + last, 'T-R1 版の番号（index.html・app.js・sw.js）', r1);
+  ok(/^\d{4}\.\d+\.\d+$/.test(r1.html || '') && last >= 182 && r1.js === r1.html && r1.sw === 'kuiki-app-v' + last, 'T-R1 版の番号（index.html・app.js・sw.js）', r1);
 
   ok(errs.length === 0, 'T-Z1 画面のエラーが無い（日本語・スペイン語）', errs.slice(0, 5));
   console.log(ng ? `結果：不合格（NG ${ng}）` : '結果：合格');

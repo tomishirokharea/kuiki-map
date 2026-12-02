@@ -16841,15 +16841,18 @@ function printSchedList(y, m) {
    利用者の声 wy65zp（2026-12-02）：月のはじめに今月の分を印刷しようとして、はじめの「2027年1月」の月だけを 12 に回すと
    （iPhone の月の欄は、月を回しても年は変わらない）2027年12月になり、「12月の予定は、まだ入っていません」と出た。
    ボタンと確認に年が出ていなかったので、年のちがいに気づけなかった → 年も出す。
-   ホームは同期のたびに描き直すので、自分で変えた月があれば、それを残す（監査 I-1：前は描き直しで、はじめの月にもどった） */
+   ホームは同期のたびに描き直すので、自分で変えた月は、その月のうちは残す（監査 I-1：前は描き直しで、はじめの月にもどった）。
+   残すのは自分で変えた月だけ（data-picked に変えた日の年月）。はじめの月は描き直すたびに計算し直す（予定が届いたら来月に、月が変わったら新しい月に） */
+const thisYm = () => { const n = new Date(); return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}`; };
 function printMonthPicker(id) {
   const n = new Date(), next = new Date(n.getFullYear(), n.getMonth() + 1, 1);
-  const old = /^(\d{4})-(\d{2})$/.exec((document.getElementById(id + 'M') || {}).value || '');
+  const el = document.getElementById(id + 'M'), picked = el && el.dataset.picked === thisYm() ? el.dataset.picked : '';
+  const old = picked && /^(\d{4})-(\d{2})$/.exec(el.value || '');
   const d = old ? new Date(Number(old[1]), Number(old[2]) - 1, 1)
     : !printSchedList(next.getFullYear(), next.getMonth()).length && printSchedList(n.getFullYear(), n.getMonth()).length
       ? new Date(n.getFullYear(), n.getMonth(), 1) : next;
   const val = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
-  return `<div class="printpick"><input type="month" id="${id}M" value="${val}" aria-label="印刷する月">
+  return `<div class="printpick"><input type="month" id="${id}M" value="${val}"${old ? ` data-picked="${picked}"` : ''} aria-label="印刷する月">
     <button class="btn" id="${id}"><span id="${id}L">${d.getFullYear()}年${d.getMonth() + 1}月の予定を印刷</span><small>掲示板用</small></button></div>`;
 }
 /* 月の欄を変えたら、ボタンの文字（「○年○月の予定を印刷」）も合わせる */
@@ -16858,6 +16861,7 @@ document.addEventListener('input', e => {
   if (!m) return;
   const l = document.getElementById(m[1] + 'L'), v = /^(\d{4})-(\d{2})$/.exec(t.value || '');
   if (l) l.textContent = v ? `${v[1]}年${Number(v[2])}月の予定を印刷` : 'この月の予定を印刷';
+  if (v) t.dataset.picked = thisYm(); else delete t.dataset.picked; // 自分で変えた月（描き直しても、その月のうちは残す）
 });
 function printPickedMonth(id) {
   const m = /^(\d{4})-(\d{2})$/.exec(($(`#${id}M`) || {}).value || '');
