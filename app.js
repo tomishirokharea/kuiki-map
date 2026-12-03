@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.184';
+var APP_JS_VER = '2026.13.185';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2972,6 +2972,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.185', items: [ // 小さな見た目の直しなので、起動時のお知らせには出さない（変更の一覧だけ）
+    ['家', '家を追加しているとき、1軒でも追加（または削除）したら、「追加を終わる」ボタンのまわりがほのかに光るようにしました。追加が終わったら、押して終わってください。']
+  ] },
   { v: '2026.13.184', items: [ // 細かな直しなので、起動時のお知らせには出さない（変更の一覧だけ）
     ['言', '毎日はじめのひと言の「この奉仕年度は、全区域の○%を回ることができました」は、年に4回（11月・2月・5月・8月に1回ずつ）出すようにしました。']
   ] },
@@ -7396,6 +7399,8 @@ function updateAddBar() {
   $('#addMsg').textContent = addMode === 'del' && !isMgr() ? ADD_MSG.delReq : ADD_MSG[addMode];
   $$('#addBar [data-addmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.addmode === addMode)));
   $('#addCount').textContent = [addCount ? `追加 ${addCount}件` : '', delCount ? `削除 ${delCount}件` : ''].filter(Boolean).join('　') || '';
+  // 1軒でも足すか消したら、「追加を終わる」をほのかに光らせて、終わるときに押すことに気づけるようにする（2026.13.185・見た目は index.html の #addBar.nudge）
+  $('#addBar').classList.toggle('nudge', mode === 'add' && addCount + delCount > 0);
   if (map) $('#map').classList.toggle('deleting', mode === 'add' && addMode === 'del');
 }
 let addZoomAt = 0; // 家を足すときに、地図を自動で大きくした時刻（addAt）
