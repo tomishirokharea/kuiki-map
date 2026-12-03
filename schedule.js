@@ -720,9 +720,11 @@ button.ktag{cursor:pointer}
     // 雨の日は、おすすめ順のときだけ集合住宅のカードを先に（エレベーターありが先）。並びはそれぞれの中でおすすめ順のまま
     const rain = reqSort === 'reco' && typeof isRainy === 'function' && isRainy();
     const rainHit = rain && list.some(x => aptCardRank(x.t) < 2);
-    // ただし、年1回の期限が近い区域（急ぎ・今月中）は、雨の日も、その段のまま上に（期限をいちばん重く見るため。段の中で集合住宅を先に）
-    if (rainHit) list.sort((a, b) => (b.sx.tier - a.sx.tier) || (aptCardRank(a.t) - aptCardRank(b.t)) || (a.sx.order - b.sx.order));
-    const recoLine = x => `<p class="muted">${x.sx.pin ? '<span class="duepin">急ぎ</span>' : x.sx.month ? '<span class="duepin dmon">今月中</span>' : ''}${chip(x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>`;
+    // ただし、年1回の期限が近い区域（急ぎ）は、雨の日も、いちばん上のまま（期限をいちばん重く見るため）。
+    // 今月中の区域は、集合住宅のカードの下（今月中が多いと、雨の日に集合住宅が一覧に出なくなるため・監査 M-2）。集合住宅どうし・そのほかどうしでは、今月中が先
+    if (rainHit) list.sort((a, b) => ((b.sx.pin ? 1 : 0) - (a.sx.pin ? 1 : 0)) || (aptCardRank(a.t) - aptCardRank(b.t)) || (b.sx.tier - a.sx.tier) || (a.sx.order - b.sx.order));
+    // 今月中の区域は、期限まで120日ほどあっても「余裕あり」とは出さず「そろそろ」に（札と言っていることが逆に見えないように・監査 L-1）。意味も1行そえる（L-2）
+    const recoLine = x => `<p class="muted">${x.sx.pin ? '<span class="duepin">急ぎ</span>' : x.sx.month ? '<span class="duepin dmon">今月中</span>' : ''}${chip(x.sx.month && x.sx.d.st === 'ok' ? 'soon' : x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>${x.sx.month ? '<p class="muted">今月中に回りはじめると、年1回の期限に間に合います</p>' : ''}`;
     // 今すぐ受け取れる区域と、係に頼む区域を分ける（並びは、それぞれの中で選んだ並べ方のまま）
     const canGet = x => isFree(x.t) && canTake;
     const askWhy = x => canGet(x) ? '' : `<p class="muted">${isFree(x.t) ? '持てる枚数に届いています' : '係が貸し出す区域です'}</p>`;

@@ -11,8 +11,11 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "「区域をもらう」のおすすめ順で、年1回の期限まで60日を切った区域（急ぎ）の次に、今月中に回りはじめないと年1回の期限に間に合わない区域を「今月中」の札をつけて出すようにしました。": "En «Recibir territorio», el orden recomendado ahora muestra, después de los territorios a menos de 60 días de la fecha límite anual (Urgente), los que hay que empezar este mes para llegar a la fecha límite, con la etiqueta «Este mes».",
 "区域係：「区域をもらう」のおすすめ順を、今日の対応と同じ考え方にしました。「急ぎ」（期限まで60日以内）→「今月中」（今日の対応の「今月中に出したい区域」と同じ区域）→そのほか、の順です。「今月中」の中は、若い世代の多さなどで並べます。今日の対応で申し込みに貸し出す区域の候補も同じ順に並べ、「急ぎ・」「今月中・」を書き添えます。": "Encargado: el orden recomendado de «Recibir territorio» ahora sigue la misma idea que «Pendientes de hoy»: «Urgente» (a menos de 60 días de la fecha límite) → «Este mes» (los mismos territorios de «Para asignar este mes») → los demás. Dentro de «Este mes» se ordena por la cantidad de gente joven, etc. Los territorios que se proponen al aprobar una solicitud en «Pendientes de hoy» también siguen este orden y llevan «Urgente · » o «Este mes · ».",
 "期限の見張り（今月中に出したい区域・声かけ候補）・全体の状況（返却の目安を過ぎた貸出）・区域をもらうの並び（今月中）": "Vigilancia de plazos (para asignar este mes, para animar) · Situación general (asignaciones que pasaron el plazo de devolución) · Orden de «Recibir territorio» (Este mes)",
-"今月中・": "Este mes · ",
-"急ぎ・": "Urgente · ",
+"急ぎ・前回 {0}": "Urgente · última vez {0}",
+"今月中・前回 {0}": "Este mes · última vez {0}",
+"急ぎ・回り終えた記録なし": "Urgente · sin registro de completado",
+"今月中・回り終えた記録なし": "Este mes · sin registro de completado",
+"今月中に回りはじめると、年1回の期限に間に合います": "Si lo empieza este mes, llega a la fecha límite anual",
 /* 再訪問のメモを自動で保存する（2026.13.182・2026-12-02） */
 "再訪問のメモは、書くと自動で保存されるようになりました。「メモを保存する」ボタンはなくなりました。": "Las notas de revisita ahora se guardan solas mientras escribe. Ya no hay botón «Guardar nota».",
 "書いた内容は自動で保存されます": "Lo que escriba se guarda automáticamente",

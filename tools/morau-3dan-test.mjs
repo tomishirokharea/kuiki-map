@@ -75,6 +75,11 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   const tagOf = id => { const r = rs.find(x => x.id === id); return r ? r.txt : ''; };
   ok(/急ぎ/.test(tagOf('A')) && !/今月中/.test(tagOf('A')), `${tag}：A に「急ぎ」`, tagOf('A'));
   ok(/今月中/.test(tagOf('B1')) && /今月中/.test(tagOf('B2')), `${tag}：B1・B2 に「今月中」`, [tagOf('B1'), tagOf('B2')]);
+  // 札の場所：かんたんは見出しの下の札（.ktag.kmon）、くわしいは期限の行（.duepin.dmon）。かんたんの「くわしく」の中の行だけで OK にしない（監査 L-3）
+  const where = await pg.evaluate(simple => ['B1', 'B2'].map(id => { const a = [...document.querySelectorAll('#sheet article.pick')].find(x => x.querySelector(`[data-peek="${id}"]`)); return !!a && !!a.querySelector(simple ? '.ktags .ktag.kmon' : '.duepin.dmon'); }), simple);
+  ok(where.every(Boolean), `${tag}：今月中の札が${simple ? '見出しの下' : '期限の行'}に出る`, where);
+  // 今月中の区域は「余裕あり」と出さない・意味の1行（監査 L-1・L-2）
+  ok(!/余裕あり/.test(tagOf('B1')) && /今月中に回りはじめると、年1回の期限に間に合います/.test(tagOf('B1')), `${tag}：今月中の区域に「余裕あり」を出さず、意味の1行を出す`, tagOf('B1'));
   ok(['C', 'N', 'S', 'F', 'P'].every(k => !/今月中|急ぎ/.test(tagOf(k))), `${tag}：ほかの区域に札なし（留守宅カード中の P・入力ミスの F も）`, ['C', 'N', 'S', 'F', 'P'].map(tagOf));
   // 札は色だけでなく形でも見分ける（急ぎ＝塗り・今月中＝白地にふち）
   const look = await pg.evaluate(() => {
@@ -88,6 +93,13 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   const need = await pg.evaluate(() => { const f = new Set(freeTerrs().map(t => t.id)); return KM.monthStats().need.map(d => d.t.id).filter(id => f.has(id)).sort(); });
   const tagged = rs.filter(r => /今月中|急ぎ/.test(r.txt)).map(r => r.id).sort();
   ok(JSON.stringify(need) === JSON.stringify(tagged) && need.join() === 'A,B1,B2', `${tag}：急ぎ・今月中の札の区域＝係の画面の今月中に出したい区域`, { need, tagged });
+  // 以前の「今月中に出したい区域」の式（2026.13.186）と同じ区域・同じ順か
+  const same = await pg.evaluate(() => {
+    const n = new Date(), endM = ymd(new Date(n.getFullYear(), n.getMonth() + 1, 0));
+    const old = KM.eligible().map(KM.dueInfo).filter(d => !isLent(d.t) && !d.t.awayPoolAt && d.last && d.startBy <= endM).sort((a, b) => a.left - b.left).map(d => d.t.id);
+    return { old, now: KM.monthStats().need.map(d => d.t.id) };
+  });
+  ok(JSON.stringify(same.old) === JSON.stringify(same.now), `${tag}：係の画面の今月中に出したい区域は、以前の式と同じ区域・同じ順`, same);
   // 雨の日：C を集合住宅の特別区域…にはせず、aptCardRank を差しかえて C だけ集合住宅のカードにする。段は保つ
   const rain = await pg.evaluate(() => {
     const _apt = window.aptCardRank; window.__aptBak = _apt;
@@ -96,7 +108,10 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
     return isRainy();
   });
   const rr = ids(await openReq(pg, false));
-  ok(rain && rr[0] === 'A' && rr[1] === 'B2' && rr[2] === 'B1' && rr[3] === 'C', `${tag}：雨の日も 急ぎ→今月中 のあとに集合住宅（C）`, { rain, rr });
+  // 雨の日は 急ぎ → 集合住宅 → 今月中 → そのほか（今月中が多くても、集合住宅が一覧の上に出るように・監査 M-2）
+  ok(rain && rr[0] === 'A' && rr[1] === 'C' && rr[2] === 'B2' && rr[3] === 'B1', `${tag}：雨の日は 急ぎ→集合住宅（C）→今月中`, { rain, rr });
+  const rn = await pg.evaluate(() => document.getElementById('sheet').textContent);
+  ok(/雨のため、集合住宅/.test(rn), `${tag}：雨の案内が出る（集合住宅が実際に上にある）`, rn.match(/雨.{0,30}/));
   await pg.evaluate(() => { window.aptCardRank = window.__aptBak; WX = null; });
   // グループ奉仕（中心あり）でも段の順
   await pg.evaluate(() => { const c = labelPoint(terrById('C').polygon); D().settings.groupPts = { 'グループA': [[c[0], c[1]]] }; KM.memoClear(); });
@@ -136,6 +151,22 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   const td = await pg.evaluate(() => document.getElementById('adToday') ? document.getElementById('adToday').textContent : '');
   ok(/今月中に出したい区域/.test(td) && /B1/.test(td) && /B2/.test(td), '今日の対応：今月中に出したい区域の行に B1・B2', td.slice(0, 200));
   ok(!errs.length, '今日の対応：エラーなし', errs);
+  await ctx.close();
+}
+
+// スペイン語：今日の対応の選ぶ欄（急ぎ・今月中の行も訳される・監査 M-1）
+{
+  const { pg, ctx, errs } = await page(390, false, 'es', 'admin');
+  const o = await pg.evaluate(async () => {
+    const d = D(), other = d.users.find(x => x !== me());
+    d.requests.push({ id: 'rq1', by: other.id, status: 'pending', at: new Date().toISOString() });
+    showView('admin'); renderAdmin(); paintToday();
+    await new Promise(r => setTimeout(r, 500));
+    const s = document.querySelector('[data-treq="rq1"]');
+    return s ? [...s.options].slice(0, 5).map(x => x.textContent) : [];
+  });
+  ok(o.length >= 3 && o.every(t => !/[ぁ-んァ-ヶ一-龠]/.test(t)) && /Urgente/.test(o[0]) && /Este mes/.test(o[1]), 'スペイン語：今日の対応の選ぶ欄（急ぎ・今月中の行）が訳される', o);
+  ok(!errs.length, 'スペイン語：今日の対応 エラーなし', errs);
   await ctx.close();
 }
 
