@@ -5,18 +5,19 @@
 // ・動きを減らす設定の人には、動かさずに薄いふちだけ
 // 光っているところの画面写真：/tmp/owari-hikari-*.png
 import { chromium } from 'playwright';
+const DARK = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQMNAAAAEEAIGeJKDrAAAAAElFTkSuQmCC', 'base64'); // 暗い写真のかわり（1点の濃い色）
 const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/58BAwAI/AL+hc2rNAAAAABJRU5ErkJggg==', 'base64');
 const ROOT = process.argv[2] || 'http://localhost:8766';
 const b = await chromium.launch({ channel: 'chrome' });
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK  ' : 'NG  ') + m); if (!c) fails++; };
 
 async function open(opt = {}) {
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', hasTouch: true, isMobile: true, reducedMotion: opt.reduce ? 'reduce' : 'no-preference' });
+  const ctx = await b.newContext({ viewport: opt.land ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', hasTouch: true, isMobile: true, reducedMotion: opt.reduce ? 'reduce' : 'no-preference' });
   const pg = await ctx.newPage();
   const errs = []; pg.on('pageerror', e => errs.push(String(e)));
   await pg.route('**/*', r => { const u = r.request().url();
     if (/script\.google/.test(u)) return r.abort();
-    if (/gsi\.go\.jp/.test(u) && /\.(png|jpg)/.test(u)) return r.fulfill({ status: 200, contentType: 'image/png', body: TILE });
+    if (/gsi\.go\.jp/.test(u) && /\.(png|jpg)/.test(u)) return r.fulfill({ status: 200, contentType: 'image/png', body: /\.jpg/.test(u) ? DARK : TILE }); // 写真（jpg）は暗く
     if (/gsi\.go\.jp|fonts\.g|open-meteo/.test(u)) return r.abort();
     return r.continue(); });
   await pg.goto(ROOT + '/index.html?renshu=1&c=kaitaku');
@@ -79,13 +80,14 @@ async function freeSpot(pg, tid) {
   ok(g1 && g1.pe === 'none', '光のふちは、押すじゃまをしない（pointer-events ' + (g1 && g1.pe) + '）');
   const p1 = await peak(pg, '#addCancel');
   ok(p1 !== null && p1 > 0.1 && p1 <= 0.5, 'いちばん濃いときでも薄い（opacity ' + p1 + '）');
-  await pg.screenshot({ path: '/tmp/owari-hikari-hiraita.png', clip: { x: 0, y: 0, width: 390, height: 300 } });
+  await pg.screenshot({ path: '/tmp/owari-hikari-hiraita.png', clip: { x: 0, y: 220, width: 390, height: 260 } }); // 開いた帯の「追加を終わる」が入る高さ
   await resume(pg, '#addCancel');
   // 小さくする
   await pg.evaluate(() => setAddFold(true)); await pg.waitForTimeout(300);
   const g2 = await glow(pg, '#addEndMini');
   ok(g2 && g2.visible && g2.name === 'endGlow', '小さくした帯の「追加を終わる」も光る（' + (g2 && g2.name) + '）');
-  await peak(pg, '#addEndMini');
+  const p2 = await peak(pg, '#addEndMini');
+  ok(p2 !== null && p2 > 0.1 && p2 <= 0.5, '小さくした帯でも、いちばん濃いときでも薄い（opacity ' + p2 + '）');
   await pg.screenshot({ path: '/tmp/owari-hikari-chiisai.png', clip: { x: 0, y: 0, width: 390, height: 200 } });
   await resume(pg, '#addEndMini');
   // 「追加を終わる」はふつうに押せる（光のふちの上でも）
@@ -141,7 +143,32 @@ async function freeSpot(pg, tid) {
   const g = await glow(pg, '#addCancel');
   ok(g && g.name === 'none', '動きを減らす設定では動かない（' + (g && g.name) + '）');
   ok(g && Number(g.op) > 0.1 && Number(g.op) <= 0.5 && g.shadow !== 'none', '動きを減らす設定でも、薄いふちは出る（opacity ' + (g && g.op) + '）');
-  await pg.screenshot({ path: '/tmp/owari-hikari-ugokanai.png', clip: { x: 0, y: 0, width: 390, height: 300 } });
+  await pg.screenshot({ path: '/tmp/owari-hikari-ugokanai.png', clip: { x: 0, y: 220, width: 390, height: 260 } });
+  ok(!errs.length, 'エラーなし ' + errs.slice(0, 2).join(' | '));
+  await ctx.close();
+}
+
+/* 4. 暗い写真の地図でも見える（白いふち）・横向きで小さくした帯の光が切れない */
+{
+  const { ctx, pg, errs, tid } = await open({ land: true });
+  await pg.evaluate(() => document.getElementById('btnAdd').click()); await pg.waitForTimeout(500);
+  await pg.evaluate(() => { if (baseName === 'pale') document.getElementById('addBase').click(); }); await pg.waitForTimeout(800);
+  ok(await pg.evaluate(() => baseName !== 'pale'), '写真の地図にした（' + await pg.evaluate(() => baseName) + '）');
+  const ll = await freeSpot(pg, tid);
+  await pg.evaluate(ll => { map.setView(L.latLng(ll[0], ll[1]), 19, { animate: false }); }, ll); await pg.waitForTimeout(700);
+  await pg.evaluate(ll => addAt(L.latLng(ll[0], ll[1])), ll); await pg.waitForTimeout(600);
+  const g = await glow(pg, '#addCancel');
+  ok(g && /rgb\(255, 255, 255\)/.test(g.shadow), '光のふちに白が入っている（暗い写真の上でも見える）');
+  await pg.evaluate(() => setAddFold(true)); await pg.waitForTimeout(300);
+  const ov = await pg.evaluate(() => getComputedStyle(document.getElementById('addBar')).overflow);
+  ok(ov === 'visible', '横向きで小さくした帯は、光が切れない（overflow ' + ov + '）');
+  await peak(pg, '#addEndMini');
+  await pg.screenshot({ path: '/tmp/owari-hikari-shashin.png', clip: { x: 0, y: 0, width: 500, height: 200 } });
+  await resume(pg, '#addEndMini');
+  // 光っていないとき（ふつうの帯）は、今までどおりスクロールできる
+  await pg.evaluate(() => setAddFold(false)); await pg.waitForTimeout(300);
+  const ov2 = await pg.evaluate(() => getComputedStyle(document.getElementById('addBar')).overflow);
+  ok(ov2 === 'auto', '横向きの開いた帯は、今までどおりスクロールできる（overflow ' + ov2 + '）');
   ok(!errs.length, 'エラーなし ' + errs.slice(0, 2).join(' | '));
   await ctx.close();
 }
