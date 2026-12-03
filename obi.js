@@ -7,6 +7,9 @@
    ・まとめを作った時刻（obi.at）が今日から48時間より前なら、obi 全体を使わない（端末に控えた古い obi を出しつづけないように。R10）。
    ・区域係が「使わない」（設定 obiOn＝0）にしたら、端末に控えた obi があっても出さない（R10）。
    ・前の日と同じ種類は続けない（ほかに選べるものがなければ続ける）。S2 は2倍の重みで選ぶ。
+   ・S5 は年に4回だけ（2026-12-04）：奉仕年度の3か月ごとの最後の月（11月・2月・5月・8月）に、端末ごと1回。
+     その月のみんなの奉仕の日に、まだ出していなければ S5 を先に出し、その3か月の印を localStorage 'kuiki_obi_s5' に残す。
+     ほかの月は S5 を選ばない。pick・eligible の動きは変えない（helloText だけで決める）。
    ・何が来ても投げない（壊れた obi は null を返す）。画面の部品（ホームのカード）は別のファイル。
    ========================================================= */
 (function () {
@@ -52,6 +55,13 @@
   // 奉仕年度（9月1日〜8月31日。名前は終わる年）。サーバーの obiCover_ と同じ
   const serviceYear = t => t.getFullYear() + (t.getMonth() >= 8 ? 1 : 0);
 
+  // S5 を出す月なら、その3か月の印（例 2026年11月 → '2027-0'、2027年8月 → '2027-3'）。ほかの月は null
+  function s5Quarter(today) {
+    const t = today && typeof today.getTime === 'function' && !isNaN(today.getTime()) ? today : new Date();
+    const k = (t.getMonth() - 8 + 12) % 12; // 9月＝0 … 8月＝11
+    return k % 3 === 2 ? `${serviceYear(t)}-${Math.floor(k / 3)}` : null;
+  }
+
   // 今日選べる項目（古い obi は全部外す。日付の合わないもの・S4 の0軒を外し、cv から S5 を足す）
   function eligible(obi, today) {
     const out = [];
@@ -74,10 +84,10 @@
     return out;
   }
 
-  // ひと言を1つ選ぶ。last＝前の日の種類。選べるものが無ければ last を外さずにもう一度。それでも無ければ null
-  function pick(obi, today, last, rng) {
+  // ひと言を1つ選ぶ。last＝前の日の種類。選べるものが無ければ last を外さずにもう一度。それでも無ければ null。noS5 が真なら S5 を外す
+  function pick(obi, today, last, rng, noS5) {
     try {
-      const all = eligible(obi, today);
+      const all = eligible(obi, today).filter(it => !(noS5 && it.k === 'S5'));
       let c = all.filter(it => it.k !== last);
       if (!c.length) c = all;
       if (!c.length) return null;
@@ -106,14 +116,20 @@
       let last = null;
       try { last = localStorage.getItem('kuiki_obi_last'); } catch (e) { last = null; }
       const obi = typeof OBI !== 'undefined' ? OBI : null; // app.js が控えている、サーバーから届いた最新の obi
-      const it = pick(obi, t, last);
+      // S5 は 11・2・5・8 月に端末ごと1回だけ。その月でまだなら先に出す（数がなければ、ほかから選んで次の日にまた試す）
+      const q = s5Quarter(t);
+      let shown = null;
+      try { shown = localStorage.getItem('kuiki_obi_s5'); } catch (e) { shown = null; }
+      let it = q && shown !== q ? (eligible(obi, t).find(x => x.k === 'S5') || null) : null;
+      if (!it) it = pick(obi, t, last, undefined, true);
       if (!it) return null;
       const tx = text(it);
       if (!tx) return null;
       try { localStorage.setItem('kuiki_obi_last', it.k); } catch (e) { /* 書けなくても出す */ }
+      if (it.k === 'S5') { try { localStorage.setItem('kuiki_obi_s5', q); } catch (e) { /* 書けなくても出す */ } }
       return { text: tx, k: it.k };
     } catch (e) { return null; }
   }
 
-  window.ObiR = { text, pick, slotName, dates, eligible, helloText };
+  window.ObiR = { text, pick, slotName, dates, eligible, helloText, s5Quarter };
 })();
