@@ -35,6 +35,8 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "先週は、個人の区域カードや留守宅カードで、1軒の方に真理に接する機会が差し伸べられました。": "La semana pasada, con las tarjetas de territorio personales y las tarjetas de ausentes, se ofreció la oportunidad de conocer la verdad a la persona de una casa.",
 /* S5 奉仕年度 */
 "この奉仕年度は、全区域の{0}%を回ることができました。": "En este año de servicio se pudo recorrer el {0}% de todos los territorios.",
+/* 年に4回に（2026.13.184・2026-12-04） */
+"毎日はじめのひと言の「この奉仕年度は、全区域の○%を回ることができました」は、年に4回（11月・2月・5月・8月に1回ずつ）出すようにしました。": "La frase diaria «En este año de servicio se pudo recorrer el …% de todos los territorios» ahora aparece cuatro veces al año (una vez en noviembre, febrero, mayo y agosto).",
 /* S6 時間帯（{0}は「土日の夕方」など。i18n-es.js の訳が入る） */
 "{0}は、ほかの時間帯の{1}倍の割合でお会いできています（この4週間）。": "Franja «{0}»: se logra hablar con las personas {1} veces más que en las demás franjas (últimas 4 semanas).",
 "{0}は、ほかの時間帯の1倍の割合でお会いできています（この4週間）。": "Franja «{0}»: se logra hablar con las personas en la misma proporción que en las demás franjas (últimas 4 semanas).",
