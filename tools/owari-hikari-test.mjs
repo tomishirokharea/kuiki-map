@@ -165,7 +165,7 @@ async function freeSpot(pg, tid) {
   await peak(pg, '#addEndMini');
   await pg.screenshot({ path: '/tmp/owari-hikari-shashin.png', clip: { x: 0, y: 0, width: 500, height: 200 } });
   await resume(pg, '#addEndMini');
-  // 光っていないとき（ふつうの帯）は、今までどおりスクロールできる
+  // 開いた帯（光ったまま）は、今までどおりスクロールできる
   await pg.evaluate(() => setAddFold(false)); await pg.waitForTimeout(300);
   const ov2 = await pg.evaluate(() => getComputedStyle(document.getElementById('addBar')).overflow);
   ok(ov2 === 'auto', '横向きの開いた帯は、今までどおりスクロールできる（overflow ' + ov2 + '）');
