@@ -68,6 +68,7 @@
   css.textContent = `.duechip{display:inline-block;border-radius:8px;padding:0 8px;font-weight:700;font-size:14px;border:1.5px solid;white-space:nowrap}
 .ptag{display:inline-block;background:#FFF1E8;border:2px solid #C2410C;color:#7A2E00;border-radius:8px;padding:0 8px;font-weight:700;font-size:15px;margin-left:4px}
 .duepin{display:inline-block;background:#B71C1C;color:#fff;border-radius:6px;padding:0 6px;font-size:13px;font-weight:700;margin-right:4px}
+.duepin.dmon{background:#fff;color:#7A2E00;box-shadow:inset 0 0 0 2px #7A2E00}
 .duemeet{display:inline-block;background:var(--terr-soft);color:var(--terr);border-radius:6px;padding:0 6px;font-size:13px;font-weight:700}
 .duetbl th,.duetbl td{text-align:left;vertical-align:middle}
 .duetbl td.num{text-align:right;white-space:nowrap}
@@ -172,8 +173,10 @@
      grp（グループ奉仕の区域をもらうとき、そのグループの中心が置いてあるとき。guruchu.js）：
      今の点数を (100−GC.W) 点分に縮め、グループの中心からの近さを GC.W 点（25点）加える。
      急ぎはいちばん上のまま。急ぎ同士では、このグループがいちばん近い区域を先に、そのあと期限の近い順 */
+  /* 3段（2026.13.187）：急ぎ（期限まで PIN_DAYS 日以内）→ 今月中（係の画面の「今月中に出したい区域」と同じ区域。monthNeed）→ そのほか。
+     急ぎの中は今までどおり（このグループがいちばん近い区域→期限の近い順）。今月中とそのほかの中は、点数の順（若い世代・会えなかった家・グループの中心の近さが生きる） */
   function scoreList(ts, grp) {
-    const gc = grp && window.GC && GC.has(grp) ? grp : null;
+    const gc = grp && window.GC && GC.has(grp) ? grp : null, endM = endOfMonth();
     const info = ts.map(t => ({ t, d: dueInfo(t), y: youngPct(t), a: awayRate(t) }));
     const ys = info.map(x => x.y).filter(v => v != null);
     const rank = v => (v == null || !ys.length ? 0.5 : (ys.filter(x => x < v).length + ys.filter(x => x === v).length / 2) / ys.length);
@@ -187,8 +190,10 @@
         x.sc = Math.round(base * (100 - GC.W) / 100 + GC.nearP(x.gd) * GC.W);
       } else x.sc = Math.round(base);
       x.pin = x.d.left != null && x.d.left <= PIN_DAYS;
+      x.month = !x.pin && monthNeed(x.d, endM);
+      x.tier = x.pin ? 2 : x.month ? 1 : 0;
     });
-    return info.sort((p, q) => (q.pin - p.pin) || (p.pin ? ((q.mine ? 1 : 0) - (p.mine ? 1 : 0)) || p.d.left - q.d.left : 0) || (q.sc - p.sc) || cmpNo(p.t.no, q.t.no));
+    return info.sort((p, q) => (q.tier - p.tier) || (p.pin ? ((q.mine ? 1 : 0) - (p.mine ? 1 : 0)) || p.d.left - q.d.left : 0) || (q.sc - p.sc) || cmpNo(p.t.no, q.t.no));
   }
   /* 貸出中の区域の進み具合（返却の目安に対して） */
   function paceOf(t) {
@@ -202,11 +207,19 @@
     else if (el >= 0.5 && prog < el * 100 * 0.6) msg = '進み具合が遅れています';
     return { t, el, prog, msg, phase: r.phase };
   }
+  /* 今月中に出したい区域か：返却の目安（lendDays）を考えると、今月中に貸し出さないと年1回の期限に間に合わない区域。
+     係の画面の「今日の対応」「状況」の「今月中に出したい区域」と、「区域をもらう」の「今月中」は、この1つの決まりで出す（2026.13.187。同じ区域にそろえるため）。
+     貸出中・留守宅カード中・前回回り終えた日のない区域（今日より後の日付だけの区域も）・特別区域・見本は入れない（eligible と同じ） */
+  function endOfMonth() { const n = new Date(); return ymd(new Date(n.getFullYear(), n.getMonth() + 1, 0)); }
+  function monthNeed(d, endM) {
+    const t = d && d.t;
+    return !!t && !t.dummy && !isSpecial(t) && !isLent(t) && !t.awayPoolAt && !!d.last && d.startBy <= (endM || endOfMonth());
+  }
   function monthStats() {
     const ts = eligible(), now = new Date(), today = ymd(now), ym = ymOf(now);
-    const endM = ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+    const endM = endOfMonth();
     const ds = ts.map(dueInfo);
-    const need = ds.filter(d => !isLent(d.t) && !d.t.awayPoolAt && d.last && d.startBy <= endM).sort((a, b) => a.left - b.left);
+    const need = ds.filter(d => monthNeed(d, endM)).sort((a, b) => a.left - b.left);
     const given = new Set(), givenList = [];
     const addG = (tid, at, by) => { const k = tid + dstr(at); if (given.has(k)) return; given.add(k); const t = TID.get(tid); if (t) givenList.push({ t, at, by }); };
     ts.forEach(t => { if (t.lentAt && dstr(t.lentAt).startsWith(ym)) addG(t.id, t.lentAt, t.holder); });
@@ -638,6 +651,7 @@
 .ktag{display:inline-flex;align-items:center;min-height:34px;background:var(--terr-soft);color:var(--terr);border:0;border-radius:8px;padding:2px 10px;font:inherit;font-size:16px;font-weight:700}
 button.ktag{cursor:pointer}
 .ktag.kurg{background:#B71C1C;color:#fff}
+.ktag.kmon{background:#fff;color:#7A2E00;box-shadow:inset 0 0 0 2px #7A2E00}
 .pick.kpick .pickbtns{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px;grid-column:auto;width:100%}
 .pick.kpick .pickbtns .btn{width:100%;min-width:0;grid-column:auto;justify-self:stretch}
 .kp-more>summary{min-height:44px;display:flex;align-items:center;justify-content:flex-end;color:var(--ink2);font-size:16px;cursor:pointer;list-style:none}
@@ -681,6 +695,7 @@ button.ktag{cursor:pointer}
     if (p && KTYPE[p.type]) out.push(`<button type="button" class="ktag" data-prof="${esc(t.id)}" data-back="${esc(back)}">${KTYPE[p.type]} ›</button>`);
     const tags = out.slice(0, 2);
     if (x.sx && x.sx.pin) tags.unshift('<span class="ktag kurg">急ぎ</span>');
+    else if (x.sx && x.sx.month) tags.unshift('<span class="ktag kmon">今月中</span>'); // 今月中に回りはじめないと、年1回の期限に間に合わない区域（2026.13.187）
     return tags.length ? `<p class="ktags">${tags.join('')}</p>` : '';
   }
   window.openRequestSheet = function (g) {
@@ -705,9 +720,9 @@ button.ktag{cursor:pointer}
     // 雨の日は、おすすめ順のときだけ集合住宅のカードを先に（エレベーターありが先）。並びはそれぞれの中でおすすめ順のまま
     const rain = reqSort === 'reco' && typeof isRainy === 'function' && isRainy();
     const rainHit = rain && list.some(x => aptCardRank(x.t) < 2);
-    // ただし、年1回の期限が近い区域（急ぎ）は、雨の日も、いちばん上のまま（期限をいちばん重く見るため）
-    if (rainHit) list.sort((a, b) => ((b.sx.pin ? 1 : 0) - (a.sx.pin ? 1 : 0)) || (aptCardRank(a.t) - aptCardRank(b.t)) || (a.sx.order - b.sx.order));
-    const recoLine = x => `<p class="muted">${x.sx.pin ? '<span class="duepin">急ぎ</span>' : ''}${chip(x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>`;
+    // ただし、年1回の期限が近い区域（急ぎ・今月中）は、雨の日も、その段のまま上に（期限をいちばん重く見るため。段の中で集合住宅を先に）
+    if (rainHit) list.sort((a, b) => (b.sx.tier - a.sx.tier) || (aptCardRank(a.t) - aptCardRank(b.t)) || (a.sx.order - b.sx.order));
+    const recoLine = x => `<p class="muted">${x.sx.pin ? '<span class="duepin">急ぎ</span>' : x.sx.month ? '<span class="duepin dmon">今月中</span>' : ''}${chip(x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>`;
     // 今すぐ受け取れる区域と、係に頼む区域を分ける（並びは、それぞれの中で選んだ並べ方のまま）
     const canGet = x => isFree(x.t) && canTake;
     const askWhy = x => canGet(x) ? '' : `<p class="muted">${isFree(x.t) ? '持てる枚数に届いています' : '係が貸し出す区域です'}</p>`;
@@ -745,7 +760,7 @@ button.ktag{cursor:pointer}
       : `持てるのは${holdMax(G)}枚まで（今 ${heldOf(G)}枚・申し込み中 ${pend}件）`;
     // 並べ方の説明は、ボタンにカーソルを置いたときだけ、ふわっと出す（パソコン。スマホでは出さない。sortTip）
     const TIPS = {
-      reco: `期限の近さ（いちばん重く見ます）・若い世代の多さ・前回会えなかった家の多さ${GRP ? `・${esc(GRP)}グループの中心からの近さ` : ''}から並べます。期限まで${PIN_DAYS}日を切った区域は、いちばん上に出します。`,
+      reco: `期限の近さ（いちばん重く見ます）・若い世代の多さ・前回会えなかった家の多さ${GRP ? `・${esc(GRP)}グループの中心からの近さ` : ''}から並べます。期限まで${PIN_DAYS}日を切った区域（急ぎ）をいちばん上に、その次に、今月中に回りはじめないと年1回の期限に間に合わない区域（今月中）を出します。`,
       near: GRP ? `${esc(GRP)}グループの中心（区域係が地図に置いた、グループの人がだいたい住んでいるあたり）から近い順です。` : '今いる場所から近い順です。',
       long: '前回返却した日が古い区域から並べます。',
       young: AGE_ON && ageMap() ? '市の年齢データ（字ごとの20〜49歳の割合）から出しています。字が決まっていない区域は、並べる順の後ろになります。' : '市の年齢データが入っていないので、この並べ方は使えません（区域係が年齢データを取り込むと使えます）。',
@@ -1404,9 +1419,15 @@ button.ktag{cursor:pointer}
       const n = devPending().length;
       if (n) row('#C2410C', `スマホの登録の申し込み　${n}件`, '本人のスマホに出ている番号と同じか、確かめてから登録します', check('dev'), { key: 'dev', html: devPendHtml() });
     }
-    // 2 区域カードの申し込み（その場で貸し出せる）
-    const free = freeTerrs().map(t => ({ t, last: lastBackOf(t) })).sort(byLongest);
+    // 2 区域カードの申し込み（その場で貸し出せる）。候補は「区域をもらう」のおすすめ順と同じ3段（急ぎ→今月中→そのほか・2026.13.187。以前は返却から長い順）
+    const freeAll = freeTerrs(), byGrp = new Map();
+    const freeFor = g => { // g：グループ奉仕の申し込みで、そのグループの中心があるときはグループ名（近さも使う）。それ以外は ''
+      if (!byGrp.has(g)) byGrp.set(g, scoreList(freeAll, g || null).map(x => ({ t: x.t, last: lastBackOf(x.t), tier: x.tier })));
+      return byGrp.get(g);
+    };
+    const tierTxt = x => (x.tier === 2 ? '急ぎ・' : x.tier === 1 ? '今月中・' : '');
     D().requests.filter(r => !r.type && r.status === 'pending').sort((a, b) => (a.at < b.at ? -1 : 1)).forEach(r => {
+      const free = freeFor(r.forGroup && r.use !== 'all' && window.GC && GC.has(r.forGroup) ? r.forGroup : '');
       const want = r.terrId ? terrById(r.terrId) : null;
       const wantFree = !!want && free.some(x => x.t.id === want.id);
       const def = wantFree ? want.id : (free[0] ? free[0].t.id : '');
@@ -1414,7 +1435,7 @@ button.ktag{cursor:pointer}
       const mem = reqPick.get(String(r.id));
       const pickId = mem && free.some(x => x.t.id === mem) ? mem : def;
       const pick = pickId ? terrById(pickId) : null;
-      const opts = free.map(({ t, last }) => `<option value="${esc(t.id)}"${t.id === pickId ? ' selected' : ''}>区域${esc(t.no)}（${last ? `前回 ${esc(fmtDay(last))}` : '回り終えた記録なし'}）</option>`).join('');
+      const opts = free.map(x => `<option value="${esc(x.t.id)}"${x.t.id === pickId ? ' selected' : ''}>区域${esc(x.t.no)}（${tierTxt(x)}${x.last ? `前回 ${esc(fmtDay(x.last))}` : '回り終えた記録なし'}）</option>`).join('');
       const held = D().territories.filter(t => t.holder === r.by);
       const over = held.filter(pastDue).length; // 返却の目安を過ぎたカード（前は120日で数えていた）
       row('#1565C0', `${esc(uname(r.by))}さんが、区域カードを申し込んでいます${r.forGroup ? (r.use === 'all' ? '（全体の集まり用）' : `（${esc(r.forGroup)}グループ用）`) : ''}`,
@@ -3094,7 +3115,7 @@ body.duemode .terr-label:not(.duelab){display:none}
 
   /* ほかの部品（kangaeru.js）が同じ計算を使うための窓口。写さずに、ここの関数をそのまま使ってもらう */
   window.KM = { coverInfo, lastDone, dueInfo, eligible, PIN_DAYS, slotQuery, slotTableHtml, openKarte, SL_FEW, SL_BEST, SL_AZA_MIN, karteHomes, triesAll, memoClear: () => { MEMO.clear(); TMEMO.clear(); },
-    slotAgg, SLB, SLC, awayRate, youngPct, opsLog, locked: () => lkLocked() }; // slotAgg〜opsLog：係の「分析用に書き出す」（bunseki.js・2026-11-28）が同じ数え方を使う // SL_AZA_MIN・karteHomes：状況グラフの内訳の時間も、カルテと同じきまり（10軒未満は出さない。2026-11-21）
+    slotAgg, SLB, SLC, awayRate, youngPct, opsLog, locked: () => lkLocked(), monthNeed, monthStats }; // slotAgg〜opsLog：係の「分析用に書き出す」（bunseki.js・2026-11-28）が同じ数え方を使う // SL_AZA_MIN・karteHomes：状況グラフの内訳の時間も、カルテと同じきまり（10軒未満は出さない。2026-11-21）
 
   /* 試作版などで、この部品より先に画面ができていたときは描き直す */
   if (Store.data && typeof map !== 'undefined' && map) { try { renderAll(); } catch (e) { console.error(e); } }

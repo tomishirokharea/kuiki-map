@@ -6,6 +6,10 @@
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "この家を編集": "Editar esta casa",
+/* 区域をもらうのおすすめ順を3段に（2026.13.187・2026-12-04） */
+"今月中": "Este mes",
+"今月中・": "Este mes · ",
+"急ぎ・": "Urgente · ",
 /* 再訪問のメモを自動で保存する（2026.13.182・2026-12-02） */
 "再訪問のメモは、書くと自動で保存されるようになりました。「メモを保存する」ボタンはなくなりました。": "Las notas de revisita ahora se guardan solas mientras escribe. Ya no hay botón «Guardar nota».",
 "書いた内容は自動で保存されます": "Lo que escriba se guarda automáticamente",
