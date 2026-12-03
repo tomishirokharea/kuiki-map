@@ -291,4 +291,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "奉仕時間・日ごとの計画・自分の予定・月の目標・奉仕報告の控えが、同じ人のほかの端末（iPadなど）でも同じになるようにしました。中身は端末の中で暗号化してから保管するので、係の画面やシートでは読めません。会衆の設定「再訪問のメモと、奉仕時間・自分の予定などの自分の記録を、同じ人のほかの端末（iPadなど）でも使えるようにする」が「使う」のときに働きます。": "Las horas de predicación, el plan diario, su agenda, la meta del mes y la copia del informe ahora son iguales en los otros dispositivos de la misma persona (iPad, etc.). El contenido se cifra en el dispositivo antes de guardarse, así que no se puede leer en la pantalla del encargado ni en la hoja. Funciona cuando el ajuste de la congregación «Permitir usar las notas de revisitas y los registros personales (horas, agenda, etc.) en otros dispositivos de la misma persona (iPad, etc.)» está en «Usar».",
 /* 「追加を終わる」をほのかに光らせる（2026.13.185・2026-12-04） */
 "家を追加しているとき、1軒でも追加（または削除）したら、「追加を終わる」ボタンのまわりがほのかに光るようにしました。追加が終わったら、押して終わってください。": "Al agregar casas, después de agregar (o borrar) al menos una, el botón «Terminar» brilla suavemente. Cuando termine, tóquelo para salir.",
+/* 「追加を終わる」の光をオレンジに（2026.13.186・2026-12-04） */
+"「追加を終わる」のまわりの光を、オレンジにして見やすくしました。": "La luz alrededor de «Terminar» ahora es naranja, para que se vea mejor.",
 });
