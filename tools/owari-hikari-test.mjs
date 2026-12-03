@@ -1,8 +1,8 @@
 // 使い方：リポジトリの上で python3 -m http.server 8766 を動かしてから  node tools/owari-hikari-test.mjs http://localhost:8766
-// 「追加を終わる」をほのかに光らせる（2026.13.185・2026-12-04）
+// 「追加を終わる」をほのかに光らせる（2026.13.185・2026-12-04）。光の色をオレンジに（2026.13.186・見本 C に決定）
 // ・1軒でも足すか消したら、「追加を終わる」（開いた帯・小さくした帯の2つとも）のまわりに、薄い光のふちがゆっくり浮かんでは消える
 // ・始めたときは光らない。終わって次に始めたときも光らない。消したのを取り消して0にもどれば止まる
-// ・動きを減らす設定の人には、動かさずに薄いふちだけ
+// ・動きを減らす設定の人には、動かさずにオレンジのふちだけ（はっきり見える濃さ）
 // 光っているところの画面写真：/tmp/owari-hikari-*.png
 import { chromium } from 'playwright';
 const DARK = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQMNAAAAEEAIGeJKDrAAAAAElFTkSuQmCC', 'base64'); // 暗い写真のかわり（1点の濃い色）
@@ -79,7 +79,8 @@ async function freeSpot(pg, tid) {
   ok(g1 && /ease-in-out/.test(g1.ease) && g1.iter === 'infinite', 'なめらかに、くり返す（' + (g1 && g1.ease) + '・' + (g1 && g1.iter) + '）');
   ok(g1 && g1.pe === 'none', '光のふちは、押すじゃまをしない（pointer-events ' + (g1 && g1.pe) + '）');
   const p1 = await peak(pg, '#addCancel');
-  ok(p1 !== null && p1 > 0.1 && p1 <= 0.5, 'いちばん濃いときでも薄い（opacity ' + p1 + '）');
+  ok(p1 !== null && p1 >= 0.8 && p1 <= 0.95, 'いちばん濃いときは、見本 C と同じ濃さ（opacity ' + p1 + '）');
+  ok(/rgb\(249, 115, 22\)/.test(g1.shadow) && /rgb\(253, 186, 116\)/.test(g1.shadow), '光はオレンジ（見本 C の色）');
   await pg.screenshot({ path: '/tmp/owari-hikari-hiraita.png', clip: { x: 0, y: 220, width: 390, height: 260 } }); // 開いた帯の「追加を終わる」が入る高さ
   await resume(pg, '#addCancel');
   // 小さくする
@@ -87,7 +88,7 @@ async function freeSpot(pg, tid) {
   const g2 = await glow(pg, '#addEndMini');
   ok(g2 && g2.visible && g2.name === 'endGlow', '小さくした帯の「追加を終わる」も光る（' + (g2 && g2.name) + '）');
   const p2 = await peak(pg, '#addEndMini');
-  ok(p2 !== null && p2 > 0.1 && p2 <= 0.5, '小さくした帯でも、いちばん濃いときでも薄い（opacity ' + p2 + '）');
+  ok(p2 !== null && p2 >= 0.8 && p2 <= 0.95, '小さくした帯でも、いちばん濃いときは見本 C と同じ濃さ（opacity ' + p2 + '）');
   await pg.screenshot({ path: '/tmp/owari-hikari-chiisai.png', clip: { x: 0, y: 0, width: 390, height: 200 } });
   await resume(pg, '#addEndMini');
   // 「追加を終わる」はふつうに押せる（光のふちの上でも）
@@ -142,13 +143,13 @@ async function freeSpot(pg, tid) {
   await pg.evaluate(ll => addAt(L.latLng(ll[0], ll[1])), ll); await pg.waitForTimeout(600);
   const g = await glow(pg, '#addCancel');
   ok(g && g.name === 'none', '動きを減らす設定では動かない（' + (g && g.name) + '）');
-  ok(g && Number(g.op) > 0.1 && Number(g.op) <= 0.5 && g.shadow !== 'none', '動きを減らす設定でも、薄いふちは出る（opacity ' + (g && g.op) + '）');
+  ok(g && Number(g.op) >= 0.6 && Number(g.op) <= 0.95 && /rgb\(249, 115, 22\)/.test(g.shadow), '動きを減らす設定でも、オレンジのふちがはっきり出る（opacity ' + (g && g.op) + '）');
   await pg.screenshot({ path: '/tmp/owari-hikari-ugokanai.png', clip: { x: 0, y: 220, width: 390, height: 260 } });
   ok(!errs.length, 'エラーなし ' + errs.slice(0, 2).join(' | '));
   await ctx.close();
 }
 
-/* 4. 暗い写真の地図でも見える（白いふち）・横向きで小さくした帯の光が切れない */
+/* 4. 写真の地図でも光が出る・横向きで小さくした帯の光が切れない */
 {
   const { ctx, pg, errs, tid } = await open({ land: true });
   await pg.evaluate(() => document.getElementById('btnAdd').click()); await pg.waitForTimeout(500);
@@ -158,7 +159,7 @@ async function freeSpot(pg, tid) {
   await pg.evaluate(ll => { map.setView(L.latLng(ll[0], ll[1]), 19, { animate: false }); }, ll); await pg.waitForTimeout(700);
   await pg.evaluate(ll => addAt(L.latLng(ll[0], ll[1])), ll); await pg.waitForTimeout(600);
   const g = await glow(pg, '#addCancel');
-  ok(g && /rgb\(255, 255, 255\)/.test(g.shadow), '光のふちに白が入っている（暗い写真の上でも見える）');
+  ok(g && g.name === 'endGlow' && /rgb\(249, 115, 22\)/.test(g.shadow), '写真の地図でも、オレンジの光が動いている');
   await pg.evaluate(() => setAddFold(true)); await pg.waitForTimeout(300);
   const ov = await pg.evaluate(() => getComputedStyle(document.getElementById('addBar')).overflow);
   ok(ov === 'visible', '横向きで小さくした帯は、光が切れない（overflow ' + ov + '）');

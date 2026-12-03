@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.185"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.186"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -432,13 +432,13 @@ ol.plan p{margin:0}
 #addBar .seg button.danger{color:var(--danger)}
 #addBar .seg button.danger[aria-pressed="true"]{background:var(--danger);color:#fff}
 /* 「追加を終わる」をほのかに光らせる（2026.13.185）：1軒でも足すか消したら（app.js の updateAddBar が #addBar に .nudge を付ける）、
-   終わるボタンのまわりに薄い光のふちが、約3秒に1回ゆっくり浮かんでは消える。チカチカさせない（なめらかに・いちばん濃くても薄く）。
-   動かすのはふちの濃さだけ。ボタンの色・文字は変えず、押すじゃまもしない。動きを減らす設定の人には、動かさずに薄いふちだけ */
+   終わるボタンのまわりにオレンジの光のふちが、約3秒に1回ゆっくり（ease-in-out）浮かんでは消える。チカチカさせない。
+   動かすのはふちの濃さだけ。ボタンの色・文字は変えず、押すじゃまもしない。動きを減らす設定の人には、動かさずにふちだけ */
 #addBar.nudge #addCancel,#addBar.nudge #addEndMini{position:relative}
-#addBar.nudge #addCancel::after,#addBar.nudge #addEndMini::after{content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--brand-ink),0 0 16px 7px #fff;opacity:0;animation:endGlow 3s ease-in-out infinite;will-change:opacity} /* 白いふち＋テーマの濃い色のふち＋白いにじみ：白い地図でも暗い写真でも見える（監査 M-1） */
+#addBar.nudge #addCancel::after,#addBar.nudge #addEndMini::after{content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 3px #F97316,0 0 18px 7px #FDBA74;opacity:0;animation:endGlow 3s ease-in-out infinite;will-change:opacity} /* オレンジのふち＋やわらかいにじみ（2026.13.186：見本 A〜F から C に決定。紺のボタンとの差が大きく、白い地図でも写真の地図でも見える。前は白＋紺で、気づきにくかった） */
 #addBar.nudge.folded{overflow:visible} /* 横向きのスマホ（.modebar に overflow:auto）でも、小さくした帯の光が切れないように（監査 L-2）。小さくした帯は中身が1行なので、スクロールはいらない */
-@keyframes endGlow{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){#addBar.nudge #addCancel::after,#addBar.nudge #addEndMini::after{animation:none;opacity:.25}}
+@keyframes endGlow{50%{opacity:.9}}
+@media (prefers-reduced-motion:reduce){#addBar.nudge #addCancel::after,#addBar.nudge #addEndMini::after{animation:none;opacity:.7}} /* 動かさない人には、はっきり見える濃さで止めておく（2026.13.186・前は .25 で気づきにくかった） */
 #map.deleting{cursor:not-allowed}
 #map.deleting .pin{box-shadow:0 0 0 3px var(--danger),0 1px 3px #0006}
 .cardimg{position:absolute;max-width:none!important;max-height:none!important;transform-origin:center center;pointer-events:none;user-select:none}
