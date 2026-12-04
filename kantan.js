@@ -217,9 +217,9 @@
     const hs = cardHelpers(c), hh = kind === 'help' ? hs.find(h => h.uid === me().id) : null;
     const left = Math.max(0, p.total - p.done);
     return `<article class="tcard tc2 away">
-      ${openHead(`data-awayopen="${esc(c.id)}"`, `留守宅カード ${esc(slotText(c.slot))}`,
+      ${openHead(`data-awayopen="${esc(c.id)}"`, `留守宅カード ${esc(c.all ? `区域${t ? t.no : '-'}` : slotText(c.slot))}`,
         `<span class="stamp away${t ? noCls(t.no) : ''}"><small>留守宅</small>${t ? esc(t.no) : '-'}</span>`,
-        slotText(c.slot), (c.group ? `<span class="gbadge">${esc(useName(c))}</span> ` : '') + `区域${t ? esc(t.no) : '-'}　${t ? esc(t.name) : ''}` +
+        cardName(c), (c.group ? `<span class="gbadge">${esc(useName(c))}</span> ` : '') + `区域${t ? esc(t.no) : '-'}　${t ? esc(t.name) : ''}` +
           (hh ? `<br>${esc(uname(hh.by))}さんの留守宅カードを、今日回ります` : ''))}
       <div class="tbody"><p class="kleft">あと <b>${left}</b> 軒</p>
         <p class="muted">${c.day ? '今日の終わりに自動で終わります' : fmtDay(c.expiresAt) + 'まで'}</p>

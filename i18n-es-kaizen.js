@@ -6,6 +6,24 @@
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "この家を編集": "Editar esta casa",
+/* 留守宅カードを受け取ると区域の留守宅が全部入る（2026.13.190・2026-12-04） */
+"留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を先に出し、「すべて」に切りかえると全部を出します。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。": "Al recibir una tarjeta de ausentes, ahora entran todas las casas del territorio donde aún no se ha encontrado a nadie (sin dividir por horario y sin límite de casas). En el mapa salen primero las casas aún no visitadas en el horario actual; con «Todas» se ven todas. «Elegir tarjeta de ausentes» muestra una fila por territorio. Las tarjetas recibidas antes siguen igual hasta que terminen.",
+"区域係：設定の「1枚のカードに入れる家の数」はなくしました（カードには区域のまだ会えていない家が全部入るため）。": "Encargado: se quitó el ajuste «Casas por tarjeta» (la tarjeta ahora incluye todas las casas del territorio donde aún no se ha encontrado a nadie).",
+"まだ会えていない家": "Casas aún sin encontrar a nadie",
+"会えていない家 {0}軒": "{0} casas sin encontrar a nadie",
+"が、このカードに入ります": " entran en esta tarjeta",
+"（{0}にまだ訪ねていない家 {1}軒）": " ({1} aún no visitadas en {0})",
+"。いちばん長い家は{0}日会えていません": ". La que lleva más tiempo: {0} días sin encontrar a nadie",
+"{0}に会える見込み 約{1}": "Probabilidad de encontrar en {0}: aprox. {1}",
+"{0}にまだ訪ねていない家 {1}軒": "{1} casas aún no visitadas en {0}",
+"会えていない家 {0}軒（オレンジの点）": "Sin encontrar a nadie: {0} casas (puntos naranjas)",
+"おすすめの時間帯": "Horario recomendado",
+"区域{0}（{1}日）": "territorio {0} ({1} días)",
+"留守宅カード（区域{0}）を受け取りました": "Recibió la tarjeta de ausentes (territorio {0})",
+"グループの留守宅カード（区域{0}）を受け取りました": "Recibió la tarjeta de ausentes del grupo (territorio {0})",
+"全体の集まりの留守宅カード（区域{0}）を受け取りました": "Recibió la tarjeta de ausentes de la reunión general (territorio {0})",
+"留守宅カード（区域{0}）": "Tarjeta de ausentes (territorio {0})",
+"今日回る人をえらぶ（留守宅カード）": "Elegir quién va hoy (tarjeta de ausentes)",
 /* 留守宅カードは区域ごとに1枚（2026.13.189・2026-12-04） */
 "区域{0}の留守宅カードは、あなたがもう受け取っています": "Usted ya recibió la tarjeta de ausentes del territorio {0}",
 "区域{0}の留守宅カードは、ほかの人が受け取っています": "Otra persona ya recibió la tarjeta de ausentes del territorio {0}",
