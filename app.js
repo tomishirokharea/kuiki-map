@@ -2977,7 +2977,7 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
   { v: '2026.13.189', items: [ // 不具合の直しなので、起動時のお知らせには出さない（変更の一覧だけ）
-    ['留', '同じ区域の留守宅カードを、別々の人（または同じ人が時間帯を変えて）受け取れてしまうことがあったのを直しました。留守宅カードは区域ごとに1枚です。だれかが受け取っている区域は、返すまで一覧に出ません。']
+    ['留', '同じ区域の留守宅カードを、別々の人（または同じ人が時間帯を変えて）受け取れてしまうことがあったのを直しました。留守宅カードは区域ごとに1枚です。だれかが受け取っている区域は、返すまで一覧に出ません。区域カードを返すと、その区域の自分の留守宅カードも終わります。']
   ] },
   { v: '2026.13.188', items: [ // 起動時のお知らせには出さない（変更の一覧だけ・R A さん・2026-12-04）
     ['地', '地図の「?」（区域のようす）の「おすすめ順」（家の印の番号と「おすすめの一覧」）をなくし、自分の区域はいつも「進み具合」で出すようにしました。番号が何を指すか分かりにくかったためです。設定の「自分の区域を回るときの表示」もなくしました。区域カードに出す「今のおすすめ」は「回り方の案内」になりました。']
@@ -9512,6 +9512,8 @@ function openReturnSheet(tid) {
       : `<p class="hint-strong">途中の返却になります。回った家が、目安（${th}%）に届いていません。</p>
          <p class="muted">${returnFreeText(t)}</p>
          <p class="hint hint-must">まだ回るときは「閉じる」を押して、続けて回ってください。</p>`;
+  // 担当者がこの区域の留守宅カードを持っているとき：返すと、そのカードも終わることを知らせる（2026.13.189・独立監査 L-d）
+  const hcNote = holderCardsOf(t).length ? `<p class="muted">${t.holder === me().id ? 'この区域のあなたの留守宅カードも、返すと終わります。' : '担当者のこの区域の留守宅カードも、返すと終わります。'}</p>` : '';
   // 紙の区域カード（S-13）から引き継いだ区域：紙で回った家はアプリにないので、本人に回り終えたかを聞く
   const ph = paperHandOf(t) && plan.kind !== 'done';
   const phPart = !ph ? '' : `<p class="hint-strong">紙の区域カード（S-13）から引き継いだ区域です。</p>
@@ -9534,7 +9536,7 @@ function openReturnSheet(tid) {
       <button class="btn block wrap" data-fin="0">途中で返却する（回り終えた記録はつけません）</button></details>`;
   // 目安に届いていない「途中の返却」は、ボタンを目立たせない（濃い色で返却をすすめない・点検④U5）
   setSheet(headHtml(t, `区域${t.no}を返します`, sub) + `
-    ${ph ? phPart : `${firstPart}${awayPart}${result}
+    ${ph ? phPart + hcNote : `${firstPart}${awayPart}${result}${hcNote}
     ${plan.kind === 'partial' ? '<button class="btn block wrap" data-retgo>途中で返す</button>' : '<button class="btn primary block wrap" data-retgo>返す</button>'}`}
     ${self}
     <button class="btn block" data-close>閉じる</button>
@@ -9634,6 +9636,7 @@ function finishApply(t, done, lowOk, sure, noRec, r, pct) {
   }
   if (typeof sure === 'function') sure();
   delete t.paperHand;
+  endHolderCards(t, now); // 返した人の、この区域の留守宅カードも終える（区域ごとに1枚・2026.13.189・独立監査 L-a）
   t.lastLentAt = t.lentAt; t.lastFirstAt = t.firstDoneAt || null;
   t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
 }
@@ -9663,6 +9666,7 @@ function lowMark(rec, t, p1, lowOk) {
 /* 区域係が担当を別の人に変えるとき、前の担当者の分を「途中の返却」として残す（S-13 から前の人の行が消えないように）。
    commit の中で、t.holder を書きかえる前に呼ぶ。担当者がいない・受け取った日が分からないときは何もしない */
 function recordHandover(t, now) {
+  if (t && t.holder) endHolderCards(t, now || new Date().toISOString()); // 前の担当者の、この区域の留守宅カードも終える（区域ごとに1枚・2026.13.189・独立監査 L-a）
   if (!t || !t.holder || !t.lentAt) return;
   if (!paperHandOf(t) && !terrVisitedSince(t, t.lentAt)) { delete t.paperHand; return; } // 訪問の記録がなければ、前の担当者の行は S-13 に残さない（2026.13.109）
   const r = roundInfo(t.id, true);
@@ -9686,9 +9690,7 @@ function poolReturn(tid, lowOk) {
     delete t.paperHand;
     D().returns.push(rec);
     lowMark(rec, t, lowP1(t, r), lowFirstPicked(t) ? t.firstLow === 'ok' : lowOk); // まだ正式返却ではない。あとで留守宅カードが完了したとき、この印がそのまま使われる
-    // 返した人が、この区域で自分の留守宅カードを持っていたら終える（区域ごとに1枚なので、残すと、ほかの人がこの区域の留守宅カードを受け取れない・2026.13.189 独立監査 M1-③）
-    const ex = t.holder, nowMs = Date.parse(now);
-    D().awayCards.forEach(c => { if (c.terrId === tid && ex && c.by === ex && !c.endedAt && Date.parse(c.expiresAt) > nowMs) c.endedAt = now; });
+    endHolderCards(t, now); // 返した人の、この区域の留守宅カードも終える（区域ごとに1枚・2026.13.189）
     t.lastLentAt = t.lentAt; t.lastFirstAt = first; t.awayPoolAt = now; t.poolRetId = rid;
     t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
   }, null, NO_UNDO);
@@ -10031,6 +10033,10 @@ const activeCards = () => { const now = Date.now(); return D().awayCards.filter(
    見本（検証用のダミー）は数えない（見本の区域の残りの家を、自分で受け取って確かめられるように）。サーバーの awayTerrBusy_ と同じ数え方。
    前は「ほかのカードと家が重ならないか」だけで候補を作っていたので、ちがう時間帯・残りの家のカードを、ほかの人（と本人）が受け取れた */
 const cardOfTerr = tid => activeCards().find(c => c.terrId === tid && !c.dummy) || null;
+/* 担当者が区域を手放すとき（返す・留守宅カードにして返す・係の担当交代）、その人のこの区域の受け取り中の留守宅カードを終える（commit の中で、t.holder を書きかえる前に呼ぶ）。
+   区域ごとに1枚なので、残すと、次の担当者やほかの人がこの区域の留守宅カードを受け取れない（2026.13.189・独立監査 M1-③・L-a）。ほかの人のカード・ほかの区域のカードは終えない */
+const holderCardsOf = t => (t && t.holder ? activeCards().filter(c => c.terrId === t.id && c.by === t.holder && !c.dummy) : []);
+function endHolderCards(t, now) { holderCardsOf(t).forEach(c => { c.endedAt = now; }); }
 /* グループで回る留守宅カード：c.group（グループ名）と c.helpers（今日回る人。区域の helpers と同じ形）を持つ */
 const cardHelpers = c => { if (!c || !c.group || D().settings.groupOn === 0) return []; const now = Date.now(); return (c.helpers || []).filter(h => Date.parse(h.until) > now); };
 const isCardHelper = c => cardHelpers(c).some(h => h.uid === me().id);

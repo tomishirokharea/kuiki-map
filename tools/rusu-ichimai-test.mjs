@@ -118,6 +118,8 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await pg.waitForTimeout(200);
   const t2 = await toastTxt(pg);
   ok(/ya recibió/i.test(t2) && !/[぀-ヿ]/.test(t2), 'スペイン語：「もう受け取っています」が訳される', t2);
+  { const miss = await pg.evaluate(() => { const es = (window.KUIKI_I18N || {}).es || {}; const it = CHANGELOG.find(c => c.v === APP_VERSION && !c.role); return [it ? it.items[0][1] : '(なし)', 'この区域のあなたの留守宅カードも、返すと終わります。', '担当者のこの区域の留守宅カードも、返すと終わります。'].filter(k => !es[k]); });
+    ok(!miss.length, 'スペイン語：変更の一覧の1行・返す画面の知らせの訳がある', miss); }
   ok(errs.length === 0, 'スペイン語：画面のエラーなし', errs);
   await ctx.close();
 }
@@ -137,12 +139,40 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(own.length >= 1, `自分の区域：（前提）持っている本人には、自分の区域の留守宅カードが出る`, own);
   await pg.evaluate(([tid, slot]) => { takeAwayCard(tid, slot, false); try { closeSheet(); } catch (e) { /* */ } }, [tid, own[0].split(':')[0]]);
   ok((await cardsOn(pg, tid)).length === 1, '自分の区域：（前提）本人が自分の区域の留守宅カードを受け取る', await cardsOn(pg, tid));
+  // 直す前にできてしまった形：同じ区域の B さんのカード（前から）と、ほかの区域の A さんのカード
+  await pg.evaluate(([tid, a, bb]) => {
+    const other = D().territories.find(x => x.id !== tid && !x.dummy && !isSpecial(x)), iso = x => new Date(x).toISOString(), exp = iso(Date.now() + 5 * 864e5);
+    D().awayCards.push({ id: 'cLegacyB', terrId: tid, slot: SLOTS[1], by: bb, at: iso(Date.now() - 864e5), expiresAt: exp, keys: [] });
+    D().awayCards.push({ id: 'cOtherA', terrId: other.id, slot: SLOTS[2], by: a, at: iso(Date.now() - 864e5), expiresAt: exp, keys: [] });
+    Store.save(); renderAll();
+  }, [tid, a, bb]);
+  { const note = await pg.evaluate(tid => { openReturnSheet(tid); const S = document.querySelector('#sheet'); return S ? S.textContent : ''; }, tid);
+    ok(/この区域のあなたの留守宅カードも、返すと終わります/.test(note), '自分の区域：返す画面に「この区域のあなたの留守宅カードも、返すと終わります」と出る', note.slice(0, 200));
+    await close(pg); }
   await pg.evaluate(tid => poolReturn(tid, true), tid);
-  const st = await pg.evaluate(tid => { const t = terrById(tid); return { pool: !!t.awayPoolAt, holder: t.holder || null, live: activeCards().filter(c => c.terrId === tid).length, ended: D().awayCards.filter(c => c.terrId === tid && c.endedAt).length }; }, tid);
-  ok(st.pool && !st.holder && st.live === 0 && st.ended === 1, '自分の区域：「留守宅カードにして返す」と、本人のその区域の留守宅カードも終わる', st);
+  const st = await pg.evaluate(([tid, a]) => { const t = terrById(tid); return { pool: !!t.awayPoolAt, holder: t.holder || null, mineLive: activeCards().filter(c => c.terrId === tid && c.by === a).length,
+    legacyB: !D().awayCards.find(c => c.id === 'cLegacyB').endedAt, otherA: !D().awayCards.find(c => c.id === 'cOtherA').endedAt }; }, [tid, a]);
+  ok(st.pool && !st.holder && st.mineLive === 0, '自分の区域：「留守宅カードにして返す」と、本人のその区域の留守宅カードも終わる', st);
+  ok(st.legacyB && st.otherA, '自分の区域：ほかの人のカード・ほかの区域の本人のカードは終えない', st);
+  await pg.evaluate(() => { D().awayCards.forEach(c => { if (c.id === 'cLegacyB') c.endedAt = new Date().toISOString(); }); Store.save(); renderAll(); });
   await asUser(pg, bb);
   ok((await sugg(pg, tid)).length >= 1, '自分の区域：返したあとは、ほかの人の一覧にその区域の留守宅カードが出る', await sugg(pg, tid));
-  // ほかの区域の、本人のカードは終えない
+  // 正式に返す（finishTerr）・係の担当交代（recordHandover）でも、本人のその区域のカードは終わる
+  for (const how of ['finish', 'handover']) {
+    await asUser(pg, a);
+    await pg.evaluate(([tid, a]) => {
+      const t = terrById(tid), DAY = 864e5, iso = x => new Date(x).toISOString();
+      Object.assign(t, { holder: a, lentAt: iso(Date.now() - 20 * DAY), firstDoneAt: iso(Date.now() - 2 * DAY), firstDonePct: 100 });
+      delete t.awayPoolAt; delete t.poolRetId; delete t.returnedAt;
+      D().awayCards.forEach(c => { if (c.terrId === tid && !c.endedAt) c.endedAt = new Date().toISOString(); });
+      D().awayCards.push({ id: 'cOwn' + Date.now(), terrId: tid, slot: SLOTS[0], by: a, at: iso(Date.now() - 3600000), expiresAt: iso(Date.now() + 5 * DAY), keys: [] });
+      Store.save(); renderAll();
+    }, [tid, a]);
+    await pg.evaluate(([tid, how, bb]) => { if (how === 'finish') return finishTerr(tid, true); commit('担当を変えた', () => { const t = terrById(tid), now = new Date().toISOString(); recordHandover(t, now); t.holder = bb; t.lentAt = now; }); }, [tid, how, bb]);
+    await pg.waitForTimeout(200);
+    const live = await pg.evaluate(([tid, a]) => activeCards().filter(c => c.terrId === tid && c.by === a).length, [tid, a]);
+    ok(live === 0, `自分の区域：${how === 'finish' ? '正式に返す' : '係の担当交代'}でも、前の担当者のその区域の留守宅カードは終わる`, live);
+  }
   ok(errs.length === 0, '自分の区域：画面のエラーなし', errs);
   await ctx.close();
 }
