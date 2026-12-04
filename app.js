@@ -2006,7 +2006,11 @@ async function flush(force) {
     const NAME = { requests: '区域カードの申し込み', territories: '区域', houses: '家', visits: '訪問の記録', follows: '再訪問の家', awayCards: '留守宅カード', settings: '設定',
       returns: '返却の記録', dnc: '拒否の印', caution: '注意の印', released: '再訪問の引き継ぎ', schedules: '集まりの予定', s13: '区域割り当ての記録（S-13）', agedata: '年齢のデータ', users: '使う人', holds: 'おすすめの押さえ' }; // 名前のない種類も英語のまま出さない（点検②V2）
     const kinds = [...new Set(rejectedList.map(r => NAME[r.c] || 'ほかの変更'))];
-    toast(fixed ? `${kinds.join('・')}は受け付けられませんでした。元の状態にもどしました`
+    // 留守宅カードが「区域ごとに1枚」で断られただけのとき（ほぼ同時にほかの端末が先に受け取った・2026.13.189）は、わけの分かる文にする。だれが受け取ったかは出さない
+    const busyNos = rejectedList.every(r => r.c === 'awayCards' && r.why === 'terr_busy')
+      ? [...new Set(rejectedList.map(r => { const c = D().awayCards.find(x => x.id === String(r.id)), t = c && terrById(c.terrId); return t ? t.no : ''; }))] : [];
+    if (fixed && busyNos.length === 1 && busyNos[0]) toast(`区域${busyNos[0]}の留守宅カードは、先に受け取られていました。元の状態にもどしました`);
+    else toast(fixed ? `${kinds.join('・')}は受け付けられませんでした。元の状態にもどしました`
       : `${kinds.join('・')}は受け付けられませんでした。最新の情報に更新します`);
     if (!fixed) Store.needFull = true;
     // おすすめの押さえ（予定に入れる）が断られたら、カレンダーの予定も消す（M14・2026.13.102）
@@ -9682,6 +9686,9 @@ function poolReturn(tid, lowOk) {
     delete t.paperHand;
     D().returns.push(rec);
     lowMark(rec, t, lowP1(t, r), lowFirstPicked(t) ? t.firstLow === 'ok' : lowOk); // まだ正式返却ではない。あとで留守宅カードが完了したとき、この印がそのまま使われる
+    // 返した人が、この区域で自分の留守宅カードを持っていたら終える（区域ごとに1枚なので、残すと、ほかの人がこの区域の留守宅カードを受け取れない・2026.13.189 独立監査 M1-③）
+    const ex = t.holder, nowMs = Date.parse(now);
+    D().awayCards.forEach(c => { if (c.terrId === tid && ex && c.by === ex && !c.endedAt && Date.parse(c.expiresAt) > nowMs) c.endedAt = now; });
     t.lastLentAt = t.lentAt; t.lastFirstAt = first; t.awayPoolAt = now; t.poolRetId = rid;
     t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
   }, null, NO_UNDO);
@@ -10329,7 +10336,7 @@ function takeAwayCard(tid, slot, grp) {
   if (afterDone(t)) { toast('この区域は回り終えています。残りの家は、次に区域カードとして受け取った人が回ります'); renderAll(); return; } // 完了した区域は、留守宅カードにしない（2026-10-26）
   { // 区域ごとに1枚（2026.13.189）：受け取り中のカードがある区域は受け取れない。だれのカードかは出さない（名前は係の画面だけ）
     const held = cardOfTerr(tid);
-    if (held) { toast(held.by === me().id ? `区域${t.no}の留守宅カードは、もう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`); renderAll(); return; }
+    if (held) { toast(held.by === me().id ? `区域${t.no}の留守宅カードは、あなたがもう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`); renderAll(); return; }
   }
   const rl = awayRule(); // 受け取った時点のルールを、カードに控える（あとで係が設定を変えても、このカードは変わらない）
   const keys = cardKeys(unmetIndex().get(tid) || [], slot, lockedKeys(), rl);

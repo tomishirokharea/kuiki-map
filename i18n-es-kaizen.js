@@ -7,8 +7,9 @@ window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "この家を編集": "Editar esta casa",
 /* 留守宅カードは区域ごとに1枚（2026.13.189・2026-12-04） */
-"区域{0}の留守宅カードは、もう受け取っています": "Ya recibió la tarjeta de ausentes del territorio {0}",
+"区域{0}の留守宅カードは、あなたがもう受け取っています": "Usted ya recibió la tarjeta de ausentes del territorio {0}",
 "区域{0}の留守宅カードは、ほかの人が受け取っています": "Otra persona ya recibió la tarjeta de ausentes del territorio {0}",
+"区域{0}の留守宅カードは、先に受け取られていました。元の状態にもどしました": "La tarjeta de ausentes del territorio {0} ya había sido recibida antes. Se volvió al estado anterior",
 "同じ区域の留守宅カードを、別々の人（または同じ人が時間帯を変えて）受け取れてしまうことがあったのを直しました。留守宅カードは区域ごとに1枚です。だれかが受け取っている区域は、返すまで一覧に出ません。": "Se corrigió un problema por el que la tarjeta de ausentes de un mismo territorio podía ser recibida por varias personas (o por la misma persona en otro horario). Hay una sola tarjeta de ausentes por territorio. Si alguien ya la recibió, el territorio no aparece en la lista hasta que la devuelva.",
 /* 地図の番号つきの「おすすめ順」をなくす（2026.13.188・2026-12-04） */
 "地図の「?」（区域のようす）の「おすすめ順」（家の印の番号と「おすすめの一覧」）をなくし、自分の区域はいつも「進み具合」で出すようにしました。番号が何を指すか分かりにくかったためです。設定の「自分の区域を回るときの表示」もなくしました。区域カードに出す「今のおすすめ」は「回り方の案内」になりました。": "Se quitó el «Orden recomendado» del «?» del mapa (los números en las marcas de casas y la «Lista de recomendadas»). Su territorio ahora siempre se muestra como «Progreso», porque no se entendía a qué se referían los números. También se quitó el ajuste «Vista al recorrer su territorio». «Recomendadas ahora» en las tarjetas de territorio ahora se llama «Guía para recorrer».",

@@ -81,7 +81,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   // A さんが同じ区域の2枚目を受け取ろうとしたとき
   await asUser(pg, a);
   await pg.evaluate(([tid, slot]) => takeAwayCard(tid, slot, false), [tid, otherSlot]);
-  ok((await cardsOn(pg, tid)).length === 1 && /もう受け取っています/.test(await toastTxt(pg)), `${tag}：A さん本人の2枚目もできず、「もう受け取っています」と出る`, [await cardsOn(pg, tid), await toastTxt(pg)]);
+  ok((await cardsOn(pg, tid)).length === 1 && /あなたがもう受け取っています/.test(await toastTxt(pg)), `${tag}：A さん本人の2枚目もできず、「あなたがもう受け取っています」と出る`, [await cardsOn(pg, tid), await toastTxt(pg)]);
   // A さんが返すと、B さんが受け取れる
   await pg.evaluate(tid => { const c = activeCards().find(x => x.terrId === tid); commit('返した', () => { c.endedAt = new Date().toISOString(); }); }, tid);
   await asUser(pg, bb);
@@ -119,6 +119,41 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   const t2 = await toastTxt(pg);
   ok(/ya recibió/i.test(t2) && !/[぀-ヿ]/.test(t2), 'スペイン語：「もう受け取っています」が訳される', t2);
   ok(errs.length === 0, 'スペイン語：画面のエラーなし', errs);
+  await ctx.close();
+}
+
+// 自分の区域の留守宅カードを持ったまま、区域を「留守宅カードにして返す」と、そのカードは終わる（ほかの人が受け取れる・独立監査 M1-③）
+{
+  const { pg, ctx, errs, info } = await page(390, false);
+  const { tid, no, a, b: bb } = info;
+  await asUser(pg, a);
+  await pg.evaluate(([tid, a]) => {
+    const t = terrById(tid), DAY = 864e5, iso = x => new Date(x).toISOString();
+    Object.assign(t, { holder: a, lentAt: iso(Date.now() - 20 * DAY), firstDoneAt: iso(Date.now() - 2 * DAY), firstDonePct: 100 });
+    delete t.awayPoolAt; delete t.poolRetId; delete t.returnedAt;
+    Store.save(); renderAll();
+  }, [tid, a]);
+  const own = await sugg(pg, tid);
+  ok(own.length >= 1, `自分の区域：（前提）持っている本人には、自分の区域の留守宅カードが出る`, own);
+  await pg.evaluate(([tid, slot]) => { takeAwayCard(tid, slot, false); try { closeSheet(); } catch (e) { /* */ } }, [tid, own[0].split(':')[0]]);
+  ok((await cardsOn(pg, tid)).length === 1, '自分の区域：（前提）本人が自分の区域の留守宅カードを受け取る', await cardsOn(pg, tid));
+  await pg.evaluate(tid => poolReturn(tid, true), tid);
+  const st = await pg.evaluate(tid => { const t = terrById(tid); return { pool: !!t.awayPoolAt, holder: t.holder || null, live: activeCards().filter(c => c.terrId === tid).length, ended: D().awayCards.filter(c => c.terrId === tid && c.endedAt).length }; }, tid);
+  ok(st.pool && !st.holder && st.live === 0 && st.ended === 1, '自分の区域：「留守宅カードにして返す」と、本人のその区域の留守宅カードも終わる', st);
+  await asUser(pg, bb);
+  ok((await sugg(pg, tid)).length >= 1, '自分の区域：返したあとは、ほかの人の一覧にその区域の留守宅カードが出る', await sugg(pg, tid));
+  // ほかの区域の、本人のカードは終えない
+  ok(errs.length === 0, '自分の区域：画面のエラーなし', errs);
+  await ctx.close();
+}
+// サーバーが「区域ごとに1枚」で断ったときの文（ほぼ同時に先に受け取られた）の訳。断られる流れそのものは auto の tests/e2e/rusu-ichimai.e2e.js で確かめる
+for (const lang of ['ja', 'es']) {
+  const { pg, ctx, errs, info } = await page(390, false, lang);
+  await pg.evaluate(no => toast(`区域${no}の留守宅カードは、先に受け取られていました。元の状態にもどしました`), info.no);
+  await pg.waitForTimeout(200);
+  const tt = await toastTxt(pg);
+  ok(lang === 'ja' ? /先に受け取られていました/.test(tt) : (/ya había sido recibida/.test(tt) && !/[぀-ヿ]/.test(tt)), `${lang}：「先に受け取られていました」の文（スペイン語は訳される）`, tt);
+  ok(errs.length === 0, `${lang}：画面のエラーなし`, errs);
   await ctx.close();
 }
 
