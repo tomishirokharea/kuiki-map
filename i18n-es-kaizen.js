@@ -6,6 +6,11 @@
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "この家を編集": "Editar esta casa",
+/* 地図の番号つきの「おすすめ順」をなくす（2026.13.188・2026-12-04） */
+"地図の「?」（区域のようす）の「おすすめ順」（家の印の番号と「おすすめの一覧」）をなくし、自分の区域はいつも「進み具合」で出すようにしました。番号が何を指すか分かりにくかったためです。設定の「自分の区域を回るときの表示」もなくしました。区域カードに出す「今のおすすめ」は「回り方の案内」になりました。": "Se quitó el «Orden recomendado» del «?» del mapa (los números en las marcas de casas y la «Lista de recomendadas»). Su territorio ahora siempre se muestra como «Progreso», porque no se entendía a qué se referían los números. También se quitó el ajuste «Vista al recorrer su territorio». «Recomendadas ahora» en las tarjetas de territorio ahora se llama «Guía para recorrer».",
+"右下の「?」を押すと、この区域の進み具合と「返す」ボタンが出ます": "Toque «?» abajo a la derecha para ver el progreso de este territorio y el botón «Devolver»",
+"回り方の案内": "Guía para recorrer",
+"留守宅を回る段階の案内（留守だった時間帯・まだ訪ねていない時間帯）や、ほぼ回り終えたときの知らせ": "Guía de la etapa de casas ausentes (horarios en que no había nadie y horarios aún no probados) y aviso cuando casi terminó",
 /* 区域をもらうのおすすめ順を3段に（2026.13.187・2026-12-04） */
 "今月中": "Este mes",
 "「区域をもらう」のおすすめ順で、年1回の期限まで60日を切った区域（急ぎ）の次に、今月中に回りはじめないと年1回の期限に間に合わない区域を「今月中」の札をつけて出すようにしました。": "En «Recibir territorio», el orden recomendado ahora muestra, después de los territorios a menos de 60 días de la fecha límite anual (Urgente), los que hay que empezar este mes para llegar a la fecha límite, con la etiqueta «Este mes».",

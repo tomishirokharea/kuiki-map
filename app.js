@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.187';
+var APP_JS_VER = '2026.13.188';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2972,6 +2972,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.188', items: [ // 起動時のお知らせには出さない（変更の一覧だけ・R A さん・2026-12-04）
+    ['地', '地図の「?」（区域のようす）の「おすすめ順」（家の印の番号と「おすすめの一覧」）をなくし、自分の区域はいつも「進み具合」で出すようにしました。番号が何を指すか分かりにくかったためです。設定の「自分の区域を回るときの表示」もなくしました。区域カードに出す「今のおすすめ」は「回り方の案内」になりました。']
+  ] },
   { v: '2026.13.187', items: [ // 伝道者には起動時のお知らせを出さない（変更の一覧だけ）
     ['区', '「区域をもらう」のおすすめ順で、年1回の期限まで60日を切った区域（急ぎ）の次に、今月中に回りはじめないと年1回の期限に間に合わない区域を「今月中」の札をつけて出すようにしました。']
   ] },
@@ -4452,28 +4455,21 @@ function toggleLegend(open) {
   $('#legend').hidden = !on;
   $('#legendBtn').setAttribute('aria-expanded', String(on));
 }
-/* 「?」の中身：その区域の進み具合・おすすめ順・細かい数と、印の見かた */
+/* 「?」の中身：その区域の進み具合・細かい数と、印の見かた（番号つきの「おすすめ順」は 2026.13.188 でなくした） */
 function renderLegend() {
   const box = $('#legendInfo'); if (!box) return;
   const r = roundTerr ? roundInfo(roundTerr) : null;
   $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : '印の見かた';
   if (!r) { box.innerHTML = ''; $('#legendKeys').open = true; return; }
-  const n = r.c, total = n.todo + n.done + n.recent, pct = r.pct, m = roundMode();
+  const n = r.c, total = n.todo + n.done + n.recent, pct = r.pct;
   const own = r.t.holder === me().id, lead = !own && isLead(r.t);
   const key = (cls, mark, label) => `<span><i class="pin mini st-plain${cls}">${mark}</i>${label}</span>`;
-  const plan = UI.mode !== 'detail' ? [] : roundPlan(r), first = plan[0]; // 簡単モードはおすすめ順を出さないので、計算もしない
-  const planUnits = plan.reduce((a, x) => a + x.units.length, 0);
   let body = '';
   if (!n.todo) {
     body = `<p class="okmsg"><b>すべての家に緑のチェックがつきました。</b>区域を回り終えました。</p>`;
-  } else if (m === 'progress') {
+  } else {
     body = `<p class="keys">${key('', '', `まだ ${n.todo}`)}${key(' done', '<u>✓</u>', `済み ${n.done - n.other}`)}${n.other ? key(' prev', '<u class="b">✓</u>', `ほかの人が会えた ${n.other}`) : ''}${n.recent ? key(' prev', '<u class="b">✓</u>', `最近会えた ${n.recent}`) : ''}${n.sp ? key(' dim sp', '<u class="sp">特</u>', `特別区域で回る ${n.sp}`) : ''}</p>
       <p class="muted">緑のチェックが全部の家につくと完了です。</p>`;
-  } else {
-    body = (first
-        ? `<p class="next"><span class="numbadge">1</span> 次は <b>${stopLabel(first)}</b><br><span class="muted">${first.reasons.slice(0, 2).join('・')}</span></p>`
-        : '<p class="muted">今の時間帯のおすすめはありません。「進み具合」で残りの家を確認してください。</p>') +
-      `<p class="keys"><span><span class="numbadge sm">1</span>おすすめ ${plan.length}か所</span>${key(' later', '', `ほかの家 ${n.todo - planUnits}`)}${key(' done', '<u>✓</u>', `済み ${n.done - n.other}`)}${n.other ? key(' prev', '<u class="b">✓</u>', `ほかの人が会えた ${n.other}`) : ''}${n.recent ? key(' prev', '<u class="b">✓</u>', `最近会えた ${n.recent}`) : ''}${n.sp ? key(' dim sp', '<u class="sp">特</u>', `特別区域で回る ${n.sp}`) : ''}</p>`;
   }
   if (n.todo && pct >= D().settings.donePct && own) {
     body = `<p class="okmsg"><b>ほぼ回り終えました（${pct}%）。</b>返却して完了にできます。残りの家は、次に区域カードとして受け取った人が回ります。</p>` + body;
@@ -4483,19 +4479,13 @@ function renderLegend() {
   box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + 1}人で回る）` : ''}<br>
       <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.done} / ${total}</b>（${pct}%）</span></p>
     <div class="progress big" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${pct}%"></i></div>
-    <div class="seg" role="group" aria-label="表示の切りかえ">
-      <button data-rmode="reco" aria-pressed="${m === 'reco'}">おすすめ順</button>
-      <button data-rmode="progress" aria-pressed="${m === 'progress'}">進み具合</button>
-    </div>
     ${mp2 ? `<p class="okmsg"><b>今日のあなたの範囲</b>　${esc(partMates(mp2).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と回ります（${mp2.ro ? esc(partRoomsNote(mp2)) : '緑の線の中'}）</p>
       <div class="row"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${center(mp2.poly)[0].toFixed(6)},${center(mp2.poly)[1].toFixed(6)}" target="_blank" rel="noopener">Googleマップでこの範囲へ</a></div>` : ''}
     ${!own && !lead ? fellowsHtml(r.t) : ''}
     ${(own || lead) && ps2.length ? `<p class="muted">今日わたした範囲：${ps2.map(p => esc(partName(p))).join(' ／ ')}</p>` : ''}
     ${body}
-    <div class="row">${(own || lead) && r.t.group ? '<button class="btn small" id="lgParts">回る範囲を分ける</button>' : ''}${first ? '<button class="btn small primary" id="lgList">おすすめの一覧</button>' : ''}${own ? '<button class="btn small" id="lgReturn">返す</button>' : ''}${LIVE && (helpers || isHelper(r.t)) ? `<button class="btn small" id="barSync">最新にする</button><span class="muted" id="barAge"></span>` : ''}</div>`;
-  $$('[data-rmode]', box).forEach(x => x.onclick = () => { me().roundMode = x.dataset.rmode; Store.save(); renderHouses(); renderLegend(); });
+    <div class="row">${(own || lead) && r.t.group ? '<button class="btn small" id="lgParts">回る範囲を分ける</button>' : ''}${own ? '<button class="btn small" id="lgReturn">返す</button>' : ''}${LIVE && (helpers || isHelper(r.t)) ? `<button class="btn small" id="barSync">最新にする</button><span class="muted" id="barAge"></span>` : ''}</div>`;
   if ($('#lgParts')) $('#lgParts').onclick = () => { toggleLegend(false); startPartSplit(r.t.id); }; // 一覧を出さずに、すぐ地図で分ける
-  if ($('#lgList')) $('#lgList').onclick = () => { toggleLegend(false); openPlanSheet(); };
   if ($('#lgReturn')) $('#lgReturn').onclick = () => { toggleLegend(false); openReturnSheet(r.t.id); };
   if ($('#barSync')) { updateSyncAge(); $('#barSync').onclick = () => { $('#barAge').textContent = '更新しています…'; (Store.queue.length ? flush() : refresh(true)).catch(() => {}).then(updateSyncAge); }; }
 }
@@ -5484,7 +5474,7 @@ function addMyFollow(k) {
 /* ---------- 記録のあと：「取り消す」と「次のおすすめの家」 ----------
    地図で「会えた」「留守」を押したあと、下に出す。
    ・取り消しは15秒のあいだ押せる
-   ・次の家：留守宅カードならそのカードのまだの家、自分の区域なら「おすすめ順」の家（進み具合の表示ならまだの家）から、
+   ・次の家：留守宅カードならそのカードのまだの家、自分の区域ならまだ訪ねていない家から、
      いま記録した家にいちばん近い家をえらぶ。「とばす」で次の候補に進む */
 const NEXT_UNDO_SEC = 15;
 let nextState = null, nextTick = null;
@@ -5497,8 +5487,7 @@ function nextCandidates(fromHid) {
   if (c) c.keys.filter(k => !visitedSince(k, c.at) && !dncAt(k)).forEach(k => add(houseById(parseKey(k)[0]), 'この留守宅カードの家'));
   else if (roundTerr) {
     const r = roundInfo(roundTerr);
-    if (r && roundMode() === 'reco') roundPlan(r).forEach(sp => add(sp.h, sp.reasons[0] || 'おすすめの家'));
-    else if (r) r.items.forEach(x => add(x.h, 'まだ訪ねていない家'));
+    if (r) r.items.forEach(x => add(x.h, 'まだ訪ねていない家'));
   }
   const pos = from ? [from.lat, from.lng] : myPos;
   if (pos) { out.forEach(x => { x.dist = distM(pos, [x.h.lat, x.h.lng]); }); out.sort((a, b) => a.dist - b.dist); }
@@ -10402,14 +10391,10 @@ function unitDoneSince(h) {
 }
 const focusCls = st => (st ? ' ' + st : '');
 const doneMark = st => (st === 'done' || st === 'done fade' ? '<u>✓</u>' : st === 'prev' ? '<u class="b">✓</u>' : st === 'dim sp' ? '<u class="sp">特</u>' : ''); // 青いチェック＝今回より前に最近会えた家・カードを持っていない人が会えた家。特＝特別区域で回る家
-const PLAN_SIZE = 10;
-// 一緒に回る人は、同じおすすめ順で重ならないよう、はじめは「進み具合」で表示する
-const roundMode = () => {
-  if (UI.mode !== 'detail') return 'progress'; // 簡単モードは「進み具合」に固定（番号つきのおすすめ順は出さない・指示書3.6）
-  if (me().roundMode) return me().roundMode;
-  const t = roundTerr ? terrById(roundTerr) : null;
-  return t && !canLead(t) ? 'progress' : 'reco';
-};
+/* 自分の区域の地図は、いつも「進み具合」（緑のチェックが増えて完了に向かう）。
+   番号つきの「おすすめ順」は、番号が何を指すか分かりにくく、順番も役に立たないため、2026.13.188 でなくした（R A さん・2026-12-04）。
+   前に保存した me().roundMode（'reco'）は読まない（データは消さない） */
+const roundMode = () => 'progress';
 
 /* 家（部屋）ごとの「今訪ねる価値」と理由 */
 function scoreTarget(k, cur) {
@@ -10558,28 +10543,6 @@ function awayAdvice(r) {
     (pick.length ? `<p class="muted">まだ訪ねていない時間帯：<b>${pick.map(slotShort).join('、')}</b> など</p>` : '') +
     '<p class="hint">ふつうは別の日に訪ねます。できれば1週間以内に、最初とは違う曜日・違う時間帯に訪ねると効果的です。</p>';
 }
-/* おすすめの回り方：点数の高い家から選び、近い順につなぐ（集合住宅は1か所にまとめる） */
-function roundPlan(r) {
-  const g = new Map();
-  r.items.forEach(x => {
-    const s = g.get(x.h.id) || { h: x.h, units: [], sc: -Infinity, reasons: [] };
-    s.units.push(x.u);
-    if (x.sc > s.sc) s.sc = x.sc;
-    x.reasons.forEach(y => { if (!s.reasons.includes(y)) s.reasons.push(y); });
-    g.set(x.h.id, s);
-  });
-  const pool = [...g.values()].filter(s => s.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, PLAN_SIZE);
-  const out = [];
-  let at = myPos || (pool[0] ? [pool[0].h.lat, pool[0].h.lng] : null);
-  while (pool.length) {
-    let bi = 0, bd = Infinity;
-    pool.forEach((s, i) => { const d = distM(at, [s.h.lat, s.h.lng]); if (d < bd) { bd = d; bi = i; } });
-    const s = pool.splice(bi, 1)[0];
-    s.dist = bd; out.push(s); at = [s.h.lat, s.h.lng];
-  }
-  return out;
-}
-const stopLabel = s => (s.h.type === 'apt' ? `${esc(s.h.label || '集合住宅')}（${s.units.length}部屋）` : esc(s.h.label || '家'));
 function roundHint(t) {
   const r = roundInfo(t.id);
   if (!r) return '';
@@ -10590,18 +10553,14 @@ function roundHint(t) {
       ? `<p class="hint-strong ok">留守宅を十分に訪ね直しました。${own ? '「返す」から、区域を返せます。' : ''}</p>`
       : `<p class="muted">返却の目安：留守だった家の${awayRetPct()}%を訪ね直す（届かないまま「返す」を押すと、残りの家は留守宅カードになります）</p>`;
     if (!r.c.todo) return head + ok;
-    const plan = roundPlan(r);
-    return head + ok + awayAdvice(r) + (plan.length ? `<p class="hint-strong">今（${slotShort(r.cur)}）のおすすめ ${plan.length}か所。地図をひらくと、番号順に回れます。</p>` : '');
+    return head + ok + awayAdvice(r);
   }
   if (!r.c.todo) return own
     ? `<p class="hint-strong ok">すべての家に緑のチェックがつきました。「返す」を押すと、会えなかった家は留守宅カードになります。</p>`
     : `<p class="hint-strong ok">すべての家に緑のチェックがつきました。</p>`;
   const near = r.pct >= D().settings.donePct
     ? `<p class="hint-strong ok">1回目をほぼ回り終えました（${r.pct}%）。${own ? '「返す」を押すと、会えなかった家は留守宅カードになります。' : ''}</p>` : '';
-  const plan = roundPlan(r);
-  if (!plan.length) return near;
-  const intr = plan.filter(s => s.reasons.some(y => y.includes('★'))).length;
-  return near + `<p class="hint-strong">今（${slotShort(r.cur)}）のおすすめ ${plan.length}か所${intr && featFollow() ? `（★ ${intr}か所）` : ''}。地図をひらくと、番号順に回れます。</p>`;
+  return near;
 }
 /* ---------- 留守宅カードの地図の表示 ----------
    ・端末の今の時刻から、今の時間帯（10通り）を決める。その時間帯をまだ試していない家だけが「いま訪ねる家」
@@ -10694,35 +10653,8 @@ function focusFn() {
       return st === 'done' ? 'done' : st === 'todo' ? 'hl' : st === 'refuse' ? 'refuse' : (st === 'recent' || st === 'other') ? 'prev' : st === 'sp' ? 'dim sp' : 'dim';
     };
   }
-  if (roundMode() === 'progress') {
-    return k => { const s = r.map.get(k); return s === 'done' ? 'done' : s === 'todo' ? '' : s === 'refuse' ? 'refuse' : (s === 'recent' || s === 'other') ? 'prev' : s === 'sp' ? 'dim sp' : 'dim'; };
-  }
-  const plan = roundPlan(r);
-  roundNums = new Map(plan.map((s, i) => [s.h.id, i + 1]));
-  const inPlan = new Set();
-  plan.forEach(s => s.units.forEach(u => inPlan.add(K(s.h.id, u))));
-  return k => { const s = r.map.get(k); return s === 'done' ? 'done' : s === 'todo' ? (inPlan.has(k) ? 'hl' : 'later') : s === 'refuse' ? 'refuse' : (s === 'recent' || s === 'other') ? 'prev' : s === 'sp' ? 'dim sp' : 'dim'; };
-}
-function openPlanSheet() {
-  const r = roundTerr ? roundInfo(roundTerr) : null; if (!r) return;
-  const plan = roundPlan(r);
-  setSheet(headHtml(r.t, 'おすすめの回り方', `今は${slotShort(r.cur)}　まだ訪ねていない家 ${r.c.todo}`) + `
-    <p class="hint">今の時間帯とこれまでの記録から${PLAN_SIZE}か所まで選び、近い順につないでいます。訪ねると一覧から外れ、次の家が加わります。</p>
-    <div class="row"><button class="btn small" id="planNear">${myPos ? '現在地を更新して並べ直す' : '現在地から並べ直す'}</button></div>
-    ${plan.length ? `<ol class="plan">${plan.map((s, i) => `<li>
-        <span class="numbadge">${i + 1}</span>
-        <div><b>${stopLabel(s)}</b><p class="muted">${s.reasons.slice(0, 3).join('・')}</p>
-          <p class="muted">${i === 0 ? (myPos ? `現在地から約${fmtDist(s.dist)}` : 'ここから始めます') : `前の家から約${fmtDist(s.dist)}`}</p></div>
-        <button class="btn small" data-plan="${esc(s.h.id)}">地図で見る</button></li>`).join('')}</ol>`
-      : '<div class="empty">今の時間帯のおすすめはありません。<br>「進み具合」に切りかえて、残りの家を回ってください。</div>'}
-    <button class="btn block" data-close>閉じる</button>`);
-  $('#planNear').onclick = () => locate(openPlanSheet);
-  $$('[data-plan]', $('#sheet')).forEach(x => x.onclick = () => {
-    const h = houseById(x.dataset.plan);
-    closeSheet();
-    map.setView([h.lat, h.lng], 19);
-    setTimeout(() => (h.type === 'apt' ? openAptSeq(h.id) : openTarget(h.id, '', false)), 250);
-  });
+  // 自分の区域はいつも「進み具合」（番号は付けない。家のまとまりを地図で見るときの番号は kangaeru.js が付ける）
+  return k => { const s = r.map.get(k); return s === 'done' ? 'done' : s === 'todo' ? '' : s === 'refuse' ? 'refuse' : (s === 'recent' || s === 'other') ? 'prev' : s === 'sp' ? 'dim sp' : 'dim'; };
 }
 /* 下の案内は「留守宅カード」のときだけ。区域を回るときのようすは「?」の中に入れました */
 function renderCardBar() {
@@ -11653,7 +11585,7 @@ function openUiSheet() {
       <div class="featrow"><p><b>予定の一覧</b><small>ホームの「奉仕の予定」で、カレンダーの下の一覧に出す予定</small></p>${seg('calList', [['upcoming', '今日から'], ['all', 'その月すべて']], UI.calList || 'upcoming')}</div>
       <h3 class="sub">区域カードに出すもの</h3>
       <div class="featrow"><p><b>進み具合</b><small>受け取ってから訪ねた家・部屋の数と、横のバー</small></p>${seg('cProg', [['off', '出さない'], ['on', '出す']])}</div>
-      <div class="featrow"><p><b>今のおすすめ</b><small>今の時間帯に訪ねるとよい家の数</small></p>${seg('cReco', [['off', '出さない'], ['on', '出す']])}</div>
+      <div class="featrow"><p><b>回り方の案内</b><small>留守宅を回る段階の案内（留守だった時間帯・まだ訪ねていない時間帯）や、ほぼ回り終えたときの知らせ</small></p>${seg('cReco', [['off', '出さない'], ['on', '出す']])}</div>
       <h3 class="sub">家の画面に出すもの</h3>
       <div class="featrow"><p><b>これまで留守だった時間帯</b><small>「平日の朝・土日の昼に留守でした。ほかの時間帯に訪ねてみてください」の案内</small></p>${seg('cSlot', [['off', '出さない'], ['on', '出す']])}</div>`;
     // 地図の見た目：どの画面から開いても出す（地図を作る前でも、自分の選びが分かるように baseWant を使う）
@@ -11728,8 +11660,6 @@ function openUiSheet() {
           ${UI.fcName === 'on' ? nameZoomSlider('fcZoom') : ''}</div>
         ${UI.aptName === 'on' || UI.fcName === 'on' ? `<div class="featrow"><p><b>名前を出す範囲</b><small>「全体」にすると、区域をえらんでいるときも、ほかの区域の建物の名前が薄く出ます</small></p>${seg('nameScope', [['sel', 'えらんだ区域だけ'], ['all', '地図に見えている全体']], UI.nameScope || 'sel')}</div>` : ''}
         <div class="featrow"><p><b>目印（会館・学校など）の名前</b><small>地図の場所を見つけやすくするための名前です。左にするほど、地図を縮めても出ます。重なる名前は出しません（縮めた地図では目印を、拡大した地図では建物の名前を先に出します。いちばん拡大すると全部出ます）</small></p>${lmNameSlider()}</div>
-        <h3 class="sub">自分の区域を回るとき</h3>
-        <p class="q">自分の区域を回るときの表示</p>${seg('round', [['reco', 'おすすめ順'], ['progress', '進み具合']], me().roundMode || 'reco')}
         ${uiSlot('map')}`;
       } else if (page === 'feat') {
         body = F_FEAT;
@@ -11809,7 +11739,6 @@ function openUiSheet() {
     }
     $$('[data-ui]', $('#sheet')).forEach(x => x.onclick = async () => {
       const k = x.dataset.ui, v = x.dataset.v;
-      if (k === 'round') { me().roundMode = v; Store.save(); renderHouses(); paint(true); return; }
       if (k === 'fFollow' && v === 'off' && featFollow()) {
         const n = Object.values(D().follows).filter(f => f.by === me().id).length;
         if (n && !await ask(`再訪問している家が${n}件あります。\n「使わない」にするとリストは見えなくなりますが、再訪問は残ります。\n再訪問をやめる場合は、先にリストから外してください。\n「使わない」にしますか？`)) return;
@@ -12971,7 +12900,7 @@ function runPerfCheck() {
   T('索引づくり（2回目から）', () => buildIndex(), 2);
   T('区域カードの画面', () => renderCards());
   T('ホーム（今日やること）', () => { CHANCE_CACHE = null; RATE_CACHE = null; todayTodoHtml([]); });
-  if (mineT) T('おすすめ順（1区域）', () => roundPlan(roundInfo(mineT.id, true)), 3);
+  if (mineT) T('区域の進み具合（1区域）', () => roundInfo(mineT.id, true), 3); // 番号つきのおすすめ順（roundPlan）は 2026.13.188 でなくした
   T('留守宅カードの候補', () => awaySuggestions(me().id, [slotOf(new Date())]), 2);
   T('会える見込みの集計', () => { RATE_CACHE = null; rateStats(); }, 2);
   if (map) T('地図の家の印（今の画面）', () => renderHouses(), 3);
@@ -13651,7 +13580,7 @@ function goalHtml(o) {
   }
   return `<div class="today homecard">${body}${reportLineHtml(o)}</div>`;
 }
-/* 目標と計画の画面（openGoalPlan。区域の「おすすめの回り方」の openPlanSheet とは別）：月の目標と、カレンダーで日ごとの時間をえらぶ（えらぶとすぐ保存）
+/* 目標と計画の画面（openGoalPlan）：月の目標と、カレンダーで日ごとの時間をえらぶ（えらぶとすぐ保存）
    ・日にちを押すと、画面の下に「時間のダイヤル」が出る。上下にスワイプして、15分ごとに時間をえらぶ
      （ダイヤルが止まったところで保存。カレンダーはダイヤルの上に見えたまま）
    ・ダイヤルの「‹ ›」で前の日・次の日に移れる（日にちを押し直さなくても、続けて入れられる）
@@ -17052,7 +16981,7 @@ function openTerr(id, opt) {
   showView('map');
   selectTerr(id, { fit: true });
   if (opt && opt.quiet) return; // 呼んだ側が自分の知らせを出すとき（「司会だけする」の地図で見る）は、「右下の？」の案内を重ねない
-  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '右下の「?」を押すと、印の見かたと「返す」ボタンが出ます' : '右下の「?」を押すと、この区域の進み具合やおすすめ順が見られます', null, null, { below: '#mapTools' }), 2500); // 簡単モードは、おすすめ順を出さないので文を変える
+  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '右下の「?」を押すと、印の見かたと「返す」ボタンが出ます' : '右下の「?」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
 }
 
 /* ---------- ボタンの動き ---------- */
