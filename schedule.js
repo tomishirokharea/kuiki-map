@@ -1082,13 +1082,14 @@ button.ktag{cursor:pointer}
     };
   }
 
-  /* 留守宅カードの一覧：地域のようすと、「この時間帯にまだ訪ねていない家」の数を出す */
+  /* 留守宅カードの一覧：地域のようすと、「この時間帯にまだ訪ねていない家」の数を出す。
+     2026.13.190 から区域ごとに1行：カードには区域のまだ会えていない家が全部入る（x.keys）。時間帯（x.slot）は、えらんだ時間帯のうち、まだ訪ねていない家（x.fresh）がいちばん多い時間帯（行く時間の目安） */
   // peek：留守宅カードをえらぶ画面では、受け取るの下に「地図」（data-apeek＝一覧の何番目か。おすすめタブの一覧には出さない）
   const awayItem = (x, cur, full, attr, peek) => `<article class="ritem k-away"><div>
-      <p class="rt"><span class="stamp xs${noCls(x.t.no)}">${esc(x.t.no)}</span> ${slotText(x.slot)}${x.slot === cur ? ' <span class="nowtag">今</span>' : ''}${x.focus ? ' <span class="focustag">区域係のおすすめ</span>' : ''}${dayOnlyN(x.keys.length) ? ' <span class="daytag">今日だけ</span>' : ''}</p>
-      ${x.chance != null ? `<p class="metline">会える見込み 約${pctTxt(x.chance)}<small class="muted">（目安）</small></p>` : ''}
+      <p class="rt"><span class="stamp xs${noCls(x.t.no)}">${esc(x.t.no)}</span> ${esc(x.t.name || '')}${x.freshNow ? ' <span class="nowtag">今</span>' : ''}${x.focus ? ' <span class="focustag">区域係のおすすめ</span>' : ''}${dayOnlyN(x.keys.length) ? ' <span class="daytag">今日だけ</span>' : ''}</p>
+      ${x.chance != null ? `<p class="metline">${slotShort(x.slot)}に会える見込み 約${pctTxt(x.chance)}<small class="muted">（目安）</small></p>` : ''}
       ${profLine(x.t, 'away')}
-      <p class="muted">会えていない家 ${x.um}軒のうち、<b>${slotShort(x.slot)}にまだ訪ねていない ${x.keys.length}軒</b>がこのカードに入ります${x.longDays ? `。いちばん長い家は${x.longDays}日会えていません` : ''}</p>
+      <p class="muted"><b>会えていない家 ${x.keys.length}軒</b>が、このカードに入ります<span>（${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒）</span>${x.freshNow && x.slot !== cur ? `<span>（今まだ訪ねていない家 ${x.freshNow}軒）</span>` : ''}${x.longDays ? `<span>。いちばん長い家は${x.longDays}日会えていません</span>` : ''}</p>
       ${x.dist != null || x.t.holder ? `<p class="muted">${[x.dist != null ? `ここから約${fmtDist(x.dist)}` : '', x.t.holder ? 'あなたの区域' : ''].filter(Boolean).join('　')}</p>` : ''}
       ${x.tc != null && !isSimple() ? `<p class="muted">試した時間帯 ${x.tc}/${SLOTS.length}</p>` : ''}
       ${x.ext && !isSimple() ? '<p class="muted">区域は回り終えています（残りの留守宅）</p>' : ''}
@@ -1138,7 +1139,7 @@ button.ktag{cursor:pointer}
           near: (a, b) => (a.dist == null ? 1e12 : a.dist) - (b.dist == null ? 1e12 : b.dist),
           long: (a, b) => b.longDays - a.longDays,
           many: (a, b) => b.keys.length - a.keys.length,
-          now: (a, b) => (a.slot === cur ? 0 : 1) - (b.slot === cur ? 0 : 1) || b.keys.length - a.keys.length,
+          now: (a, b) => ((b.freshNow != null ? b.freshNow : b.slot === cur ? 1 : 0) - (a.freshNow != null ? a.freshNow : a.slot === cur ? 1 : 0)) || b.keys.length - a.keys.length, // 今まだ訪ねていない家が多い区域から（2026.13.190・独立監査 M-1）
           easy: (a, b) => b.chance - a.chance || b.keys.length - a.keys.length,
           young: (a, b) => yv(b) - yv(a) || b.keys.length - a.keys.length
         };
@@ -1150,7 +1151,7 @@ button.ktag{cursor:pointer}
         const ALL = G && reqUse === 'all'; // 全体の集まりで回る留守宅カード（2026-10-24）
         // 簡単モードの1行：区域番号・時間帯・○軒・受け取る（区域をもらうの簡単な形と同じ見た目）
         const kAway = (x, i) => `<article class="pick kpick"><div class="kp-head"><b>区域${esc(x.t.no)}</b><span class="kp-n">${x.keys.length}軒</span></div>
-            <p class="kp-st">${slotText(x.slot)}</p>
+            <p class="kp-st">${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒</p>
             <div class="pickbtns"><button class="btn small primary" data-awaytake2="${esc(x.t.id)}" data-slot="${esc(x.slot)}"${full ? ' disabled' : ''}>受け取る</button>${window.nozoku
               ? `<button type="button" class="btn small" data-apeek="${i}" aria-label="区域${esc(x.t.no)}の留守宅カードの家を地図で見る">地図</button>` : ''}</div></article>`;
         const shown = awayMore ? AWAY_MAX : REQ_FIRST;
@@ -1189,7 +1190,7 @@ button.ktag{cursor:pointer}
           const U0 = reqUse, slot0 = awayGroupSlot, y0 = S.scrollTop, seen = new Set();
           const pts = x.keys.map(k => houseById(parseKey(k)[0])).filter(h => h && h.lat != null && h.lng != null && !seen.has(h.id) && seen.add(h.id)).map(h => [h.lat, h.lng]);
           window.nozoku.peek(x.t.id, { pts, title: '留守宅カード',
-            sub: `${slotText(x.slot)}・${x.keys.length}軒${pts.length ? '（オレンジの点）' : ''}`, // 家の場所がわからないときは、点のことを書かない（監査 L4）
+            sub: `会えていない家 ${x.keys.length}軒${pts.length ? '（オレンジの点）' : ''}`, // 家の場所がわからないときは、点のことを書かない（監査 L4）。カードには区域の留守宅が全部入る（2026.13.190）
             back: () => { reqUse = U0; awayGroupSlot = slot0; window.openAwayPick(G, true); sheetTo(y0); },
             take: full ? null : () => { reqUse = U0; awayGroupSlot = slot0; takeAwayCard(x.t.id, x.slot, G); } }); // 持てる枚数に届いているときは「受け取る」を出さない
         });
@@ -1472,10 +1473,10 @@ button.ktag{cursor:pointer}
     if (slow.length) row('#8A6D00', `留守宅カードで2週間進んでいない区域　${slow.length}区域`,
       slow.slice(0, 4).map(t => { const p = poolInfo(t); return `区域${esc(t.no)}（訪ね直し ${p.done}/${p.n}・${p.pct}%）`; }).join('、') + (slow.length > 4 ? `　ほか${slow.length - 4}区域` : '') + '。必要なら、区域のカルテから「正式に返却したことにする」を使ってください。',
       karteBtns(slow, 3));
-    // 8 留守宅カードが長く受け取られていない区域（第6弾：日数と、受け取れるカードの時間帯を出す。集まりで紹介する紙を印刷できる）
+    // 8 留守宅カードが長く受け取られていない区域（第6弾：日数を出す。集まりで紹介する紙を印刷できる。2026.13.190 から区域ごとに1枚なので時間帯は出さない）
     const stuck = unclaimedCards();
     if (stuck.length) row('#8A6D00', `受け取られていない留守宅カード　${stuck.length}区域`,
-      stuck.slice(0, 4).map(x => `区域${esc(x.t.no)}（${x.days}日・${x.slots.slice(0, 3).map(sl => esc(slotShort(sl))).join('、')}${x.slots.length > 3 ? `など${x.slots.length}枚` : ''}）`).join('、') + (stuck.length > 4 ? `　ほか${stuck.length - 4}区域` : '') +
+      stuck.slice(0, 4).map(x => `区域${esc(x.t.no)}（${x.days}日）`).join('、') + (stuck.length > 4 ? `　ほか${stuck.length - 4}区域` : '') +
         '。集まりで紹介すると、受け取ってもらいやすくなります。',
       `<button type="button" class="btn small primary" data-tcardprint>紹介の紙を印刷</button>` + go('status', 'adAwaySet', '留守宅の状況'));
     // 9 字（年齢データの古さ・ないことは、下の「点検で要確認」の行に1回だけ出す）
@@ -2696,10 +2697,10 @@ body.duemode .terr-label:not(.duelab){display:none}
     const paint = () => {
       setSheet(headHtml(t, `区域${esc(t.no)}の留守宅カードを出す`, slotText(slot)) + `
         <p>この区域で、まだ会えていない家のうち、<b>${esc(slotShort(slot))}にまだ訪ねていない家が ${keys.length}軒</b>あります。</p>
-        ${keys.length ? '' : '<div class="notice warn">今は、このカードに入れる家がありません（まだ1回目の訪問がすんでいない家は、区域カードで回ります）。重点にしておくと、留守の記録がついた家から入ります。</div>'}
+        ${keys.length ? '' : '<div class="notice warn">今は、この時間帯にまだ訪ねていない家がありません（まだ1回目の訪問がすんでいない家は、区域カードで回ります）。重点にしておくと、留守の記録がついた家から出ます。</div>'}
         ${typeof afterDone === 'function' && afterDone(t) ? '<div class="notice info">この区域は完了しています。残りの家は、次に区域カードとして受け取った人が回ります（完了した区域は、留守宅カードにも、おすすめにも出しません）。</div>' : ''}
         ${t.holder ? `<div class="notice info">今は貸出中（${esc(uname(t.holder))}さん）なので、このカードは担当の人の「留守宅カード」の一覧にだけ、上の方に出ます。</div>`
-          : '<p class="hint">全員の「留守宅カードをえらぶ」の一覧で、<b>「区域係のおすすめ」</b>として上に出ます。ふだん留守宅カードを出していない区域でも、この時間帯のカードだけは出ます。</p>'}
+          : '<p class="hint">全員の「留守宅カードをえらぶ」の一覧で、<b>「区域係のおすすめ」</b>として上に出ます。ふだん留守宅カードを出していない区域でも、この時間帯に行ける人の一覧には留守宅カード（区域のまだ会えていない家が全部入る）を出します。</p>'}
         <p class="q">いつまで出しますか</p>
         <div class="seg" role="group" aria-label="期間">${[[7, '1週間'], [14, '2週間'], [28, '4週間']].map(([d, l]) => `<button type="button" data-keep data-fday="${d}" aria-pressed="${days === d}">${l}</button>`).join('')}</div>
         <p class="muted">${showDay(addDays(today6(), days))}まで。期限が来ると、自動で終わります。</p>
@@ -2755,8 +2756,8 @@ body.duemode .terr-label:not(.duelab){display:none}
       cmpNo(a.t.no, b.t.no) || bySlot(a.slot, b.slot)).slice(0, 36);
     const html = `<div class="cintro"><h1>留守宅カードのご案内</h1>
       <p>${esc(fmtDay(new Date().toISOString()))}現在。区域マップの「区域カード」画面 →「留守宅カードをえらぶ」から受け取れます。</p>
-      <p>留守宅カードは、まだ会えていない家を、前とちがう曜日・時間帯に訪ねるためのカードです。1時間ほどで回れます。</p>
-      <table><tr><th>区域</th><th>時間帯</th><th>家・部屋</th><th></th></tr>
+      <p>留守宅カードは、まだ会えていない家を、前とちがう曜日・時間帯に訪ねるためのカードです。</p>
+      <table><tr><th>区域</th><th>おすすめの時間帯</th><th>家・部屋</th><th></th></tr>
       ${rows.map(x => `<tr><td>区域${esc(x.t.no)}　${esc(x.t.name || '')}</td><td>${slotText(x.slot)}</td><td class="n">${x.keys.length}軒</td><td>${x.focus ? '区域係のおすすめ' : ''}</td></tr>`).join('')}</table>
       ${list.length > rows.length ? `<p>ほかにも ${list.length - rows.length}枚あります。アプリで見てください。</p>` : ''}</div>`;
     printDoc(html, false);
