@@ -10,6 +10,8 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "地図の「?」（区域のようす）の「おすすめ順」（家の印の番号と「おすすめの一覧」）をなくし、自分の区域はいつも「進み具合」で出すようにしました。番号が何を指すか分かりにくかったためです。設定の「自分の区域を回るときの表示」もなくしました。区域カードに出す「今のおすすめ」は「回り方の案内」になりました。": "Se quitó el «Orden recomendado» del «?» del mapa (los números en las marcas de casas y la «Lista de recomendadas»). Su territorio ahora siempre se muestra como «Progreso», porque no se entendía a qué se referían los números. También se quitó el ajuste «Vista al recorrer su territorio». «Recomendadas ahora» en las tarjetas de territorio ahora se llama «Guía para recorrer».",
 "右下の「?」を押すと、この区域の進み具合と「返す」ボタンが出ます": "Toque «?» abajo a la derecha para ver el progreso de este territorio y el botón «Devolver»",
 "回り方の案内": "Guía para recorrer",
+"区域を受け取る前のこの期間に会えた家（留守宅カードなど）は、はじめから薄い色と青いチェックで表示し、とばしてよい家になります（0＝使わない）": "Las casas encontradas durante este tiempo antes de recibir el territorio (tarjetas de ausentes, etc.) se muestran claras con marca azul y se pueden saltar (0 = no usar)",
+"回る順番（おすすめタブの「地図で見る」）": "Orden para recorrer («Ver en el mapa» de Recomendadas)",
 "留守宅を回る段階の案内（留守だった時間帯・まだ訪ねていない時間帯）や、ほぼ回り終えたときの知らせ": "Guía de la etapa de casas ausentes (horarios en que no había nadie y horarios aún no probados) y aviso cuando casi terminó",
 /* 区域をもらうのおすすめ順を3段に（2026.13.187・2026-12-04） */
 "今月中": "Este mes",

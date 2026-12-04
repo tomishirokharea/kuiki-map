@@ -52,6 +52,9 @@ for (const [w, simple, saved] of [[390, false, 'reco'], [1280, false, 'reco'], [
     ok(/緑のチェックが全部の家につくと完了です/.test(lg) || /すべての家に緑のチェック/.test(lg), `${tag}：完了の説明が出る`, lg.slice(0, 300));
   } else ok(/あと/.test(lg), `${tag}：かんたん表示の「?」は今まで通り（あと○軒）`, lg.slice(0, 200));
   ok(/id="lgReturn"/.test(lg), `${tag}：「返す」は残る`, lg.slice(0, 300));
+  // 印の見かたの番号の説明は、何の番号か分かる言葉に（監査 L2）
+  const keysTxt = await pg.evaluate(() => { const e = document.getElementById('legendKeys'); return e ? e.textContent : ''; });
+  ok(!simple ? (/回る順番（おすすめタブの「地図で見る」）/.test(keysTxt) && !/おすすめの順番/.test(keysTxt)) : !/おすすめの順番/.test(keysTxt), `${tag}：印の見かたに「おすすめの順番」がない`, keysTxt.match(/.{0,20}順番.{0,20}/g));
   const nums = await pg.evaluate(() => ({ rn: roundNums ? roundNums.size : 0, s: document.querySelectorAll('#map .leaflet-marker-pane .pin s').length, pins: document.querySelectorAll('#map .leaflet-marker-pane .pin').length, mode: roundMode() }));
   ok(nums.pins > 0 && nums.rn === 0 && nums.s === 0 && nums.mode === 'progress', `${tag}：家の印に番号を出さない（いつも進み具合）`, nums);
   // 区域カードの画面
@@ -59,7 +62,7 @@ for (const [w, simple, saved] of [[390, false, 'reco'], [1280, false, 'reco'], [
   await pg.waitForTimeout(300);
   const cards = await pg.evaluate(() => document.getElementById('view-cards').textContent);
   ok(!/番号順に回れます/.test(cards) && !/のおすすめ \d+か所/.test(cards), `${tag}：区域カードに「番号順に回れます」が出ない`, cards.match(/.{0,40}おすすめ.{0,40}/g));
-  // 記録のあとの「次の家」の候補（まだ訪ねていない家から）
+  // 記録のあとの「次の家」の候補（nextCandidates。パネルそのものは以前から本番では出していない：schedule.js の showNextPanel）
   const nx = await pg.evaluate(tid => { roundTerr = tid; const h = housesOf(tid)[0]; return nextCandidates(h.id).map(x => x.why); }, tid);
   ok(nx.length > 0 && nx.every(y => y === 'まだ訪ねていない家'), `${tag}：記録のあとの「次の家」は、まだ訪ねていない家から`, nx.slice(0, 3));
   // 設定（歯車）の地図のページ（くわしい表示だけ目次がある）
@@ -95,10 +98,17 @@ for (const [w, simple, saved] of [[390, false, 'reco'], [1280, false, 'reco'], [
     const hs = D().houses.filter(h => h.terrId && h.type !== 'apt' && isFinite(h.lat) && !houseHasRec(h)).slice(0, 3);
     KGReco.openKF({ keys: hs.map(h => K(h.id, '')) });
     await new Promise(r => setTimeout(r, 700));
+    map.setView([hs[0].lat, hs[0].lng], 19);
+    await new Promise(r => setTimeout(r, 600));
     renderHouses();
-    return { rn: roundNums ? roundNums.size : 0, want: hs.length };
+    await new Promise(r => setTimeout(r, 300));
+    const s = [...document.querySelectorAll('#map .leaflet-marker-pane .pin s')].map(e => e.textContent);
+    return { rn: roundNums ? roundNums.size : 0, want: hs.length, s };
   });
-  ok(n.want === 3 && n.rn === 3, 'おすすめ：家のまとまりを地図で見ると、番号（1〜3）が付いたまま', n);
+  ok(n.want === 3 && n.rn === 3 && n.s.length >= 1 && n.s.every(x => /^[123]$/.test(x)), 'おすすめ：家のまとまりを地図で見ると、家の印に番号（1〜3）が付いたまま', n);
+  // 変更の一覧には出て、起動時のお知らせには出ない
+  const cl = await pg.evaluate(() => ({ html: changelogHtml(), news: (CHANGELOG.find(c => c.v === '2026.13.188') || {}).news, ver: APP_VERSION }));
+  ok(/番号が何を指すか分かりにくかった/.test(cl.html) && !cl.news && cl.ver === '2026.13.188', '変更の一覧に 2026.13.188 の1行・起動時のお知らせは出さない', { news: cl.news, ver: cl.ver });
   ok(!errs.length, 'おすすめ：エラーなし', errs);
   await ctx.close();
 }
@@ -112,6 +122,17 @@ for (const [w, simple, saved] of [[390, false, 'reco'], [1280, false, 'reco'], [
   await pg.waitForTimeout(400);
   const t = await pg.evaluate(() => document.getElementById('legendInfo').innerHTML);
   ok(t.length > 0 && !/data-rmode/.test(t) && !/Orden recomendado|おすすめ順/.test(t), 'スペイン語：「?」が開き、おすすめ順の切りかえがない', t.slice(0, 200));
+  const k = await pg.evaluate(() => document.getElementById('legendKeys').textContent);
+  ok(/Orden para recorrer/.test(k) && !/回る順番/.test(k), 'スペイン語：印の見かたの番号の説明が訳される', k.match(/.{0,30}recorrer.{0,30}/));
+  const sh = await pg.evaluate(async () => {
+    closeSheet(); toggleLegend(false); openUiSheet();
+    await new Promise(r => setTimeout(r, 200));
+    const btn = [...document.querySelectorAll('#sheet button')].find(x => /^Qué mostrar/.test(x.textContent.trim()));
+    if (btn) btn.click();
+    await new Promise(r => setTimeout(r, 500));
+    return document.getElementById('sheet').textContent;
+  });
+  ok(/Guía para recorrer/.test(sh) && !/回り方の案内|Recomendadas ahora/.test(sh), 'スペイン語：設定の「回り方の案内」が訳される', sh.slice(0, 160));
   ok(!errs.length, 'スペイン語：エラーなし', errs);
   await ctx.close();
 }

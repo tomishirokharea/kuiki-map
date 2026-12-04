@@ -9399,7 +9399,7 @@ function renderInbox() {
       <span>正式に返却されてから、自動で受け取り可になるまで</span>
       <div class="rng"><input type="range" min="0" max="365" step="5" value="${Number(st.freeAfterDays) || 0}" data-range="freeAfterDays" data-unit="日" aria-label="日数"><output>${Number(st.freeAfterDays) || 0}日</output></div></div>`,
     skipDays: `<div class="setrow">
-      <span>「最近会えた家」として、新しく回るときに青いチェックを付ける期間<br><small class="hint">区域を受け取る前のこの期間に会えた家（留守宅カードなど）は、はじめから薄い色と青いチェックで表示し、「おすすめ順」に出ません（0＝使わない）</small></span>
+      <span>「最近会えた家」として、新しく回るときに青いチェックを付ける期間<br><small class="hint">区域を受け取る前のこの期間に会えた家（留守宅カードなど）は、はじめから薄い色と青いチェックで表示し、とばしてよい家になります（0＝使わない）</small></span>
       <div class="stepper"><button type="button" data-kset="skipDays" data-d="-10" aria-label="期間を短くする">−</button>
         <output class="wide">${st.skipDays ? st.skipDays + '日' : '使わない'}</output>
         <button type="button" data-kset="skipDays" data-d="10" aria-label="期間を長くする">＋</button></div></div>`,
