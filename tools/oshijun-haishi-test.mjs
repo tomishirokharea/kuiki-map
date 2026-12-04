@@ -107,8 +107,9 @@ for (const [w, simple, saved] of [[390, false, 'reco'], [1280, false, 'reco'], [
   });
   ok(n.want === 3 && n.rn === 3 && n.s.length >= 1 && n.s.every(x => /^[123]$/.test(x)), 'おすすめ：家のまとまりを地図で見ると、家の印に番号（1〜3）が付いたまま', n);
   // 変更の一覧には出て、起動時のお知らせには出ない
-  const cl = await pg.evaluate(() => ({ html: changelogHtml(), news: (CHANGELOG.find(c => c.v === '2026.13.188') || {}).news, ver: APP_VERSION }));
-  ok(/番号が何を指すか分かりにくかった/.test(cl.html) && !cl.news && cl.ver === '2026.13.188', '変更の一覧に 2026.13.188 の1行・起動時のお知らせは出さない', { news: cl.news, ver: cl.ver });
+  const cl = await pg.evaluate(() => ({ html: changelogHtml(), news: (CHANGELOG.find(c => c.v === '2026.13.188') || {}).news, ver: APP_VERSION, newer: verCmp(APP_VERSION, '2026.13.188') >= 0 }));
+  // 版は 2026.13.188 か、それより後（あとの変更で版が上がっても、この確かめは変わらない・2026.13.189）
+  ok(/番号が何を指すか分かりにくかった/.test(cl.html) && !cl.news && cl.newer, '変更の一覧に 2026.13.188 の1行・起動時のお知らせは出さない', { news: cl.news, ver: cl.ver });
   ok(!errs.length, 'おすすめ：エラーなし', errs);
   await ctx.close();
 }
