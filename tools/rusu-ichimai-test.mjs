@@ -118,7 +118,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await pg.waitForTimeout(200);
   const t2 = await toastTxt(pg);
   ok(/ya recibió/i.test(t2) && !/[぀-ヿ]/.test(t2), 'スペイン語：「もう受け取っています」が訳される', t2);
-  { const miss = await pg.evaluate(() => { const es = (window.KUIKI_I18N || {}).es || {}; const it = CHANGELOG.find(c => c.v === APP_VERSION && !c.role); return [it ? it.items[0][1] : '(なし)', 'この区域のあなたの留守宅カードも、返すと終わります。', '担当者のこの区域の留守宅カードも、返すと終わります。'].filter(k => !es[k]); });
+  { const miss = await pg.evaluate(() => { const es = (window.KUIKI_I18N || {}).es || {}; const it = CHANGELOG.find(c => c.v === APP_VERSION && !c.role); return [it ? it.items[0][1] : '(なし)', 'この区域のあなたの留守宅カードも、返すと終わります。', '担当者のこの区域の留守宅カードも、返すと終わります。', '担当者が持っている、その区域の留守宅カード（{0}枚）は終わります。'].filter(k => !es[k]); });
     ok(!miss.length, 'スペイン語：変更の一覧の1行・返す画面の知らせの訳がある', miss); }
   ok(errs.length === 0, 'スペイン語：画面のエラーなし', errs);
   await ctx.close();
@@ -158,7 +158,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await asUser(pg, bb);
   ok((await sugg(pg, tid)).length >= 1, '自分の区域：返したあとは、ほかの人の一覧にその区域の留守宅カードが出る', await sugg(pg, tid));
   // 正式に返す（finishTerr）・係の担当交代（recordHandover）でも、本人のその区域のカードは終わる
-  for (const how of ['finish', 'handover']) {
+  for (const how of ['finish', 'handover', 'unlend']) {
     await asUser(pg, a);
     await pg.evaluate(([tid, a]) => {
       const t = terrById(tid), DAY = 864e5, iso = x => new Date(x).toISOString();
@@ -168,10 +168,14 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
       D().awayCards.push({ id: 'cOwn' + Date.now(), terrId: tid, slot: SLOTS[0], by: a, at: iso(Date.now() - 3600000), expiresAt: iso(Date.now() + 5 * DAY), keys: [] });
       Store.save(); renderAll();
     }, [tid, a]);
-    await pg.evaluate(([tid, how, bb]) => { if (how === 'finish') return finishTerr(tid, true); commit('担当を変えた', () => { const t = terrById(tid), now = new Date().toISOString(); recordHandover(t, now); t.holder = bb; t.lentAt = now; }); }, [tid, how, bb]);
+    await pg.evaluate(([tid, how, bb]) => {
+      if (how === 'finish') return finishTerr(tid, true);
+      if (how === 'unlend') { commit('貸し出しをなかったことに', () => s13UnLend(terrById(tid))); return; }
+      commit('担当を変えた', () => { const t = terrById(tid), now = new Date().toISOString(); recordHandover(t, now); t.holder = bb; t.lentAt = now; });
+    }, [tid, how, bb]);
     await pg.waitForTimeout(200);
     const live = await pg.evaluate(([tid, a]) => activeCards().filter(c => c.terrId === tid && c.by === a).length, [tid, a]);
-    ok(live === 0, `自分の区域：${how === 'finish' ? '正式に返す' : '係の担当交代'}でも、前の担当者のその区域の留守宅カードは終わる`, live);
+    ok(live === 0, `自分の区域：${{ finish: '正式に返す', handover: '係の担当交代', unlend: 'S-13 の「貸し出しをなかったことにする」' }[how]}でも、前の担当者のその区域の留守宅カードは終わる`, live);
   }
   ok(errs.length === 0, '自分の区域：画面のエラーなし', errs);
   await ctx.close();

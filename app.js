@@ -16008,6 +16008,7 @@ async function s13DelApp(tid, rid) {
 }
 /* 貸し出しをなかったことにする（commit の中で呼ぶ）。返却（finishTerr）と同じ項目を空にする。前回の返却・完了した日付は変えない */
 function s13UnLend(t) {
+  endHolderCards(t, new Date().toISOString()); // 担当者の、この区域の留守宅カードも終える（区域ごとに1枚・2026.13.189・再監査 L-f）
   delete t.paperHand;
   t.unLend = 1; // 「続きから」の起点（tsuzuki.js）：途中の返却とみなさず、受け取る前にもどす。印は tsuzuki.js が消す
   t.holder = null; t.lentAt = null; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
@@ -16044,6 +16045,7 @@ async function s13RetMany(keys) {
   const before = new Map(P.app.concat(P.pool, P.pap.map(p => p.t)).map(t => [t.id, snap(t)])); // 確認を出す前の状態（監査 L2）
   const day = s13Fmt(ymd(new Date()));
   const cards = P.pool.reduce((m, t) => m + activeCards().filter(c => c.terrId === t.id).length, 0);
+  const hcards = P.app.reduce((m, t) => m + holderCardsOf(t).length, 0); // 貸出中の区域で、担当者が持っている、その区域の留守宅カード（返すと終わる・2026.13.189・再監査 L-g）
   const merges = P.app.concat(P.pool).reduce((m, t) => m + s13RoundPaper(t).length, 0);
   const body = J([
     T(`今日（${day}）を完了した日付として、S-13 に記録します。`),
@@ -16053,6 +16055,7 @@ async function s13RetMany(keys) {
     T('区域係が回り終えたことを確かめた完了として記録します（あとで自動で途中の返却にもどしません）。'),
     merges ? T(`この巡回で前に入れた紙の記録（${merges}件）は、この完了にまとめます。`) : '',
     cards ? T(`留守宅カードを受け取っている人がいます（${cards}枚）。カードは期限まで、そのまま使えます。`) : '',
+    hcards ? T(`担当者が持っている、その区域の留守宅カード（${hcards}枚）は終わります。`) : '',
     T('返却したあとは、取り消せません。')
   ]);
   if (!await ask('', { title: T(`${n}区域を、今日完了にしますか？`), body, ok: '返却する', danger: false })) return false;
