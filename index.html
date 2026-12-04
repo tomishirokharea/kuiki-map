@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.187"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.188"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1699,7 +1699,7 @@ body.renshu #btnUpd{display:none!important}
           <span><i class="pin st-dnc">拒</i>拒否（断られた家）</span>
           <span class="lg-skip"><i class="pin st-skip">ー</i>訪問しない（区域係が設定）</span>
           <span><i class="pin apt">集<i>3</i></i>集合住宅（数字はまだの部屋）</span>
-            <span><i class="pin st-plain"><s>1</s></i>おすすめの順番</span>
+            <span><i class="pin st-plain"><s>1</s></i>回る順番（おすすめタブの「地図で見る」）</span>
           <span><i class="pin st-plain locked"></i>自分の区域以外（選べません）</span>
           <span><i class="pin st-plain biz" id="lgBiz"></i>住居でない建物（会社・店舗・事務所・工場・学校・役所・警察・消防）</span>
           <span><i class="pin apt" id="lgLock">集</i>オートロックの集合住宅</span>
