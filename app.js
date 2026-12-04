@@ -2977,7 +2977,7 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
   { v: '2026.13.190', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-04）
-    ['留', '留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を先に出し、「すべて」に切りかえると全部を出します。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。']
+    ['留', '留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を目立たせます。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。']
   ] },
   { v: '2026.13.190', role: 'admin', items: [ // 係だけ・起動時のお知らせなし
     ['係', '区域係：設定の「1枚のカードに入れる家の数」はなくしました（カードには区域のまだ会えていない家が全部入るため）。']
@@ -10325,13 +10325,14 @@ function cardKeys(items, slot, locked, rl) {
 function allKeys(items, locked, rl) {
   rl = rl || awayRule();
   return items.filter(x => x.awayN < rl.cap && !locked.has(x.k))
-    .sort((a, b) => (a.first < b.first ? -1 : 1)).map(x => x.k);
+    .sort((a, b) => (a.first < b.first ? -1 : 1)).map(x => x.k).slice(0, 1000); // サーバーも1000軒までしか残さない（ruleAwayCard_）。長く会えていない家から
 }
 /* 受け取れる留守宅カードの一覧：区域ごとに1行（2026.13.190）。
    keys＝カードに入る家（allKeys）、slot＝えらんだ時間帯（slots）のうち、まだ訪ねていない家がいちばん多い時間帯（行く時間の目安。重点の時間帯があれば先）、fresh＝その時間帯にまだ訪ねていない家の数。
    えらんだ時間帯のどれにも、まだ訪ねていない家がない区域は出さない（今までどおり「行ける時間に合うカード」だけ） */
 function awaySuggestions(uid, slots) {
   const idx = unmetIndex(), locked = lockedKeys(), res = [], rl = awayRule();
+  const cur = slotOf(new Date()), withNow = slots.includes(cur); // 今の時間帯もえらんでいるときは、今まだ訪ねていない家の数（freshNow）も数える（「今の時間帯」の並び・「今」の印・独立監査 M-1）
   const busy = new Set(activeCards().filter(c => !c.dummy).map(c => c.terrId)); // 受け取り中のカードがある区域は出さない（区域ごとに1枚・cardOfTerr と同じ）
   for (const t of D().territories) {
     if (busy.has(t.id) || !awayEligibleTerr(t, uid) || !idx.has(t.id)) continue;
@@ -10346,7 +10347,8 @@ function awaySuggestions(uid, slots) {
     }
     if (!best) continue;
     const keys = allKeys(items, locked, rl);
-    if (keys.length) res.push({ t, slot: best.slot, keys, fresh: best.fresh, focus: best.focus, ext: false, dist: myPos ? distM(myPos, center(t.polygon)) : null });
+    const freshNow = !withNow ? null : best.slot === cur ? best.fresh : (base || fs.includes(cur)) ? cardKeys(items, cur, locked, rl).length : 0;
+    if (keys.length) res.push({ t, slot: best.slot, keys, fresh: best.fresh, freshNow, focus: best.focus, ext: false, dist: myPos ? distM(myPos, center(t.polygon)) : null });
   }
   res.sort(myPos ? (a, b) => a.dist - b.dist || b.keys.length - a.keys.length : (a, b) => b.keys.length - a.keys.length);
   return res.filter(x => x.focus).concat(res.filter(x => !x.focus)); // 区域係のおすすめ（重点の時間帯）を先に
@@ -10930,7 +10932,7 @@ function renderAwayRules() {
   if (extBox) extBox.innerHTML = extSetHtml(rrow, stpd);
   if (awayBox) awayBox.innerHTML = `<p class="q"><b>留守宅訪問のルール</b></p>` +
     rrow('留守宅として訪ねる上限回数', '今回の巡回で留守だった日の数です（同じ日は1回）。届いた家は、次の巡回が始まるまで留守宅カードに入りません', stp('awayCap', rl.cap, '回', '上限回数')) +
-    rrow('この日数以内に訪ねた家は、カードに入れない', '同じ家を次に訪ねるまでの最短の間隔です。0にすると、間隔をあけません', stp('awayRecentDays', rl.gap, '日', '最短間隔')) +
+    rrow('この日数以内に訪ねた家は、地図で目立たせない', '同じ家を次に訪ねるまでの最短の間隔です。カードには入り、この日数がたつと、地図で「今（時間帯）まだの家」として目立ちます。0にすると、間隔をあけません', stp('awayRecentDays', rl.gap, '日', '最短間隔')) +
     rrow('同じ家に同じ時間帯を重ねない', 'オンのときは、同じ家を同じ時間帯（例：平日の朝）では訪ねません。10通りすべて試した家は、いちばん前に試した時間帯から順に戻ります', two('awayNoRepeat', rl.nr, [1, 'オン'], [0, 'オフ'])) +
     rrow('試した時間帯の数え方', 'どの時間帯を「試した」とみなすかだけが変わります。留守宅になる家の範囲は変わりません（今回の巡回で会えていない家です）', two('awayScope', rl.sc, [0, '今回の巡回だけ'], [1, '前回の巡回も含める'])) +
     `<p class="hint">設定を変えても、今出ているカードには反映されません。次に受け取るカードから変わります。</p>
@@ -11995,7 +11997,7 @@ function makeDummyAwayCards(testers) {
     const x = awaySuggestions(who, SLOTS).find(s => own && s.t.id === own.id);
     if (!x) return;
     const c = { id: 'c' + who + uidRand(), terrId: x.t.id, slot: x.slot, by: who, at: iso(now - 2 * DAY),
-      expiresAt: iso(now + (D().settings.awayDays - 2) * DAY), keys: x.keys.slice(0, 3), dummy: true, dv: [] };
+      expiresAt: iso(now + (D().settings.awayDays - 2) * DAY), keys: x.keys.slice(0, 3), dummy: true, dv: [], all: 1 }; // 見本も今の形（区域の留守宅を入れるカード・2026.13.190）。家は3軒だけ
     D().awayCards.push(c); n++;
     const [hid, unit] = parseKey(c.keys[0]); // 1軒は訪ねた家（緑のチェック）にして、進み具合も見られるようにする
     const v = { id: uid() + 'dv' + uidRand(), houseId: hid, unit, result: 'away', at: iso(now - 3600000), by: LIVE ? me().id : who };
@@ -12013,7 +12015,7 @@ function openDummyGuide(tid) {
     ${isAdmin() ? `<h3 class="sub">作った区域</h3><p>${ts.map(t => `・区域${esc(t.no)}：${t.holder ? `${esc(uname(t.holder))}さんの担当` : 'だれでも留守宅カードを受け取れる共通の区域'}`).join('<br>')}</p>` : ''}
     <div class="notice info">${mineT ? `あなたの検証用の区域は<b>区域${esc(mineT.no)}</b>です（20日前に受け取った区域として入れてあります）。` : 'あなたの検証用の区域はありません。共通の区域Z0で留守宅カードを確かめられます。'}家の目印に「検証01」などの番号が付いています。</div>
     <h3 class="sub">おすすめ画面</h3>
-    <p>・留守宅カード：<b>どの時間帯でも</b>、自分の区域と区域Z0のカードが出ます（行ける時間を全部にすると、時間帯ごとに並びます）。受け取れるのは2枚までで、見本が1枚入っています。</p>
+    <p>・留守宅カード：<b>どの時間帯でも</b>、自分の区域と区域Z0のカードが出ます（区域ごとに1行。カードには区域のまだ会えていない家が全部入ります）。受け取れるのは2枚までで、見本が1枚入っています。</p>
     <p>・★ また訪ねたい家：自分の区域の06・アパート203<br>・若い世代：自分の区域の07<br>
       <span class="muted">★や年代は、区域の担当者にしか見えません。ほかの人の区域の06・07は、ほかの人には出ません。</span></p>
     <h3 class="sub">地図（自分の区域をひらく）</h3>

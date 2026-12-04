@@ -101,6 +101,57 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await ctx.close();
 }
 
+// 独立監査の直しの確かめ（M-1・M-2・その日限り・グループ）
+{
+  const { pg, ctx, errs, info } = await page(390, false);
+  const { tid, a, keys, sWdNoon } = info;
+  await asUser(pg, a);
+  // M-1：今の時間帯をえらんでいるときは freshNow を数え、行に「今」の印
+  const fn = await pg.evaluate(tid => { const cur = slotOf(new Date()); const x = awaySuggestions(me().id, [cur]).find(y => y.t.id === tid); return x ? { slot: x.slot, cur, fresh: x.fresh, freshNow: x.freshNow } : null; }, tid);
+  ok(fn && fn.freshNow === fn.fresh && fn.slot === fn.cur, 'M-1：今の時間帯だけをえらぶと、freshNow は今まだ訪ねていない家の数', fn);
+  const fn2 = await pg.evaluate(([tid, s]) => { const cur = slotOf(new Date()), other = SLOTS.find(x => x !== cur && x !== s) || s; const x = awaySuggestions(me().id, [other]).find(y => y.t.id === tid); return { v: x ? x.freshNow : 'なし', same: other === cur }; }, [tid, sWdNoon]);
+  ok(fn2.v === null || fn2.v === 'なし', 'M-1：今の時間帯をえらんでいないときは freshNow を数えない（null）', fn2);
+  const tagRow = await pg.evaluate(tid => { const cur = slotOf(new Date()); me().slots = [cur]; Store.save(); openAwayPick(false); const m = document.querySelector('#sheet #apMore'); if (m) m.click();
+    const bt = [...document.querySelectorAll('#sheet [data-awaytake2]')].find(x => x.dataset.awaytake2 === tid); const art = bt && bt.closest('article'); const r = art ? !!art.querySelector('.nowtag') : null; closeSheet(); delete me().slots; Store.save(); return r; }, tid);
+  ok(tagRow === true, 'M-1：今まだ訪ねていない家がある区域の行に「今」の印', tagRow);
+  // M-2：最近（最短の間隔の中で）訪ねた家もカードに入り、地図では薄く出す
+  const gap = await pg.evaluate(([tid, k0]) => {
+    const [hid] = parseKey(k0);
+    D().visits.push({ id: 'vzgap', houseId: hid, unit: '', result: 'away', at: new Date(Date.now() - 3600000).toISOString(), by: D().users[0].id });
+    if (typeof buildIndex === 'function') buildIndex(); Store.save(); renderAll();
+    const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid);
+    takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ }
+    const c = activeCards().find(y => y.terrId === tid); const r = cardStates(c);
+    const label = [...document.querySelectorAll('body *')].length && (typeof renderAwayRules === 'function');
+    return { inCard: c.keys.includes(k0), st: r.map.get(k0), n: c.keys.length };
+  }, [tid, keys[0]]);
+  ok(gap.inCard && gap.st === 'dim', 'M-2：最短の間隔の中の家もカードに入り、地図では薄く出す（日数がたつと「今（時間帯）まだの家」として目立つ）', gap);
+  // その日限り：カードの家（区域全体）が awayDayOnly 以下なら今日だけ
+  const day = await pg.evaluate(tid => { const c = activeCards().find(y => y.terrId === tid); c.endedAt = new Date().toISOString(); D().settings.awayDayOnly = 10; Store.save(); renderAll();
+    const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ }
+    const c2 = activeCards().find(y => y.terrId === tid); const eod = new Date(); eod.setHours(23, 59, 59, 0);
+    return { day: c2.day, n: c2.keys.length, exp: Math.abs(Date.parse(c2.expiresAt) - eod.getTime()) < 2000 }; }, tid);
+  ok(day.day === 1 && day.exp && day.n <= 10, 'その日限り：区域のまだ会えていない家が awayDayOnly（10）以下なら、今日の終わりまでのカード', day);
+  // グループのカード（監督・司会者がいれば）
+  const grp = await pg.evaluate(tid => {
+    const c = activeCards().find(y => y.terrId === tid); if (c) c.endedAt = new Date().toISOString(); D().settings.awayDayOnly = 3;
+    const ov = D().users.find(u => u.group && (u.overseer || u.leader) && u.active !== false); if (!ov) return { skip: true };
+    D().currentUser = ov.id; Store.save(); renderAll();
+    const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); if (!x) return { none: true };
+    takeAwayCard(tid, x.slot, true); try { closeSheet(); } catch (e) { /* */ }
+    const g = activeCards().find(y => y.terrId === tid);
+    return g ? { all: g.all, group: !!g.group, mode: g.mode, n: g.keys.length } : { none2: true };
+  }, tid);
+  if (grp.skip) console.log('（試作のデータに監督・司会者がいないので、グループのカードの確かめはしていない）');
+  ok(grp.skip || (grp.all === 1 && grp.group && grp.n >= 1), 'グループのカードも区域の留守宅が全部入る（all:1・分ける／シェアは今までどおり）', grp);
+  // 係の設定の文
+  const lbl = await pg.evaluate(() => { const adm = D().users.find(u => u.role === 'admin'); if (adm) { D().currentUser = adm.id; Store.save(); } renderAll(); try { showView('admin'); } catch (e) { /* */ } try { if (typeof renderAwayRules === 'function') renderAwayRules(); } catch (e) { /* */ }
+    const h = document.body.innerHTML; return { newL: h.includes('この日数以内に訪ねた家は、地図で目立たせない'), oldL: h.includes('この日数以内に訪ねた家は、カードに入れない') }; });
+  ok(lbl.newL && !lbl.oldL, 'M-2：係の設定の文を今の動きに合わせた（地図で目立たせない）', lbl);
+  ok(errs.length === 0, '監査の直し：画面のエラーなし', errs);
+  await ctx.close();
+}
+
 // 係の設定：「1枚のカードに入れる家の数」は出さない。ほかの留守宅カードの設定は今までどおり
 {
   const { pg, ctx, errs } = await page(1280, false);

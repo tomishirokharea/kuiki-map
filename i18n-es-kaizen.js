@@ -7,7 +7,11 @@ window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "この家を編集": "Editar esta casa",
 /* 留守宅カードを受け取ると区域の留守宅が全部入る（2026.13.190・2026-12-04） */
-"留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を先に出し、「すべて」に切りかえると全部を出します。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。": "Al recibir una tarjeta de ausentes, ahora entran todas las casas del territorio donde aún no se ha encontrado a nadie (sin dividir por horario y sin límite de casas). En el mapa salen primero las casas aún no visitadas en el horario actual; con «Todas» se ven todas. «Elegir tarjeta de ausentes» muestra una fila por territorio. Las tarjetas recibidas antes siguen igual hasta que terminen.",
+"（今まだ訪ねていない家 {0}軒）": " ({0} aún no visitadas ahora)",
+"この日数以内に訪ねた家は、地図で目立たせない": "No resaltar en el mapa las casas visitadas dentro de estos días",
+"同じ家を次に訪ねるまでの最短の間隔です。カードには入り、この日数がたつと、地図で「今（時間帯）まだの家」として目立ちます。0にすると、間隔をあけません": "Es el intervalo mínimo hasta volver a la misma casa. La casa entra en la tarjeta y, pasados estos días, se resalta en el mapa como «Pendientes ahora». Con 0 no hay intervalo",
+"留守宅カードは、まだ会えていない家を、前とちがう曜日・時間帯に訪ねるためのカードです。": "La tarjeta de ausentes sirve para visitar, en otro día u horario, las casas donde aún no se ha encontrado a nadie.",
+"留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を目立たせます。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。": "Al recibir una tarjeta de ausentes, ahora entran todas las casas del territorio donde aún no se ha encontrado a nadie (sin dividir por horario y sin límite de casas). En el mapa se resaltan las casas aún no visitadas en el horario actual. «Elegir tarjeta de ausentes» muestra una fila por territorio. Las tarjetas recibidas antes siguen igual hasta que terminen.",
 "区域係：設定の「1枚のカードに入れる家の数」はなくしました（カードには区域のまだ会えていない家が全部入るため）。": "Encargado: se quitó el ajuste «Casas por tarjeta» (la tarjeta ahora incluye todas las casas del territorio donde aún no se ha encontrado a nadie).",
 "まだ会えていない家": "Casas aún sin encontrar a nadie",
 "会えていない家 {0}軒": "{0} casas sin encontrar a nadie",
@@ -18,7 +22,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "{0}にまだ訪ねていない家 {1}軒": "{1} casas aún no visitadas en {0}",
 "会えていない家 {0}軒（オレンジの点）": "Sin encontrar a nadie: {0} casas (puntos naranjas)",
 "おすすめの時間帯": "Horario recomendado",
-"区域{0}（{1}日）": "territorio {0} ({1} días)",
 "留守宅カード（区域{0}）を受け取りました": "Recibió la tarjeta de ausentes (territorio {0})",
 "グループの留守宅カード（区域{0}）を受け取りました": "Recibió la tarjeta de ausentes del grupo (territorio {0})",
 "全体の集まりの留守宅カード（区域{0}）を受け取りました": "Recibió la tarjeta de ausentes de la reunión general (territorio {0})",
