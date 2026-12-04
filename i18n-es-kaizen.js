@@ -6,6 +6,10 @@
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "この家を編集": "Editar esta casa",
+/* 留守宅カードは区域ごとに1枚（2026.13.188・2026-12-04） */
+"区域{0}の留守宅カードは、もう受け取っています": "Ya recibió la tarjeta de ausentes del territorio {0}",
+"区域{0}の留守宅カードは、ほかの人が受け取っています": "Otra persona ya recibió la tarjeta de ausentes del territorio {0}",
+"同じ区域の留守宅カードを、別々の人（または同じ人が時間帯を変えて）受け取れてしまうことがあったのを直しました。留守宅カードは区域ごとに1枚です。だれかが受け取っている区域は、返すまで一覧に出ません。": "Se corrigió un problema por el que la tarjeta de ausentes de un mismo territorio podía ser recibida por varias personas (o por la misma persona en otro horario). Hay una sola tarjeta de ausentes por territorio. Si alguien ya la recibió, el territorio no aparece en la lista hasta que la devuelva.",
 /* 区域をもらうのおすすめ順を3段に（2026.13.187・2026-12-04） */
 "今月中": "Este mes",
 "「区域をもらう」のおすすめ順で、年1回の期限まで60日を切った区域（急ぎ）の次に、今月中に回りはじめないと年1回の期限に間に合わない区域を「今月中」の札をつけて出すようにしました。": "En «Recibir territorio», el orden recomendado ahora muestra, después de los territorios a menos de 60 días de la fecha límite anual (Urgente), los que hay que empezar este mes para llegar a la fecha límite, con la etiqueta «Este mes».",

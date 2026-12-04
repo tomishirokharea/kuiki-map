@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.187';
+var APP_JS_VER = '2026.13.188';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2972,6 +2972,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.188', items: [ // 不具合の直しなので、起動時のお知らせには出さない（変更の一覧だけ）
+    ['留', '同じ区域の留守宅カードを、別々の人（または同じ人が時間帯を変えて）受け取れてしまうことがあったのを直しました。留守宅カードは区域ごとに1枚です。だれかが受け取っている区域は、返すまで一覧に出ません。']
+  ] },
   { v: '2026.13.187', items: [ // 伝道者には起動時のお知らせを出さない（変更の一覧だけ）
     ['区', '「区域をもらう」のおすすめ順で、年1回の期限まで60日を切った区域（急ぎ）の次に、今月中に回りはじめないと年1回の期限に間に合わない区域を「今月中」の札をつけて出すようにしました。']
   ] },
@@ -10028,6 +10031,10 @@ function extTakenAt(c) {
   return at && at > c.at ? at : '';
 }
 const activeCards = () => { const now = Date.now(); return D().awayCards.filter(c => !c.endedAt && Date.parse(c.expiresAt) > now && !(c.ext && extTakenAt(c))); };
+/* 留守宅カードは区域ごとに1枚（2026-10-30 の決まり K5・2026.13.188）：その区域の受け取り中のカード（だれのものでも。自分のものも）。
+   見本（検証用のダミー）は数えない（見本の区域の残りの家を、自分で受け取って確かめられるように）。サーバーの awayTerrBusy_ と同じ数え方。
+   前は「ほかのカードと家が重ならないか」だけで候補を作っていたので、ちがう時間帯・残りの家のカードを、ほかの人（と本人）が受け取れた */
+const cardOfTerr = tid => activeCards().find(c => c.terrId === tid && !c.dummy) || null;
 /* グループで回る留守宅カード：c.group（グループ名）と c.helpers（今日回る人。区域の helpers と同じ形）を持つ */
 const cardHelpers = c => { if (!c || !c.group || D().settings.groupOn === 0) return []; const now = Date.now(); return (c.helpers || []).filter(h => Date.parse(h.until) > now); };
 const isCardHelper = c => cardHelpers(c).some(h => h.uid === me().id);
@@ -10304,8 +10311,9 @@ function cardKeys(items, slot, locked, rl) {
 }
 function awaySuggestions(uid, slots) {
   const idx = unmetIndex(), locked = lockedKeys(), res = [];
+  const busy = new Set(activeCards().filter(c => !c.dummy).map(c => c.terrId)); // 受け取り中のカードがある区域は出さない（区域ごとに1枚・cardOfTerr と同じ）
   for (const t of D().territories) {
-    if (!awayEligibleTerr(t, uid) || !idx.has(t.id)) continue;
+    if (busy.has(t.id) || !awayEligibleTerr(t, uid) || !idx.has(t.id)) continue;
     if (afterDone(t)) continue; // 完了した区域の残りの留守宅は、留守宅カードにせず、おすすめだけに出す（2026-10-26。重点の時間帯があっても）
     const base = awayEligibleBase(t, uid), fs = focusSlots(t);
     for (const slot of slots) {
@@ -10330,6 +10338,10 @@ function takeAwayCard(tid, slot, grp) {
   const t = terrById(tid);
   if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) { toast('このカードは受け取れません'); return; }
   if (afterDone(t)) { toast('この区域は回り終えています。残りの家は、次に区域カードとして受け取った人が回ります'); renderAll(); return; } // 完了した区域は、留守宅カードにしない（2026-10-26）
+  { // 区域ごとに1枚（2026.13.188）：受け取り中のカードがある区域は受け取れない。だれのカードかは出さない（名前は係の画面だけ）
+    const held = cardOfTerr(tid);
+    if (held) { toast(held.by === me().id ? `区域${t.no}の留守宅カードは、もう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`); renderAll(); return; }
+  }
   const rl = awayRule(); // 受け取った時点のルールを、カードに控える（あとで係が設定を変えても、このカードは変わらない）
   const keys = cardKeys(unmetIndex().get(tid) || [], slot, lockedKeys(), rl);
   if (!keys.length) { toast('このカードの家は、今はありません'); renderAll(); return; }
