@@ -2,7 +2,7 @@
    区域マップ：スペイン語の辞書の足し分（i18n-es-ichi.js）／ Diccionario adicional (compartir ubicación, 05/12/2026)
    ・i18n-es.js の「あと」に読み込みます（index.html の辞書の行）。
    ・現在地をなかまに知らせる（ichi.js・現在地ボタンの長押し・待ち合わせ用）の文
-   ・2026.13.192：30分に短縮・消えない帯・タブの数字・開いたときの画面の文を追加
+   ・2026.13.192：30分に短縮・消えない帯・タブの数字の文を追加（13.194 で開いたときの画面の文はなくした）
    ・名前の入る文は「型」の辞書（{0}）で訳す（登録されている人の名前はそのまま残る・i18n.js の C4）
    ========================================================= */
 window.KUIKI_I18N = window.KUIKI_I18N || {};
@@ -50,23 +50,21 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "{0}さんが現在地を知らせました": "{0} compartió su ubicación",
 "（約{0}分前）": "(hace unos {0} min)",
 "地図で見る": "Ver en el mapa",
-"あとで（印は地図に残ります）": "Después (la marca queda en el mapa)",
 "現在地の知らせ": "Aviso de ubicación",
-"たった今知らせた場所です。30分で自動で消えます。": "Ubicación compartida ahora mismo. Desaparece sola en 30 minutos.",
-"約{0}分前に知らせた場所です。30分で自動で消えます。": "Ubicación compartida hace unos {0} minutos. Desaparece sola en 30 minutos.",
-"{0}さんはここにいます": "{0} está aquí",
-"たった今知らせた場所です。": "Ubicación compartida ahora mismo.",
-"約{0}分前に知らせた場所です。": "Ubicación compartida hace unos {0} minutos.",
 "あなたから約{0}m": "A unos {0} m de usted",
 "あなたから約{0}km": "A unos {0} km de usted",
-"場所はその時点のもので、動いても更新されません。知らせてから30分（あと約{0}分）で、自動で消えます。": "La ubicación es de ese momento; no se actualiza al moverse. Desaparece sola 30 minutos después de avisar (quedan unos {0} min).",
 "Googleマップで道順を見る": "Ver la ruta en Google Maps",
-"この印を消す": "Quitar esta marca",
+"{0}さんが知らせた場所": "Ubicación que compartió {0}",
+"たった今の場所（動いても変わりません）": "Ubicación de ahora mismo (no cambia aunque se mueva)",
+"約{0}分前の場所（動いても変わりません）": "Ubicación de hace unos {0} min (no cambia aunque se mueva)",
+"Googleマップで行く": "Ir con Google Maps",
+"印を消す": "Quitar marca",
 "印を消しました": "Marca quitada",
 /* 地図の「?」の1行（<b>長押し</b>で文が分かれるので、切れはしで訳す） */
 "右下の現在地ボタンを": "En el botón de ubicación (abajo a la derecha del mapa),",
 "すると、今いる場所をなかまに知らせられます（待ち合わせ用。30分で自動で消えます）。": "y podrá avisar dónde está a los hermanos (para encontrarse; desaparece sola en 30 minutos).",
 /* 変更の一覧 */
+"なかまの現在地が届いたときの知らせを、紫の帯ひとつにまとめました（アプリを開いたときの画面はなくしました）。帯の「地図で見る」を押すと、自分と相手の両方が見えるところまで地図を近づけ、相手の印をしばらく点滅させます。相手の印を押すと「Googleマップで行く」か「印を消す」をえらべます。ホーム画面に追加したiPhoneで、帯が下のタブにかかっていたのを直しました。": "Ahora el aviso de ubicación de un hermano es una sola franja morada (ya no aparece la pantalla al abrir la aplicación). Al tocar «Ver en el mapa», el mapa se acerca hasta mostrarlos a usted y a la otra persona, y la marca de esa persona parpadea un rato. Al tocar su marca, puede elegir «Ir con Google Maps» o «Quitar marca». Se corrigió que, en el iPhone con la app en la pantalla de inicio, la franja tapara las pestañas de abajo.",
 "現在地を知らせるとき、何人でもえらべるようにしました（1回に20人まで。グループの「全員えらぶ」もあります）。受け取った知らせの帯は、ほかのお知らせと重ならないようにし、地図では右下のボタンと区域カードの案内をふさがない場所に出すようにしました。": "Al compartir su ubicación, ahora puede elegir a varias personas (hasta 20 cada vez; también está «Elegir a todos» del grupo). La franja del aviso recibido ya no se superpone con otros avisos, y en el mapa aparece donde no tapa los botones de abajo a la derecha ni la guía de la tarjeta de territorio.",
 "待ち合わせ用：地図の右下の現在地ボタンを長押しすると、今いる場所を、えらんだ人に知らせられるようにしました。相手の地図にあなたの名前の印が出て、押すとGoogleマップの道順も開けます。場所はその1回だけで、30分たつと自動で消えます（「取り消す」でも消せます）。": "Para encontrarse: mantenga pulsado el botón de ubicación (abajo a la derecha del mapa) para avisar dónde está a las personas elegidas. En su mapa aparece una marca con su nombre y, al tocarla, se puede abrir la ruta en Google Maps. Es solo esa vez y desaparece sola en 30 minutos (también con «Cancelar»).",
 "なかまが知らせた現在地に気づきやすくしました。届くと、押すまで消えない帯と、地図タブの赤い数字が出ます。アプリを開いたときに届いていると、はじめに画面で知らせます。地図の印は見るまでほのかに光ります。知らせが自動で消えるまでの時間は、1時間から30分に変えました。": "Ahora es más fácil notar la ubicación que compartió un hermano. Al llegar, aparece una franja que no se quita hasta tocarla y un número rojo en la pestaña del mapa. Si llega mientras la aplicación está cerrada, se avisa con una pantalla al abrirla. La marca del mapa brilla suavemente hasta que la vea. El aviso ahora desaparece solo a los 30 minutos (antes, 1 hora)."
