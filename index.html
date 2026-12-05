@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.193"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.194"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -844,6 +844,12 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .ichipin.glow .ip{animation:ichiGlow 3s ease-in-out infinite}
 @keyframes ichiGlow{0%,100%{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}50%{filter:drop-shadow(0 0 4px #F97316) drop-shadow(0 0 13px #FDBA74)}}
 @media (prefers-reduced-motion: reduce){.ichipin.glow .ip{animation:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)) drop-shadow(0 0 6px #F97316)}}
+/* 「地図で見る」のあと、相手の印を点滅させる（2026.13.194）：印が明るく・暗くをくり返し、まわりに紫の輪が広がる */
+.ichipin.blink .ip{animation:ichiBlink .9s ease-in-out infinite}
+@keyframes ichiBlink{0%,100%{opacity:1;transform:scale(1.2)}50%{opacity:.25;transform:scale(.9)}}
+.ichipin.blink::before{content:"";position:absolute;left:50%;top:16px;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:4px solid #6A1B9A;box-sizing:border-box;animation:ichiRing .9s ease-out infinite;pointer-events:none}
+@keyframes ichiRing{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(1.3)}}
+@media (prefers-reduced-motion: reduce){.ichipin.blink .ip{animation:none;transform:scale(1.2)}.ichipin.blink::before{animation:none;opacity:.8;transform:none}}
 /* 現在地の知らせの「消えない帯」（ichi.js・2026.13.192）：見るまで下のタブの上に残る */
 #ichiBand{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:4500;background:#fff;color:var(--ink);border:2px solid #6A1B9A;border-radius:14px;padding:10px 12px;box-shadow:0 4px 14px #0005;width:max-content;max-width:calc(100% - 24px);font-size:calc(15px * var(--z,1))}
 #ichiBand .ibt{display:flex;align-items:center;gap:8px;font-weight:700}
@@ -852,6 +858,13 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 #ichiBand .ibrow{display:flex;gap:8px;margin-top:8px}
 #ichiBand .ibrow .btn{flex:1}
 #ichiBand .ibrow .btn.primary{background:#6A1B9A;border-color:#6A1B9A;color:#fff}
+/* 「地図で見る」の枠を、やさしく光らせて押したくなるように（2026.13.194。「追加を終わる」の光と同じく、約3秒でゆっくり浮かんで消える） */
+#ichiBand #ibGo{animation:ibGoGlow 3s ease-in-out infinite}
+@keyframes ibGoGlow{0%,100%{box-shadow:0 0 0 0 rgba(106,27,154,0)}50%{box-shadow:0 0 0 4px #fff,0 0 0 7px rgba(106,27,154,.55),0 0 14px 8px rgba(186,104,200,.45)}}
+@media (prefers-reduced-motion: reduce){#ichiBand #ibGo{animation:none;box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(106,27,154,.45)}}
+/* 相手の印を押したときの吹き出し（2026.13.194）：何分前・あなたからの距離を小さく1行で */
+.ichipop .ipsub{margin:-4px 0 10px;font-size:15px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:2px 12px}
+.ichipop .dirbtns{grid-template-columns:1fr} /* 2つのボタンは縦に並べる（どちらも大きく押しやすく・はみ出さない） */
 body.sheet-open #ichiBand,body.wheel-open #ichiBand{display:none}
 /* 下の知らせを二重にしない（2026.13.193）：ほかのお知らせ（#toast）が出ている間は引っこめる。高さは ichi.js が下のタブ・区域カードの案内の上に決める。
    地図では右の列（現在地・「?」のボタン）を空ける */

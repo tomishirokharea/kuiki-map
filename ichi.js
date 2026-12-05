@@ -1,15 +1,16 @@
 /* =========================================================
-   区域マップ：現在地をなかまに知らせる（ichi.js・2026-12-05・版 2026.13.193）
+   区域マップ：現在地をなかまに知らせる（ichi.js・2026-12-05・版 2026.13.194）
 
    ・待ち合わせ用。地図の右下の現在地ボタンを長押しすると、知らせる画面が開く（app.js が呼ぶ）
    ・その時点の場所を1回だけ、えらんだ人に知らせる（2026.13.193 から何人でも・1回に20人まで）。歩いても更新されない
    ・相手の地図に名前の印が出て、押すとGoogleマップの道順（徒歩）も開ける
    ・知らせてから30分で自動で消える（2026.13.192 で1時間→30分）。送った人は取り消せる
-   ・受け取る側の気づきやすさ（2026.13.192・全部入り）：
-     - 見ていない知らせがある間、下のタブの上に「消えない帯」（#ichiBand）と、地図タブの赤い数字
-     - アプリを開いた直後に届いていたら、1回だけ画面で知らせる
+   ・受け取る側（2026.13.194 で「紫の帯だけ」にしぼった・R A さん「二つとも重複してない？もっとシンプルに」）：
+     - 見ていない知らせがある間、下のタブの上に紫の帯（#ichiBand）。開いたときの画面（13.192）はなくした
+     - 地図タブの赤い数字は、帯が出せないとき（ほかのお知らせ・「?」などの間）だけの代わり
      - 地図の印は、見るまでほのかに光る（オレンジ）
-     - 「見た」＝帯・開いたときの画面・地図の印のどれかを押したとき（kuiki_ichi_ack に覚える）
+     - 「地図で見る」：自分と相手が両方入るまで地図を近づけ、相手の印を点滅させる（2026.13.194）
+     - 「見た」＝帯のボタン・地図の印のどれかを押したとき（kuiki_ichi_ack に覚える）
    ・サーバーは一時保存だけ（ichi.gs）。届くのは、ふだんの取りに行き（load）の返事の ls
    ・app.js のあとに読む。練習モード（サーバーなし）では使えない
    ========================================================= */
@@ -24,8 +25,8 @@
 
   let shares = []; // 今の有効な知らせ [{id, from, lat, lng, at}]
   let layer = null; // 地図の印（L.layerGroup）
-  let openAt = Date.now(); // アプリを開いた（または5分以上たって戻ってきた）時刻：開いたときの画面用
-  let openShown = false;   // 開いたときの画面を、この「開き」で出したか
+  const BLINK_MS = 15000;   // 「地図で見る」のあと、相手の印を点滅させる時間
+  let blinkId = '', blinkUntil = 0, blinkTimer = 0;
   let bandSig = '';        // 帯に今出している中身（id と何分前）。変わったときだけ書きかえる（監査 L-3）
   /* 13.191 の「知らせを出した」記録（kuiki_ichi_seen）は「見た」に写して消す（更新直後に同じ知らせを出し直さない・監査 L-4） */
   (() => {
@@ -54,12 +55,13 @@
     const act = shares.filter(s => !hid[s.id]);
     if (!act.length) return;
     layer = L.layerGroup(act.map(s => {
-      const glow = !a[s.id] ? ' glow' : ''; // 見るまでほのかに光る（2026.13.192）
+      const blink = s.id === blinkId && Date.now() < blinkUntil; // 「地図で見る」のあとは点滅（2026.13.194）
+      const glow = blink ? ' blink' : !a[s.id] ? ' glow' : ''; // 見るまでほのかに光る（2026.13.192）
       const mk = L.marker([s.lat, s.lng], {
         icon: L.divIcon({ className: '', html: `<div class="ichipin${glow}">${PIN_SVG}<b>${esc(uname(s.from))}さん</b></div>`, iconSize: [34, 34], iconAnchor: [17, 32] }),
-        keyboard: false, zIndexOffset: 1200
+        keyboard: false, zIndexOffset: blink ? 1400 : 1200
       });
-      mk.on('click', () => { ack(s); openPin(s); });
+      mk.on('click', () => { if (blinkId === s.id) blinkUntil = 0; ack(s); openPin(s); });
       return mk;
     })).addTo(map);
   }
@@ -71,33 +73,59 @@
     else updateBand(); // 何分前の表示だけ新しく
   }, 10000);
 
-  /* 地図のその場所へ。地図の画面でなければ移ってから */
+  /* 「地図で見る」（2026.13.194）：地図に移り、まず相手の場所を出す。自分の場所が分かったら、自分と相手が両方入るまで近づける。
+     相手の印はしばらく点滅させる。自分の場所が分からないとき・遠すぎる（30km より遠い）ときは、相手の場所だけ */
   function showOn(s) {
+    blinkId = s.id; blinkUntil = Date.now() + BLINK_MS;
+    clearTimeout(blinkTimer); blinkTimer = setTimeout(() => { blinkUntil = 0; draw(); }, BLINK_MS + 100);
     if (typeof showView === 'function') showView('map');
+    const there = [s.lat, s.lng];
+    // 地図が拡大・縮小の動きの途中だと、Leaflet は次の移動を黙って無視する（_tryAnimatedZoom）。動きが終わってから動かす
+    const whenStill = fn => { if (map._animatingZoom) { map.once('zoomend', () => setTimeout(() => whenStill(fn), 0)); return; } fn(); };
+    const both = mine => whenStill(() => {
+      if (typeof HEAD !== 'undefined' && HEAD.on && typeof stopHeading === 'function') stopHeading(true); // 向きに合わせた地図では、2人を入れる計算が合わないので北を上に
+      draw();
+      if (mine && typeof distM === 'function' && distM(mine, there) < 30000 && distM(mine, there) > 5) {
+        // 上は「区域をえらぶ」の段、右は現在地・「?」のボタンの分を空ける
+        map.fitBounds(L.latLngBounds([mine, there]), { paddingTopLeft: [40, 100], paddingBottomRight: [90, 80], maxZoom: 18, animate: false });
+      } else map.setView(there, Math.max(map.getZoom() || 0, 17), { animate: false });
+    });
     let tries = 0;
     const go = () => {
-      if (typeof map !== 'undefined' && map) { draw(); map.setView([s.lat, s.lng], Math.max(map.getZoom() || 0, 17)); return; }
-      if (tries++ < 20) setTimeout(go, 150);
+      if (typeof map === 'undefined' || !map) { if (tries++ < 20) setTimeout(go, 150); return; }
+      both(typeof myPos !== 'undefined' && myPos ? myPos : null); // まず、今わかっている場所で（すぐ動くように）
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(p => {
+        if (typeof drawPos === 'function') drawPos(p); // 自分の青い点も出す
+        if (Date.now() < blinkUntil && blinkId === s.id) both([p.coords.latitude, p.coords.longitude]);
+      }, () => { /* 自分の場所が分からなくても、相手の場所は出ている */ }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
     };
-    go();
+    setTimeout(go, 60); // 地図の画面に切りかわってから
   }
 
-  /* 印を押したとき：だれが・いつ・距離・Googleマップの道順 */
+  /* 印を押したとき（2026.13.194）：その印の上に小さな吹き出しを出し、「Googleマップで行く」か「印を消す」をえらぶだけにする
+     （地図を長押ししたときの道順の吹き出し .dirpop と同じ見た目・作法。R A さん「Googleマップでそこまで行く案内と、印を消すかのいずれかを選べるように」） */
   function openPin(s) {
-    const min = Math.floor((Date.now() - s.at) / 60000);
-    const left = Math.max(1, 30 - min);
+    if (typeof map === 'undefined' || !map) return;
     const d = typeof myPos !== 'undefined' && myPos ? distM(myPos, [s.lat, s.lng]) : null;
     const dTxt = d == null ? '' : d < 1000 ? `あなたから約${Math.max(10, Math.round(d / 10) * 10)}m` : `あなたから約${(d / 1000).toFixed(1)}km`;
-    setSheet(headHtml(null, `${esc(uname(s.from))}さんはここにいます`, '') + `
-      <p>${agoTxt(s.at)}知らせた場所です。${dTxt ? `　<span>${dTxt}</span>` : ''}</p>
-      <p class="hint">場所はその時点のもので、動いても更新されません。知らせてから30分（あと約${left}分）で、自動で消えます。</p>
-      <a class="btn primary block" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking" target="_blank" rel="noopener">Googleマップで道順を見る</a>
-      <button type="button" class="btn block" id="ipHide">この印を消す</button>
-      <button type="button" class="btn block" data-close>閉じる</button>`);
-    $('#ipHide').onclick = () => {
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking`;
+    const icon = typeof MAP_ICON === 'string' ? MAP_ICON : '';
+    const pop = L.popup({ className: 'dirpop ichipop', closeButton: true, closeOnClick: false, autoPan: true, autoPanPadding: [20, 90], maxWidth: 300, offset: [0, -28] })
+      .setLatLng([s.lat, s.lng])
+      .setContent(`<p class="dirtitle">${esc(uname(s.from))}さんの場所</p>
+        <p class="ipsub"><span>${esc(agoShort(s.at))}</span>${dTxt ? `<span>${esc(dTxt)}</span>` : ''}</p>
+        <div class="dirbtns"><a class="btn primary" id="ipGo" href="${url}" target="_blank" rel="noopener">${icon}Googleマップで行く</a>
+          <button type="button" class="btn" id="ipHide">印を消す</button></div>`)
+      .openOn(map);
+    const hideBtn = pop.getElement() && pop.getElement().querySelector('#ipHide');
+    if (hideBtn) hideBtn.onclick = () => {
+      map.closePopup(pop);
       const h = prune(store(HIDE_KEY)); h[s.id] = s.at + TTL; keep(HIDE_KEY, h);
-      draw(); paint(); closeSheet(); toast('印を消しました');
+      paint();
+      toast('印を消しました', () => { const h2 = prune(store(HIDE_KEY)); delete h2[s.id]; keep(HIDE_KEY, h2); paint(); }); // まちがえて押したときは［取り消す］
     };
+    setTimeout(() => { if (map) map.once('click', () => map.closePopup(pop)); }, 450); // 地図のほかの所を押すと閉じる（道順の吹き出しと同じ）
   }
 
   /* ---------- 消えない帯・タブの数字（2026.13.192） ---------- */
@@ -140,31 +168,40 @@
   function paint() {
     updateBand();
     const b = badgeEl(), n = unacked().length;
-    if (b) { b.hidden = !n; b.textContent = String(n); }
+    if (b) { b.textContent = String(n); if (!n) b.hidden = true; } // 出すかどうかは place() が決める（帯が出せないときだけ）
+    if (n) place();
     draw(); // 見たら光が止まるよう、印も作り直す
   }
 
-  /* ---------- 帯の置き場所（2026.13.193・下の知らせを二重にしない） ----------
+  /* ---------- 帯の置き場所（2026.13.193・下の知らせを二重にしない。13.194 で iPhone のホーム画面アプリの位置を直した） ----------
      ・ほかのお知らせ（#toast：「記録しました［取り消す］」など）が画面の下に出ている間は、帯を引っこめる（下に出る知らせはいつも1つ）。消えたら戻す
      ・位置は、文字の大きさの zoom がかかっていない <main> の枠から決める（古い iPhone の Safari では、zoom のかかった
-       部品の位置が正しく取れないことがあるため・監査 M-2）。スマホは下のタブのすぐ上、パソコン・横向きタブレット（タブが左の縦並び）は画面の下（監査 H-1）
+       部品の位置が正しく取れないことがあるため・監査 M-2）
+       - スマホ（下のタブがある）：main の下はし（＝下のタブの上はし）から、帯の高さぶん上に top で置く。
+         画面の高さ（clientHeight）は使わない。ホーム画面に追加した iPhone では、画面に固定する部品の基準の高さと
+         clientHeight がちがい、帯が下のタブにかかっていたため（2026.13.194・R A さんの写真）
+       - パソコン・横向きタブレット（タブが左の縦並び）・タブが隠れる画面：画面の下（安全域こみ）
      ・地図では右の列（現在地・「?」のボタン）と左のタブを空ける。
        留守宅カードの案内（#cardBar）が下に出ている間は、帯を地図の上側（「区域をえらぶ」と切りかえの下）に出す（再監査 N-1）
      ・「?」・記録のあとのパネル・S-13・家の追加や線を引くバーが出ている間は CSS で隠す
-     ・入りきらない（横向きのスマホで文字がとても大きい、など）ときは引っこめる。地図タブの数字と印の光は残る（監査 M-1） */
+     ・入りきらない（横向きのスマホで文字がとても大きい、など）ときは引っこめる（監査 M-1）
+     ・帯が出せないときだけ、代わりに地図タブの赤い数字を出す（下に出る知らせは紫の帯ひとつ・2026.13.194） */
   let placeRaf = 0;
   const rectOf = e => (e && !e.hidden ? e.getBoundingClientRect() : null);
+  const SIDE_TABS = window.matchMedia ? window.matchMedia('(min-width:1024px) and (min-height:541px)') : null; // index.html の「パソコン・横向きタブレット」と同じ条件
   function place() {
     if (placeRaf) return;
     placeRaf = requestAnimationFrame(() => {
       placeRaf = 0;
-      const el = document.getElementById('ichiBand');
-      if (!el || el.hidden) return;
-      const vh = document.documentElement.clientHeight || window.innerHeight; // 拡大しても変わらない、fixed の基準の高さ（監査 L-9）
+      const el = document.getElementById('ichiBand'), badge = document.getElementById('ichiBadge');
+      if (!el || el.hidden) { if (badge) badge.hidden = true; return; }
+      const vh = document.documentElement.clientHeight || window.innerHeight;
       const z = parseFloat(getComputedStyle(document.body).getPropertyValue('--z')) || 1; // 文字の大きさ（「区域をえらぶ」の段の高さに使う・再監査 N-2）
       const mn = document.querySelector('main'), mr = mn ? mn.getBoundingClientRect() : null;
       const vm = document.getElementById('view-map'), onMap = !!vm && !vm.hidden;
       const cb = onMap ? rectOf(document.getElementById('cardBar')) : null, cardOn = !!(cb && cb.height);
+      const tabs = document.getElementById('tabs');
+      const bottomTabs = !(SIDE_TABS && SIDE_TABS.matches) && !!tabs && tabs.offsetParent !== null && !!(mr && mr.height);
       el.classList.remove('ib-yield');
       el.classList.toggle('ib-map', onMap);
       el.classList.toggle('ib-top', cardOn);
@@ -176,18 +213,23 @@
         const cv = rectOf(document.getElementById('cardView'));
         if (cv && cv.height) top = Math.max(top, cv.bottom + 8);
         el.style.top = Math.round(top) + 'px'; el.style.bottom = 'auto';
+      } else if (bottomTabs) {
+        el.style.bottom = 'auto'; el.style.top = '0px';
+        const h = el.offsetHeight; // 幅を決めたあとの高さ
+        el.style.top = Math.round(mr.bottom - 10 - h) + 'px';
       } else {
-        el.style.top = '';
-        el.style.bottom = mr && mr.height && vh - mr.bottom > 4 ? Math.round(vh - mr.bottom + 10) + 'px' // スマホ：main のすぐ下が下のタブ
-          : 'calc(16px + env(safe-area-inset-bottom))';
+        el.style.top = ''; el.style.bottom = 'calc(16px + env(safe-area-inset-bottom))';
       }
       // 当てはめたあとの実際の位置で、入りきるかを決める（安全域もふくめて・再監査 N-3）
+      const app = document.querySelector('.app'), appB = Math.max(vh, app ? app.getBoundingClientRect().bottom : 0);
       const br = el.getBoundingClientRect();
-      let off = br.top < topLimit - 1 || br.bottom > vh + 1;
+      let off = br.top < topLimit - 1 || br.bottom > appB + 1;
       if (cardOn && br.bottom > cb.top - 4) off = true; // 上に出しても案内とぶつかるほど狭い
       const t = document.getElementById('toast');
       if (t && !t.hidden) { const r = t.getBoundingClientRect(); if (!r.height || r.top + r.height / 2 > vh / 2) off = true; } // 下に出ているお知らせにだけ譲る（上に出たものとは重ならない・監査 L-7）
       el.classList.toggle('ib-yield', off);
+      // 赤い数字は、帯が見えていないときだけ（「?」・作業のバー・画面が開いている間など。CSS で隠れている場合もふくむ）
+      if (badge) badge.hidden = !(Number(badge.textContent) > 0) || getComputedStyle(el).display !== 'none';
     });
   }
   (() => {
@@ -202,34 +244,6 @@
     if (typeof ResizeObserver === 'function') { const mn = document.querySelector('main'), ro = new ResizeObserver(place); if (mn) ro.observe(mn); const cb = document.getElementById('cardBar'); if (cb) ro.observe(cb); }
   })();
 
-  /* ---------- 開いたときの画面（2026.13.192）：開いた直後に届いていたら、1回だけ ---------- */
-  let lastHid = 0;
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { lastHid = Date.now(); return; }
-    if (lastHid && Date.now() - lastHid > 5 * 60000) { openAt = Date.now(); openShown = false; } // 5分以上たって戻ってきた＝開き直し
-  });
-  function maybeOpenSheet() {
-    if (openShown || Date.now() - openAt > 120000) return; // 開いた直後（120秒）だけ
-    const u = unacked();
-    if (!u.length) return;
-    openShown = true;
-    let tries = 0;
-    const show = () => {
-      const u2 = unacked();
-      if (!u2.length) return;
-      const busy = (typeof overlayOpen === 'function' && overlayOpen()) || (() => { const sp = $('#splash'); return sp && !sp.hidden; })();
-      if (busy) { if (++tries < 20) setTimeout(show, 1000); return; } // ひと言・お知らせなどが先。出せなければ帯だけ
-      const s = u2[u2.length - 1];
-      setSheet(headHtml(null, `${esc(uname(s.from))}さんが現在地を知らせました`, '') + `
-        <p>${agoTxt(s.at)}知らせた場所です。30分で自動で消えます。</p>
-        <button type="button" class="btn primary block" id="ioGo">地図で見る</button>
-        <button type="button" class="btn block" id="ioLater">あとで（印は地図に残ります）</button>`);
-      $('#ioGo').onclick = () => { ack(s); closeSheet(); showOn(s); };
-      $('#ioLater').onclick = () => { ack(s); closeSheet(); };
-    };
-    setTimeout(show, 600);
-  }
-
   /* ---------- 受け取り（app.js の api が、load の返事の ls をわたす） ---------- */
   window.ichiRecv = function (list) {
     if (!LIVE || !Store.data) return;
@@ -239,7 +253,6 @@
       isFinite(s.lat) && isFinite(s.lng) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180 &&
       typeof s.at === 'number' && s.at + TTL > now && s.from !== me().id && userById(s.from));
     paint();
-    if (unacked().length) maybeOpenSheet();
   };
 
   /* ---------- 知らせる（現在地ボタンの長押しで app.js が呼ぶ） ----------
