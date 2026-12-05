@@ -73,31 +73,57 @@
     else updateBand(); // 何分前の表示だけ新しく
   }, 10000);
 
-  /* 「地図で見る」（2026.13.194）：地図に移り、まず相手の場所を出す。自分の場所が分かったら、自分と相手が両方入るまで近づける。
-     相手の印はしばらく点滅させる。自分の場所が分からないとき・遠すぎる（30km より遠い）ときは、相手の場所だけ */
+  /* 「地図で見る」（2026.13.194）：地図に移り、まず相手の場所を出す。自分の場所を新しく調べ、分かったら自分と相手が両方入るまで近づける。
+     相手の印はしばらく点滅させる。自分の場所が分からないとき・遠すぎる（30km より遠い）とき・入れる場所が狭すぎるときは、相手の場所だけ
+     ・向きモード（地図が向きに合わせて回っている）なら、北を上にもどし終えてから入れる（回っている途中に計算するとずれる・監査 M-1）
+     ・余白は、そのとき地図の上に出ている部品（「区域をえらぶ」・切りかえ・留守宅カードの案内・帯・右のボタン）から決める（監査 M-2）
+     ・位置を待っている間に、利用者が地図を動かした・ほかの画面に移ったときは、あとから引きもどさない（監査 L-1） */
+  let fitSeq = 0;
   function showOn(s) {
     blinkId = s.id; blinkUntil = Date.now() + BLINK_MS;
     clearTimeout(blinkTimer); blinkTimer = setTimeout(() => { blinkUntil = 0; draw(); }, BLINK_MS + 100);
     if (typeof showView === 'function') showView('map');
-    const there = [s.lat, s.lng];
+    const there = [s.lat, s.lng], seq = ++fitSeq;
+    let north = false, userMoved = false;
     // 地図が拡大・縮小の動きの途中だと、Leaflet は次の移動を黙って無視する（_tryAnimatedZoom）。動きが終わってから動かす
     const whenStill = fn => { if (map._animatingZoom) { map.once('zoomend', () => setTimeout(() => whenStill(fn), 0)); return; } fn(); };
-    const both = mine => whenStill(() => {
-      if (typeof HEAD !== 'undefined' && HEAD.on && typeof stopHeading === 'function') stopHeading(true); // 向きに合わせた地図では、2人を入れる計算が合わないので北を上に
+    const vis = id => { const e = document.getElementById(id); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).display !== 'none' ? r : null; };
+    const pads = () => {
+      const mc = map.getContainer().getBoundingClientRect(), z = parseFloat(getComputedStyle(document.body).getPropertyValue('--z')) || 1;
+      let top = Math.round(72 * z) + 12, bottom = 40;
+      const tools = vis('mapTools'), cv = vis('cardView'), cbar = vis('cardBar'), band = vis('ichiBand');
+      if (tools) top = Math.max(top, tools.bottom - mc.top + 12);
+      if (cv) top = Math.max(top, cv.bottom - mc.top + 12);
+      if (cbar) bottom = Math.max(bottom, mc.bottom - cbar.top + 12);
+      if (band) { if (band.top + band.height / 2 < mc.top + mc.height / 2) top = Math.max(top, band.bottom - mc.top + 12); else bottom = Math.max(bottom, mc.bottom - band.top + 12); }
+      return { tl: [24, Math.round(top)], br: [90, Math.round(bottom)], ok: top + bottom < mc.height - 80 }; // 右は現在地・「?」のボタンの列
+    };
+    const fit = mine => {
       draw();
-      if (mine && typeof distM === 'function' && distM(mine, there) < 30000 && distM(mine, there) > 5) {
-        // 上は「区域をえらぶ」の段、右は現在地・「?」のボタンの分を空ける
-        map.fitBounds(L.latLngBounds([mine, there]), { paddingTopLeft: [40, 100], paddingBottomRight: [90, 80], maxZoom: 18, animate: false });
+      const p = pads();
+      if (mine && typeof distM === 'function' && distM(mine, there) < 30000 && distM(mine, there) > 5 && p.ok) {
+        map.fitBounds(L.latLngBounds([mine, there]), { paddingTopLeft: p.tl, paddingBottomRight: p.br, maxZoom: 18, animate: false });
       } else map.setView(there, Math.max(map.getZoom() || 0, 17), { animate: false });
+      const lb = document.getElementById('btnLocate'); if (lb) lb.classList.remove('on'); // 自分を追いかける表示ではなくなった（監査 L-2）
+    };
+    const both = mine => whenStill(() => {
+      if (typeof HEAD !== 'undefined' && HEAD.on && typeof stopHeading === 'function') { stopHeading(false); north = true; }
+      if (north && typeof mapDeg !== 'undefined' && mapDeg && typeof animateMapDeg === 'function') { animateMapDeg(0, () => fit(mine)); return; }
+      fit(mine);
     });
     let tries = 0;
     const go = () => {
       if (typeof map === 'undefined' || !map) { if (tries++ < 20) setTimeout(go, 150); return; }
-      both(typeof myPos !== 'undefined' && myPos ? myPos : null); // まず、今わかっている場所で（すぐ動くように）
+      both(null); // まず相手の場所だけ（すぐ動くように。前に調べた自分の場所は古いことがあるので使わない）
+      // 利用者が地図をさわったら、あとから引きもどさない
+      const mc = map.getContainer(), stop = () => { userMoved = true; };
+      mc.addEventListener('pointerdown', stop, { once: true }); mc.addEventListener('wheel', stop, { once: true, passive: true });
+      setTimeout(() => { mc.removeEventListener('pointerdown', stop); mc.removeEventListener('wheel', stop); }, 10000);
       if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition(p => {
         if (typeof drawPos === 'function') drawPos(p); // 自分の青い点も出す
-        if (Date.now() < blinkUntil && blinkId === s.id) both([p.coords.latitude, p.coords.longitude]);
+        const still = seq === fitSeq && !userMoved && blinkId === s.id && Date.now() < blinkUntil && (typeof currentView === 'undefined' || currentView === 'map');
+        if (still) both([p.coords.latitude, p.coords.longitude]);
       }, () => { /* 自分の場所が分からなくても、相手の場所は出ている */ }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
     };
     setTimeout(go, 60); // 地図の画面に切りかわってから
@@ -111,10 +137,11 @@
     const dTxt = d == null ? '' : d < 1000 ? `あなたから約${Math.max(10, Math.round(d / 10) * 10)}m` : `あなたから約${(d / 1000).toFixed(1)}km`;
     const url = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking`;
     const icon = typeof MAP_ICON === 'string' ? MAP_ICON : '';
-    const pop = L.popup({ className: 'dirpop ichipop', closeButton: true, closeOnClick: false, autoPan: true, autoPanPadding: [20, 90], maxWidth: 300, offset: [0, -28] })
+    const pop = L.popup({ className: 'dirpop ichipop', closeButton: true, closeOnClick: false, autoPan: typeof mapDeg === 'undefined' || !mapDeg, // 道順の吹き出しと同じ（回した地図では動かさない・監査 L-3）
+      autoPanPadding: [20, 90], maxWidth: 300, offset: [0, -28] })
       .setLatLng([s.lat, s.lng])
-      .setContent(`<p class="dirtitle">${esc(uname(s.from))}さんの場所</p>
-        <p class="ipsub"><span>${esc(agoShort(s.at))}</span>${dTxt ? `<span>${esc(dTxt)}</span>` : ''}</p>
+      .setContent(`<p class="dirtitle">${esc(uname(s.from))}さんが知らせた場所</p>
+        <p class="ipsub"><span>${esc(agoShort(s.at))}の場所（動いても変わりません）</span>${dTxt ? `<span>${esc(dTxt)}</span>` : ''}</p>
         <div class="dirbtns"><a class="btn primary" id="ipGo" href="${url}" target="_blank" rel="noopener">${icon}Googleマップで行く</a>
           <button type="button" class="btn" id="ipHide">印を消す</button></div>`)
       .openOn(map);
@@ -241,7 +268,8 @@
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // 文字の大きさ（--z）を変えたとき
     window.addEventListener('resize', place);
-    if (typeof ResizeObserver === 'function') { const mn = document.querySelector('main'), ro = new ResizeObserver(place); if (mn) ro.observe(mn); const cb = document.getElementById('cardBar'); if (cb) ro.observe(cb); }
+    if (typeof ResizeObserver === 'function') { const mn = document.querySelector('main'), ro = new ResizeObserver(place); if (mn) ro.observe(mn); const cb = document.getElementById('cardBar'); if (cb) ro.observe(cb); ro.observe(bandEl()); } // 帯そのものの高さが変わったとき（文字の読み込みで折り返しが変わる、など・監査 L-4）
+    if (window.visualViewport) { window.visualViewport.addEventListener('resize', place); window.visualViewport.addEventListener('scroll', place); }
   })();
 
   /* ---------- 受け取り（app.js の api が、load の返事の ls をわたす） ---------- */
