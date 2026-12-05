@@ -148,9 +148,12 @@
      ・ほかのお知らせ（#toast：「記録しました［取り消す］」など）が画面の下に出ている間は、帯を引っこめる（下に出る知らせはいつも1つ）。消えたら戻す
      ・位置は、文字の大きさの zoom がかかっていない <main> の枠から決める（古い iPhone の Safari では、zoom のかかった
        部品の位置が正しく取れないことがあるため・監査 M-2）。スマホは下のタブのすぐ上、パソコン・横向きタブレット（タブが左の縦並び）は画面の下（監査 H-1）
-     ・地図では右の列（現在地・「?」のボタン）と左のタブを空ける。区域カードの案内・「?」・記録のあとのパネルが出ている間は CSS で隠す
-     ・上に入りきらない（横向きのスマホで文字がとても大きい、など）ときは引っこめる。地図タブの数字と印の光は残る（監査 M-1） */
-  let placeRaf = 0, bandH = 0;
+     ・地図では右の列（現在地・「?」のボタン）と左のタブを空ける。
+       留守宅カードの案内（#cardBar）が下に出ている間は、帯を地図の上側（「区域をえらぶ」と切りかえの下）に出す（再監査 N-1）
+     ・「?」・記録のあとのパネル・S-13・家の追加や線を引くバーが出ている間は CSS で隠す
+     ・入りきらない（横向きのスマホで文字がとても大きい、など）ときは引っこめる。地図タブの数字と印の光は残る（監査 M-1） */
+  let placeRaf = 0;
+  const rectOf = e => (e && !e.hidden ? e.getBoundingClientRect() : null);
   function place() {
     if (placeRaf) return;
     placeRaf = requestAnimationFrame(() => {
@@ -158,17 +161,30 @@
       const el = document.getElementById('ichiBand');
       if (!el || el.hidden) return;
       const vh = document.documentElement.clientHeight || window.innerHeight; // 拡大しても変わらない、fixed の基準の高さ（監査 L-9）
+      const z = parseFloat(getComputedStyle(document.body).getPropertyValue('--z')) || 1; // 文字の大きさ（「区域をえらぶ」の段の高さに使う・再監査 N-2）
       const mn = document.querySelector('main'), mr = mn ? mn.getBoundingClientRect() : null;
       const vm = document.getElementById('view-map'), onMap = !!vm && !vm.hidden;
+      const cb = onMap ? rectOf(document.getElementById('cardBar')) : null, cardOn = !!(cb && cb.height);
       el.classList.remove('ib-yield');
       el.classList.toggle('ib-map', onMap);
-      let bottomPx = 16, atEdge = true;
-      if (mr && mr.height && vh - mr.bottom > 4) { bottomPx = vh - mr.bottom + 10; atEdge = false; } // スマホ：main のすぐ下が下のタブ
-      el.style.bottom = atEdge ? 'calc(16px + env(safe-area-inset-bottom))' : Math.round(bottomPx) + 'px';
+      el.classList.toggle('ib-top', cardOn);
       el.style.left = onMap && mr ? Math.round(mr.left + 10) + 'px' : ''; // パソコンでは main の左に縦のタブがある
-      const h = el.offsetHeight || bandH; if (el.offsetHeight) bandH = el.offsetHeight;
-      const topLimit = (mr ? mr.top : 0) + (onMap ? 72 : 8); // 地図では「区域をえらぶ」の段を空ける
-      let off = vh - bottomPx - h < topLimit;
+      const topLimit = (mr ? mr.top : 0) + (onMap ? Math.round(72 * z) : 8); // 地図では「区域をえらぶ」の段を空ける
+      if (cardOn) {
+        // 留守宅カードの案内が下にあるとき：上側に出す（切りかえ「まだの時間帯だけ／すべて」が出ていれば、その下）
+        let top = topLimit;
+        const cv = rectOf(document.getElementById('cardView'));
+        if (cv && cv.height) top = Math.max(top, cv.bottom + 8);
+        el.style.top = Math.round(top) + 'px'; el.style.bottom = 'auto';
+      } else {
+        el.style.top = '';
+        el.style.bottom = mr && mr.height && vh - mr.bottom > 4 ? Math.round(vh - mr.bottom + 10) + 'px' // スマホ：main のすぐ下が下のタブ
+          : 'calc(16px + env(safe-area-inset-bottom))';
+      }
+      // 当てはめたあとの実際の位置で、入りきるかを決める（安全域もふくめて・再監査 N-3）
+      const br = el.getBoundingClientRect();
+      let off = br.top < topLimit - 1 || br.bottom > vh + 1;
+      if (cardOn && br.bottom > cb.top - 4) off = true; // 上に出しても案内とぶつかるほど狭い
       const t = document.getElementById('toast');
       if (t && !t.hidden) { const r = t.getBoundingClientRect(); if (!r.height || r.top + r.height / 2 > vh / 2) off = true; } // 下に出ているお知らせにだけ譲る（上に出たものとは重ならない・監査 L-7）
       el.classList.toggle('ib-yield', off);
@@ -178,10 +194,12 @@
     const mo = new MutationObserver(place);
     const watch = (id, filt) => { const e = document.getElementById(id); if (e) mo.observe(e, { attributes: true, attributeFilter: filt }); };
     watch('toast', ['hidden', 'style']);
-    watch('view-map', ['hidden']);
+    // 帯を隠したり位置を変えたりする部品が出入りしたら置き直す（閉じたときも・再監査 N-5）
+    ['view-map', 'cardBar', 'cardView', 'legend', 'nextPanel', 's13View', 'addBar', 'partBar', 'drawBar'].forEach(id => watch(id, ['hidden']));
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // 文字の大きさ（--z）を変えたとき
     window.addEventListener('resize', place);
-    if (typeof ResizeObserver === 'function') { const mn = document.querySelector('main'); if (mn) new ResizeObserver(place).observe(mn); }
+    if (typeof ResizeObserver === 'function') { const mn = document.querySelector('main'), ro = new ResizeObserver(place); if (mn) ro.observe(mn); const cb = document.getElementById('cardBar'); if (cb) ro.observe(cb); }
   })();
 
   /* ---------- 開いたときの画面（2026.13.192）：開いた直後に届いていたら、1回だけ ---------- */
@@ -342,6 +360,7 @@
       try { await api('loc_share', { to: ids.length === 1 ? ids[0] : ids, lat: pos.lat, lng: pos.lng }); }
       catch (e) {
         b.disabled = false; upd();
+        if (e.code === 'bad_request' && typeof refresh === 'function') refresh(true).catch(() => {}); // 名簿を取り直しておく（開き直したときに、やめた人が消えているように・再監査 N-6）
         if (e.code !== 'auth') toast(e.code === 'unknown_action' ? 'この機能は、サーバーが新しくなってから使えるようになります'
           : e.code === 'bad_request' ? '知らせられない人が入っていました。この画面を閉じて、開き直してください' // 名簿が古い（やめた人）など（監査 L-3）
           : '知らせられませんでした。電波のよい所で、もう一度ためしてください');
