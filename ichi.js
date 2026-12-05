@@ -1,8 +1,8 @@
 /* =========================================================
-   区域マップ：現在地をなかまに知らせる（ichi.js・2026-12-05・版 2026.13.192）
+   区域マップ：現在地をなかまに知らせる（ichi.js・2026-12-05・版 2026.13.193）
 
    ・待ち合わせ用。地図の右下の現在地ボタンを長押しすると、知らせる画面が開く（app.js が呼ぶ）
-   ・その時点の場所を1回だけ、えらんだ1人に知らせる。歩いても更新されない
+   ・その時点の場所を1回だけ、えらんだ人に知らせる（2026.13.193 から何人でも・1回に20人まで）。歩いても更新されない
    ・相手の地図に名前の印が出て、押すとGoogleマップの道順（徒歩）も開ける
    ・知らせてから30分で自動で消える（2026.13.192 で1時間→30分）。送った人は取り消せる
    ・受け取る側の気づきやすさ（2026.13.192・全部入り）：
@@ -134,6 +134,7 @@
     el.hidden = false;
     $('#ibGo').onclick = () => { ack(s); showOn(s); };
     $('#ibClose').onclick = () => { ack(s); };
+    place();
   }
   /* 帯・タブの数字・印（光も）をまとめて描き直す */
   function paint() {
@@ -142,6 +143,45 @@
     if (b) { b.hidden = !n; b.textContent = String(n); }
     draw(); // 見たら光が止まるよう、印も作り直す
   }
+
+  /* ---------- 帯の置き場所（2026.13.193・下の知らせを二重にしない） ----------
+     ・ほかのお知らせ（#toast：「記録しました［取り消す］」など）が出ている間は、帯を引っこめる（下に出る知らせはいつも1つ）。消えたら戻す
+     ・下のタブのすぐ上に出す（タブの高さは文字の大きさで変わるので、実際の位置から決める）
+     ・地図では、右の列（現在地・「?」のボタン）を空け、区域カードの案内（#cardBar）が出ていればその上に出す */
+  let placeRaf = 0;
+  function place() {
+    if (placeRaf) return;
+    placeRaf = requestAnimationFrame(() => {
+      placeRaf = 0;
+      const el = document.getElementById('ichiBand');
+      if (!el || el.hidden) return;
+      const t = document.getElementById('toast');
+      el.classList.toggle('ib-yield', !!t && !t.hidden); // ほかのお知らせが先（CSS で隠す）
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const tabs = document.getElementById('tabs');
+      const tr = tabs ? tabs.getBoundingClientRect() : null;
+      let bottom = tr && tr.height ? vh - tr.top + 10 : 16; // タブが隠れている（集中して回る画面など）ときは画面の下から
+      const vm = document.getElementById('view-map'), onMap = !!vm && !vm.hidden;
+      el.classList.toggle('ib-map', onMap);
+      if (onMap) {
+        const cb = document.getElementById('cardBar');
+        if (cb && !cb.hidden) { const r = cb.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, vh - r.top + 8); }
+      }
+      el.style.bottom = Math.round(bottom) + 'px';
+    });
+  }
+  (() => {
+    const mo = new MutationObserver(place);
+    const watch = (id, filt) => { const e = document.getElementById(id); if (e) mo.observe(e, { attributes: true, attributeFilter: filt }); };
+    watch('toast', ['hidden']);
+    watch('cardBar', ['hidden', 'class']);
+    watch('view-map', ['hidden']);
+    watch('tabs', ['hidden', 'class', 'style']);
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', place);
+    // 区域カードの案内は中身で高さが変わる（文字の大きさ・進み具合）
+    if (typeof ResizeObserver === 'function') { const cb = document.getElementById('cardBar'), ro = new ResizeObserver(place); if (cb) ro.observe(cb); const tb = document.getElementById('tabs'); if (tb) ro.observe(tb); }
+  })();
 
   /* ---------- 開いたときの画面（2026.13.192）：開いた直後に届いていたら、1回だけ ---------- */
   let lastHid = 0;
@@ -183,7 +223,9 @@
     if (unacked().length) maybeOpenSheet();
   };
 
-  /* ---------- 知らせる（現在地ボタンの長押しで app.js が呼ぶ） ---------- */
+  /* ---------- 知らせる（現在地ボタンの長押しで app.js が呼ぶ） ----------
+     2026.13.193 から、何人でもえらべる（1回に TO_MAX 人まで。サーバーの LOC_TO_MAX と同じ） */
+  const TO_MAX = 20;
   window.ichiOpen = function () {
     if (!LIVE || !Store.data) return;
     let pos = null; // { lat, lng }
@@ -191,18 +233,20 @@
     const g = me().group || '';
     const mine = g ? cand.filter(u => u.group === g) : [];
     const others = g ? cand.filter(u => u.group !== g) : cand;
-    const row = u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="radio" name="icTo" value="${esc(u.id)}">${esc(u.name)}</label>`;
+    const row = u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" value="${esc(u.id)}"${g && u.group === g ? ' data-ing="1"' : ''}>${esc(u.name)}</label>`;
     const sent = prune(store(SENT_KEY), true);
-    const sentRows = Object.keys(sent).filter(id => userById(id)).map(id =>
-      `<div class="setrow"><span>${esc(uname(id))}さんに知らせています<span class="muted">（${esc(agoTxt(sent[id]))}）</span></span><button type="button" class="btn small danger" data-icdel="${esc(id)}">取り消す</button></div>`).join('');
+    const sentIds = Object.keys(sent).filter(id => userById(id));
+    const sentRows = sentIds.map(id =>
+      `<div class="setrow"><span>${esc(uname(id))}さんに知らせています<span class="muted">（${esc(agoTxt(sent[id]))}）</span></span><button type="button" class="btn small danger" data-icdel="${esc(id)}">取り消す</button></div>`).join('') +
+      (sentIds.length > 1 ? '<div class="row"><button type="button" class="btn small danger" id="icDelAll">まとめて取り消す</button></div>' : '');
     setSheet(headHtml(null, '現在地を知らせる', '待ち合わせのときに') + `
       <p>えらんだ人の地図に、今のあなたの場所と名前が出ます。場所はこの1回だけで、歩いても更新されません。30分たつと自動で消えます。</p>
       <div class="notice" id="icPos">現在地を調べています…</div>
       ${sentRows}
-      <p class="q">知らせる人をえらぶ（1人）</p>
+      <p class="q">知らせる人をえらぶ（何人でもえらべます）</p>
       <label class="field"><span>名前でさがす</span><input type="text" id="icQ" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off"></label>
       <div id="icList">
-        ${mine.length ? `<div class="hgrp"><b>${esc(g)}グループ（${mine.length}人）</b></div>${mine.map(row).join('')}` : ''}
+        ${mine.length ? `<div class="hgrp"><b>${esc(g)}グループ（${mine.length}人）</b><button type="button" class="btn small" id="icAllG">全員えらぶ</button></div>${mine.map(row).join('')}` : ''}
         ${others.length ? (mine.length ? `<div class="hgrp"><b>ほかの人（${others.length}人）</b></div>` : '') + others.map(row).join('') : ''}
         ${!cand.length ? '<p class="muted">知らせられる人がいません。</p>' : ''}
       </div>
@@ -210,13 +254,16 @@
       <button type="button" class="btn block" data-close>閉じる</button>`);
     const S = $('#sheet');
     const posEl = () => $('#icPos', S);
+    const picked = () => $$('#icList input:checked', S).map(x => x.value);
     let posFail = false; // 現在地が取れなかった（「もう一度調べる」を出す・監査 L-2）
     const upd = () => {
       const b = $('#icSend', S); if (!b) return;
-      const sel = $('#icList input:checked', S);
-      b.disabled = !(sel && pos);
-      b.textContent = sel ? `${uname(sel.value)}さんに知らせる` : '知らせる人をえらんでください';
-      if (sel && !pos) b.textContent += posFail ? '（現在地が分かりません）' : '（現在地を調べています…）';
+      const ids = picked();
+      b.disabled = !(ids.length && pos);
+      b.textContent = !ids.length ? '知らせる人をえらんでください' : ids.length === 1 ? `${uname(ids[0])}さんに知らせる` : `えらんだ${ids.length}人に知らせる`;
+      if (ids.length && !pos) b.textContent += posFail ? '（現在地が分かりません）' : '（現在地を調べています…）';
+      const ag = $('#icAllG', S);
+      if (ag) { const bx = $$('#icList input[data-ing]', S); ag.textContent = bx.length && bx.every(x => x.checked) ? 'えらぶのをやめる' : '全員えらぶ'; }
     };
     /* 現在地：開くたびに1回だけ取る（この画面の分だけ。閉じたあとに届いた分は使わない）。失敗したら、もう一度調べられる */
     const getPos = () => {
@@ -239,7 +286,17 @@
       }, { enableHighAccuracy: true, timeout: 10000 });
     };
     getPos();
-    $('#icList').onchange = upd;
+    $('#icList').onchange = e => {
+      if (e.target.checked && picked().length > TO_MAX) { e.target.checked = false; toast(`1回に知らせられるのは${TO_MAX}人までです`); }
+      upd();
+    };
+    if ($('#icAllG', S)) $('#icAllG', S).onclick = () => {
+      const bx = $$('#icList input[data-ing]', S), all = bx.every(x => x.checked);
+      let n = picked().length;
+      bx.forEach(x => { if (all) { x.checked = false; return; } if (!x.checked && n < TO_MAX) { x.checked = true; n++; } });
+      if (!all && bx.some(x => !x.checked)) toast(`1回に知らせられるのは${TO_MAX}人までです`);
+      upd();
+    };
     $('#icQ').oninput = e => {
       const q = e.target.value.trim();
       filterNames($$('#icList [data-name]', S), q);
@@ -247,31 +304,44 @@
     };
     $$('[data-icdel]', S).forEach(x => x.onclick = async () => {
       x.disabled = true;
-      if (await cancelTo(x.dataset.icdel)) { const r = x.closest('.setrow'); if (r) r.remove(); } // 行だけ消す（画面は開いたまま）
+      if (await cancelTo([x.dataset.icdel])) { const r = x.closest('.setrow'); if (r) r.remove(); const da = $('#icDelAll', S); if (da && $$('[data-icdel]', S).length < 2) da.closest('.row').remove(); } // 行だけ消す（画面は開いたまま）
       else x.disabled = false;
     });
+    if ($('#icDelAll', S)) $('#icDelAll', S).onclick = async () => {
+      const ids = $$('[data-icdel]', S).map(x => x.dataset.icdel);
+      const da = $('#icDelAll', S); da.disabled = true;
+      if (await cancelTo(ids)) { $$('[data-icdel]', S).forEach(x => { const r = x.closest('.setrow'); if (r) r.remove(); }); da.closest('.row').remove(); }
+      else da.disabled = false;
+    };
+    // 「えらんだまま閉じる」ときは確かめる（今日回る人と同じ作法）
+    sheetGuard = async () => {
+      if (picked().length && !await ask('えらんだ人に知らせずに閉じますか？', { ok: '閉じる', danger: false })) return;
+      closeSheet();
+    };
+    $$('[data-close]', S).forEach(b => { b.onclick = sheetGuard; });
     $('#icSend').onclick = async () => {
-      const sel = $('#icList input:checked', S);
-      if (!sel || !pos) return;
-      const to = sel.value, nm = uname(to);
+      const ids = picked();
+      if (!ids.length || !pos) return;
       const b = $('#icSend', S); b.disabled = true; b.textContent = '知らせています…';
-      try { await api('loc_share', { to, lat: pos.lat, lng: pos.lng }); }
+      // 1人のときは文字で送る（古いサーバーとも合う）。2人以上は配列
+      try { await api('loc_share', { to: ids.length === 1 ? ids[0] : ids, lat: pos.lat, lng: pos.lng }); }
       catch (e) {
         b.disabled = false; upd();
         if (e.code !== 'auth') toast(e.code === 'unknown_action' ? 'この機能は、サーバーが新しくなってから使えるようになります'
           : '知らせられませんでした。電波のよい所で、もう一度ためしてください');
         return;
       }
-      const s2 = prune(store(SENT_KEY), true); s2[to] = Date.now(); keep(SENT_KEY, s2);
+      const s2 = prune(store(SENT_KEY), true), now = Date.now(); ids.forEach(id => { s2[id] = now; }); keep(SENT_KEY, s2);
       closeSheet();
-      toast(`${nm}さんに現在地を知らせました（30分で自動で消えます）`, () => cancelTo(to));
+      toast(ids.length === 1 ? `${uname(ids[0])}さんに現在地を知らせました（30分で自動で消えます）` : `${ids.length}人に現在地を知らせました（30分で自動で消えます）`, () => cancelTo(ids));
     };
   };
-  async function cancelTo(to) {
-    try { await api('loc_share', { to, del: 1 }); }
+  /* 取り消し：ids は id の配列（1人でも配列）。サーバーへは1人なら文字、2人以上なら配列で送る */
+  async function cancelTo(ids) {
+    try { await api('loc_share', { to: ids.length === 1 ? ids[0] : ids, del: 1 }); }
     catch (e) { toast('取り消せませんでした。電波のよい所で、もう一度ためしてください'); return false; }
-    const s = prune(store(SENT_KEY), true); delete s[to]; keep(SENT_KEY, s);
-    toast(`${uname(to)}さんへの知らせを取り消しました`);
+    const s = prune(store(SENT_KEY), true); ids.forEach(id => { delete s[id]; }); keep(SENT_KEY, s);
+    toast(ids.length === 1 ? `${uname(ids[0])}さんへの知らせを取り消しました` : `${ids.length}人への知らせを取り消しました`);
     return true;
   }
 

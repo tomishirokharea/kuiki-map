@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.192"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.193"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -853,6 +853,10 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 #ichiBand .ibrow .btn{flex:1}
 #ichiBand .ibrow .btn.primary{background:#6A1B9A;border-color:#6A1B9A;color:#fff}
 body.sheet-open #ichiBand,body.wheel-open #ichiBand{display:none}
+/* 下の知らせを二重にしない（2026.13.193）：ほかのお知らせ（#toast）が出ている間は引っこめる。高さは ichi.js が下のタブ・区域カードの案内の上に決める。
+   地図では右の列（現在地・「?」のボタン）を空ける */
+#ichiBand.ib-yield{display:none}
+#ichiBand.ib-map{left:10px;right:76px;transform:none;width:auto;max-width:none}
 /* S-13の全画面・記録のあとのパネル・「?」（印の見かた）が出ている間は帯を隠す（それらの操作をふさがない・監査 M-1/M-2）。
    タブの数字と印の光は残るので、閉じれば帯がまた出る */
 body:has(#s13View:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #nextPanel:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #legend:not([hidden])) #ichiBand{display:none} /* 「?」は地図を離れても開いたまま残るので、地図が出ているときだけに絞る（再監査 N-1） */
