@@ -20,8 +20,9 @@
   let shares = []; // 今の有効な知らせ [{id, from, lat, lng, at}]
   let layer = null; // 地図の印（L.layerGroup）
 
-  const store = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
-  const keep = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* 覚えられなくても動く */ } };
+  /* 保存は app.js の lsGet/lsSet（名札 NS つき）で：本番とテスト版・練習の保存場所をまぜない（監査 M-1） */
+  const store = k => { try { return JSON.parse(lsGet(k) || '{}') || {}; } catch (e) { return {}; } };
+  const keep = (k, o) => { lsSet(k, JSON.stringify(o)); };
   /* 消える時刻（または知らせた時刻＋1時間）をすぎたものを捨てる */
   const prune = (o, isAt) => { const now = Date.now(); Object.keys(o).forEach(id => { const lim = isAt ? o[id] + TTL : o[id]; if (!(lim > now)) delete o[id]; }); return o; };
   const agoTxt = at => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? 'たった今' : `約${m}分前に`; };
@@ -124,16 +125,20 @@
       <button type="button" class="btn block" data-close>閉じる</button>`);
     const S = $('#sheet');
     const posEl = () => $('#icPos', S);
+    let posFail = false; // 現在地が取れなかった（「もう一度調べる」を出す・監査 L-2）
     const upd = () => {
       const b = $('#icSend', S); if (!b) return;
       const sel = $('#icList input:checked', S);
       b.disabled = !(sel && pos);
       b.textContent = sel ? `${uname(sel.value)}さんに知らせる` : '知らせる人をえらんでください';
-      if (sel && !pos) b.textContent += '（現在地を調べています…）';
+      if (sel && !pos) b.textContent += posFail ? '（現在地が分かりません）' : '（現在地を調べています…）';
     };
-    /* 現在地：開くたびに1回だけ取る（この画面の分だけ。閉じたあとに届いた分は使わない） */
-    if (!navigator.geolocation) { if (posEl()) posEl().textContent = 'この端末では現在地を使えません'; }
-    else {
+    /* 現在地：開くたびに1回だけ取る（この画面の分だけ。閉じたあとに届いた分は使わない）。失敗したら、もう一度調べられる */
+    const getPos = () => {
+      if (!navigator.geolocation) { if (posEl()) posEl().textContent = 'この端末では現在地を使えません'; return; }
+      posFail = false;
+      if (posEl()) posEl().textContent = '現在地を調べています…';
+      upd();
       navigator.geolocation.getCurrentPosition(p => {
         if (!posEl()) return; // もうこの画面ではない
         pos = { lat: p.coords.latitude, lng: p.coords.longitude };
@@ -141,9 +146,14 @@
         posEl().innerHTML = `現在地が分かりました${acc ? `<span class="muted">（誤差 約${acc}m）</span>` : ''}`;
         upd();
       }, () => {
-        const el = posEl(); if (el) el.textContent = '現在地を取得できませんでした。端末の位置情報の設定を確認してください';
+        const el = posEl(); if (!el) return;
+        posFail = true;
+        el.innerHTML = `現在地を取得できませんでした。端末の位置情報の設定を確認してください<div class="row"><button type="button" class="btn small" id="icRetry">もう一度調べる</button></div>`;
+        const r = $('#icRetry', S); if (r) r.onclick = getPos;
+        upd();
       }, { enableHighAccuracy: true, timeout: 10000 });
-    }
+    };
+    getPos();
     $('#icList').onchange = upd;
     $('#icQ').oninput = e => {
       const q = e.target.value.trim();

@@ -20,6 +20,8 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "知らせられる人がいません。": "No hay nadie a quien avisar.",
 "{0}さんに知らせる": "Avisar a {0}",
 "{0}さんに知らせる（現在地を調べています…）": "Avisar a {0} (buscando su ubicación…)",
+"{0}さんに知らせる（現在地が分かりません）": "Avisar a {0} (no se encontró su ubicación)",
+"もう一度調べる": "Buscar otra vez",
 "知らせています…": "Avisando…",
 "{0}さんに知らせています": "Avisó a {0}",
 "（たった今）": "(ahora mismo)",
