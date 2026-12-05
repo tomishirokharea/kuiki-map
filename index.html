@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.190"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.191"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="config.js"></script><!-- GASのURLと、会衆ごとの設定はこのファイルに書きます（無ければ試作モード） -->
-<script src="i18n-es.js"></script><script src="i18n-es-chizu.js"></script><script src="i18n-es-kyoukai.js"></script><script src="i18n-es-tokubetsu.js"></script><script src="i18n-es-guruchu.js"></script><script src="i18n-es-meibo.js"></script><script src="i18n-es-shikai.js"></script><script src="i18n-es-tenken.js"></script><script src="i18n-es-kaizen.js"></script><script src="i18n-es-osusume.js"></script><script src="i18n-es-houkoku.js"></script><script src="i18n-es-joukyou.js"></script><script src="i18n-es-shinai.js"></script><script src="i18n-es-obi.js"></script><script src="i18n-es-sakai.js"></script><!-- スペイン語の辞書 / Diccionario español -->
+<script src="i18n-es.js"></script><script src="i18n-es-chizu.js"></script><script src="i18n-es-kyoukai.js"></script><script src="i18n-es-tokubetsu.js"></script><script src="i18n-es-guruchu.js"></script><script src="i18n-es-meibo.js"></script><script src="i18n-es-shikai.js"></script><script src="i18n-es-tenken.js"></script><script src="i18n-es-kaizen.js"></script><script src="i18n-es-osusume.js"></script><script src="i18n-es-houkoku.js"></script><script src="i18n-es-joukyou.js"></script><script src="i18n-es-shinai.js"></script><script src="i18n-es-obi.js"></script><script src="i18n-es-sakai.js"></script><script src="i18n-es-ichi.js"></script><!-- スペイン語の辞書 / Diccionario español -->
 <script src="i18n.js"></script><!-- 言語の切りかえ / Cambio de idioma -->
 <script src="app-head.js"></script>
 <style>
@@ -835,7 +835,11 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .dirpop .btn svg{width:22px;height:22px}
 .leaflet-container .dirpop a.leaflet-popup-close-button{width:40px;height:40px;font:400 28px/38px sans-serif;color:var(--ink2)}
 .dirpop .dirtitle{padding-right:28px}
-.locbtn{position:absolute;right:10px;bottom:24px;z-index:520;width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#5F6368;box-shadow:0 2px 8px #0005;display:grid;place-items:center;padding:0}
+.locbtn{position:absolute;right:10px;bottom:24px;z-index:520;width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#5F6368;box-shadow:0 2px 8px #0005;display:grid;place-items:center;padding:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* 地図：なかまが知らせた現在地の印（ichi.js・2026.13.191） */
+.ichipin{position:relative;width:34px;height:34px}
+.ichipin .ip{display:block;width:34px;height:34px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.ichipin b{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:1px;white-space:nowrap;font-size:12.5px;font-weight:700;color:#4A148C;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
 .locbtn svg{width:30px;height:30px}
 .locbtn.on{color:#1A73E8}
 .locbtn .hd{display:none} /* 向きモード（2026.13.146）：ボタンの上に向きの三角を出す（色だけで分けない） */
@@ -1707,6 +1711,8 @@ body.renshu #btnUpd{display:none!important}
         <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、点線＝仮の家）。拡大すると、くわしい印になります。</p>
         <p class="hint">色と文字は、この区域を受け取ってからの結果です。それより前の記録は、家をタップすると見られます。</p>
         <p class="hint">行きたい場所を<b>長押し</b>すると、そこまでの道順をGoogleマップで見られます。</p>
+        <p class="hint" id="ichiHint">右下の現在地ボタンを<b>長押し</b>すると、今いる場所をなかまに知らせられます（待ち合わせ用。1時間で自動で消えます）。</p>
+        <div class="row" id="ichiRow" hidden><button type="button" class="btn small" id="ichiBtn">現在地を知らせる</button></div>
         </details>
       </div>
       <div class="modebar" id="addBar" hidden>
@@ -1922,7 +1928,7 @@ body.renshu #btnUpd{display:none!important}
 <div id="joinScreen" hidden></div>
 <div id="blocker" hidden><div class="blockbox" role="alert"><h2 id="blockTitle"></h2><p id="blockMsg"></p><div class="ldprog light" id="blockProg" hidden></div><p class="muted" id="blockDetail" hidden></p><button type="button" class="btn primary block" id="blockRetry" hidden>もう一度読み込む</button></div></div>
 
-<script src="app.js"></script><script src="obi.js"></script><!-- みんなの奉仕のひと言：文と選び方（2026-11-17） --><script src="chizu-okuru.js"></script><script src="heya-wake.js"></script><!-- 区域カードの「印刷・送る」（2026-11-08） -->
+<script src="app.js"></script><script src="obi.js"></script><!-- みんなの奉仕のひと言：文と選び方（2026-11-17） --><script src="chizu-okuru.js"></script><script src="heya-wake.js"></script><!-- 区域カードの「印刷・送る」（2026-11-08） --><script src="ichi.js"></script><!-- 現在地をなかまに知らせる（2026-12-05） -->
 <script src="tsuzuki.js"></script>  
 <script src="schedule.js"></script>
 <script src="kantan.js"></script>
