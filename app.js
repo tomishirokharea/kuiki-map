@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.195';
+var APP_JS_VER = '2026.13.196';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -69,6 +69,8 @@ function memoStepHtml(k) {
 }
 /* 会えた（再訪問する）を記録し、メモの先頭に日時を入れて、このスマホに残す */
 function saveFollowVisit(hid, unit, text, keepOpen, next) {
+  // メモを残す前に、記録の確認をする（やめたら、メモも残さない・2026.13.196）
+  if (needTerrConfirm((houseById(hid) || {}).terrId, [K(hid, unit)])) { recGuard(hid, unit, () => saveFollowVisit(hid, unit, text, keepOpen, next)); return; }
   const k = K(hid, unit);
   saveVisit(hid, unit, 'met', { follow: true }, keepOpen); // 年代・★（また訪ねたい）は記録しない（サーバーも保存しない・2026-11-17）
   const now = new Date(), t = String(text || '').trim(), o = memoAll();
@@ -2979,6 +2981,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.196', items: [ // 起動時のお知らせには出さない（確認の出る場面と文の直し・R A さん・2026-12-05）
+    ['地', 'ほかの人の区域の家を押したときに出ていた「あなたの区域カードではありません」の確認をやめ、訪問の記録をつけるときだけ「ほかの人の区域です。記録しますか？」と聞くようにしました（区域ごとに1回）。家・集合住宅・区域を押したときや、家を足すときには出ません。']
+  ] },
   { v: '2026.13.195', items: [ // 起動時のお知らせには出さない（不具合に近い直し・R A さん・2026-12-05）
     ['地', '係の設定「地図で、自分の区域以外を選べないようにする」をオフにしているときは、ほかの区域の家を押しても「あなたの区域カードではありません」の確認を出さず、すぐ開けるようにしました。']
   ] },
@@ -4904,13 +4909,13 @@ function fitAll() {
   const pts = polyTerrs().flatMap(t => t.polygon);
   if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
 }
-/* 自分の区域カード以外で記録するときの確認（区域ごとに1回。画面を開き直すとまた出る） */
+/* 自分の区域カード以外で、訪問の記録をつけるときの確認（区域ごとに1回。アプリを開き直すとまた出る）
+   2026.13.196（R A さん・2026-12-05）：家・集合住宅・区域を押したとき、家を足すときには出さない。訪問の記録をつけようとしたときだけ、
+   「ほかの人の区域です。記録しますか？」と聞く（止められているのではないと分かる文に）。係の設定 lockOthers のオン・オフにかかわらず同じ
+   （2026.13.195 の「オフなら確認を出さない」は、この形に置きかえた） */
 const terrAck = new Set();
 function needTerrConfirm(tid, keys) {
   if (!tid || isAdmin()) return false;
-  // 係の設定「地図で、自分の区域以外を選べないようにする」がオフのときは、この確認も出さない（ほかの区域の家もすぐ開ける・家も足せる）
-  // （オフにしても「あなたの区域カードではありません」が出て、選べないように見えた・R A さん・2026-12-05・2026.13.195）
-  if (!lockOn()) return false;
   const t = terrById(tid);
   if (!t || myTerr(t) || terrAck.has(tid)) return false;
   // 自分が受け取っている特別区域（オートロック・一度も会えていない家など）の家は、確認しない
@@ -4927,18 +4932,13 @@ function needTerrConfirm(tid, keys) {
   }
   return true;
 }
-function guardTerr(tid, keys, proceed) {
-  if (!needTerrConfirm(tid, keys)) { proceed(); return; }
+function recGuard(hid, unit, proceed, cancel) {
+  const h = houseById(hid), tid = h ? h.terrId : null;
+  if (!needTerrConfirm(tid, [K(hid, unit)])) { proceed(); return; }
   const t = terrById(tid);
-  setSheet(headHtml(t, 'あなたの区域カードではありません', esc(t.name)) + `
-    <div class="notice warn"><b>区域${esc(t.no)}は、あなたが受け取っている区域カードではありません。</b><br>
-      ${t.holder ? 'ほかの人が担当しています。' : '今は担当者がいません。'}</div>
-    <p class="q">この家を訪問しましたか？</p>
-    <button class="btn primary block" id="gOk">はい。訪問しました</button>
-    <button class="btn block" data-close>いいえ（やめる）</button>
-    <p class="hint">区域カードを回るときは、受け取っている区域だけを訪問してください。<br>
-      この区域では、画面を開き直すまで、この確認は出ません。自分の留守宅カードの家では出ません。</p>`);
-  $('#gOk').onclick = () => { terrAck.add(tid); closeSheet(); proceed(); };
+  ask('', { title: t.holder ? 'ほかの人の区域です。記録しますか？' : 'だれも受け取っていない区域です。記録しますか？',
+    body: 'この区域では、アプリを開き直すまで、もう聞きません。', ok: '記録する', cancel: 'やめる', danger: false })
+    .then(ok => { if (ok) { terrAck.add(tid); proceed(); } else if (cancel) cancel(); });
 }
 async function onHouseTap(id) {
   const h = houseById(id); if (!h) return;
@@ -4983,13 +4983,12 @@ async function onHouseTap(id) {
   if (!canTapHouse(h)) { toast('自分の区域以外の家は選べません'); return; }
   const tg = target && target.hid === id ? target : null;
   if (tg) clearTarget();
-  if (tg && tg.reco && h.terrId) terrAck.add(h.terrId); // おすすめから開いた家は、区域の確認を出さない
-  guardTerr(h.terrId, tg && tg.unit ? [K(h.id, tg.unit)] : targets(h).map(u => K(h.id, u)), () => {
-    if (tg && tg.route) { openMemo(K(id, tg.unit)); return; }                 // 再訪問から：メモ・記録の画面
-    if (tg && (h.type !== 'apt' || tg.unit)) { openTarget(id, tg.unit, false, true); return; } // まず記録とメモを見る
-    if (h.type === 'apt') { if (h.units.length) openAptSeq(id); else openBuilding(id); }
-    else openTarget(id, '', false);
-  });
+  if (tg && tg.reco && h.terrId) terrAck.add(h.terrId); // おすすめから開いた家は、記録のときの区域の確認を出さない
+  // 押したときは確かめない（ほかの人の区域の確認は、訪問の記録をつけるときだけ・recGuard・2026.13.196）
+  if (tg && tg.route) { openMemo(K(id, tg.unit)); return; }                 // 再訪問から：メモ・記録の画面
+  if (tg && (h.type !== 'apt' || tg.unit)) { openTarget(id, tg.unit, false, true); return; } // まず記録とメモを見る
+  if (h.type === 'apt') { if (h.units.length) openAptSeq(id); else openBuilding(id); }
+  else openTarget(id, '', false);
 }
 function setMode(m) {
   if (m !== 'normal' && typeof hideNextPanel === 'function') hideNextPanel();
@@ -5661,6 +5660,8 @@ function deleteVisit(v, after) {
   if (after) after();
 }
 function saveVisit(hid, unit, result, extra, keepOpen, onUndo) {
+  // ほかの人の区域・だれも受け取っていない区域なら、記録する前に1回だけ確かめる（やめたら、記録の画面はそのまま・2026.13.196）
+  if (needTerrConfirm((houseById(hid) || {}).terrId, [K(hid, unit)])) { recGuard(hid, unit, () => saveVisit(hid, unit, result, extra, keepOpen, onUndo)); return; }
   if (!keepOpen) closeSheet();
   const k = K(hid, unit), cur = fol(k);
   let msg = `${unit ? `${unitTitle(houseById(hid), unit)}を` : ''}「${RESULT_LABEL[result]}」で記録しました`;
@@ -7094,7 +7095,7 @@ function openAptSeq(hid, startUnit) {
     for (let i = from; i < us.length; i++) if (isMine(us[i]) && !doneToday(us[i]) && !isRef(us[i])) return i;
     return us.length;
   };
-  const save = (result, extra) => { saveVisit(hid, houseById(hid).units[idx], result, extra, true); go(nextIdx(idx + 1)); };
+  const save = (result, extra) => { const i = idx, u = houseById(hid).units[i]; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true); go(nextIdx(i + 1)); }); }; // ほかの人の区域の確認は記録のときだけ（2026.13.196）
 
   const paint = () => {
     const h = houseById(hid); if (!h) { closeSheet(); return; }
@@ -7158,9 +7159,8 @@ function openAptSeq(hid, startUnit) {
     });
     $$('[data-fol]', S).forEach(x => x.onclick = () => { if (x.dataset.fol === '1') { st.step = 'memo'; paint(); } else save('met', {}); });
     $$('[data-memosave]', S).forEach(x => x.onclick = () => {
-      const u2 = houseById(hid).units[idx];
-      saveFollowVisit(hid, u2, $('#stepMemo').value, true, readNext('stepNext'));
-      go(nextIdx(idx + 1));
+      const i = idx, u2 = houseById(hid).units[i], text = $('#stepMemo').value, nx = readNext('stepNext');
+      recGuard(hid, u2, () => { saveFollowVisit(hid, u2, text, true, nx); go(nextIdx(i + 1)); });
     });
     $$('[data-refok]', S).forEach(x => x.onclick = () => save('refused', { age: st.age, dnc: true }));
     $$('[data-back]', S).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });
@@ -7451,7 +7451,7 @@ function addAt(ll, inDraw) {
     map.setZoomAround(map.latLngToContainerPoint(ll), 18);
     toast('地図を大きくしました。家の屋根の真ん中を、もう一度押してください'); return;
   }
-  if (!inDraw && needTerrConfirm(tid, null)) { guardTerr(tid, null, () => addAt(ll, inDraw)); return; }
+  // 家を足すときは、ほかの人の区域でも確かめない（確認は訪問の記録をつけるときだけ・2026.13.196）
   if (inDraw ? drawTap === 'house' : addQuick()) {
     addCount++; updateAddBar();
     const note = !tid && addCount === 1 ? '。区域は線を完成すると決まります' : '';
@@ -9033,6 +9033,7 @@ function followCard(k, f, pinned) {
 /* 会えた・留守のスタンプ：訪問の記録として残し（区域の地図にも反映）、メモのいちばん上に日時と結果を入れる */
 async function stampFollow(k, res, curText, after) {
   const [hid, unit] = parseKey(k);
+  if (!await new Promise(r => recGuard(hid, unit, () => r(true), () => r(false)))) return; // ほかの人の区域の確認（ふつうは自分の再訪問なので出ない・2026.13.196）
   const mine = visitsOf(k).find(v => v.by === me().id);
   if (mine && mine.result === res && Date.now() - Date.parse(mine.at) < 120000 &&
       !await ask(`2分以内に「${RESULT_LABEL[res]}」を記録しています。もう一度記録しますか？`)) return;

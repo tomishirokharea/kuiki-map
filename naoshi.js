@@ -370,7 +370,7 @@
     const firstTodo = () => { const h = houseById(hid); return (h && h.units.find(u => !doneNow(u) && !isRef(u))) || null; };
     const st = { unit: selUnit || firstTodo(), step: 'result', age: null, interest: null, override: false };
     const pick = u => { Object.assign(st, { unit: u, step: 'result', age: null, interest: null, override: false }); paint(); };
-    const save = (result, extra) => { const u = st.unit; saveVisit(hid, u, result, extra, true); pick(firstTodo()); };
+    const save = (result, extra) => { const u = st.unit; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true); pick(firstTodo()); }); }; // ほかの人の区域の確認は記録のときだけ（app.js・2026.13.196）
 
     const paint = () => {
       const h = houseById(hid); if (!isDuplex(h)) { closeSheet(); return; }
@@ -428,8 +428,8 @@
       });
       $$('[data-fol]', S).forEach(x => x.onclick = () => { if (x.dataset.fol === '1') { st.step = 'memo'; paint(); } else save('met', {}); });
       $$('[data-memosave]', S).forEach(x => x.onclick = () => {
-        saveFollowVisit(hid, st.unit, $('#stepMemo').value, true, readNext('stepNext'));
-        pick(firstTodo());
+        const u = st.unit, text = $('#stepMemo').value, nx = readNext('stepNext');
+        recGuard(hid, u, () => { saveFollowVisit(hid, u, text, true, nx); pick(firstTodo()); }); // ほかの人の区域の確認（2026.13.196）
       });
       $$('[data-refok]', S).forEach(x => x.onclick = () => save('refused', { age: st.age, dnc: true }));
       $$('[data-back]', S).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });
