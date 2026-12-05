@@ -10,7 +10,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 /* 知らせる画面 */
 "現在地を知らせる": "Compartir mi ubicación",
 "待ち合わせのときに": "Para encontrarse con alguien",
-"えらんだ人の地図に、今のあなたの場所と名前が出ます。場所はこの1回だけで、歩いても更新されません。30分たつと自動で消えます。": "En el mapa de la persona elegida aparecerán su ubicación actual y su nombre. Es solo esta vez; no se actualiza al caminar. Desaparece sola después de 30 minutos.",
+"えらんだ人の地図に、今のあなたの場所と名前が出ます。場所はこの1回だけで、歩いても更新されません。30分たつと自動で消えます。": "En el mapa de las personas elegidas aparecerán su ubicación actual y su nombre. Es solo esta vez; no se actualiza al caminar. Desaparece sola después de 30 minutos.",
 "現在地を調べています…": "Buscando su ubicación…",
 "現在地が分かりました": "Ubicación encontrada",
 "（誤差 約{0}m）": "(margen de unos {0} m)",
@@ -25,6 +25,11 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "{0}人に現在地を知らせました（30分で自動で消えます）": "Su ubicación se envió a {0} personas (desaparece sola en 30 minutos)",
 "{0}人への知らせを取り消しました": "Se canceló el aviso a {0} personas",
 "まとめて取り消す": "Cancelar todos",
+"{0}人に知らせています": "Avisó a {0} personas",
+"1人ずつ見る・取り消す": "Ver y cancelar uno por uno",
+"次の{0}人に、今の場所を知らせますか？": "¿Avisar su ubicación actual a estas {0} personas?",
+"知らせる": "Avisar",
+"知らせられない人が入っていました。この画面を閉じて、開き直してください": "Hay alguien a quien no se puede avisar. Cierre esta pantalla y vuelva a abrirla",
 "えらんだ人に知らせずに閉じますか？": "¿Cerrar sin avisar a las personas elegidas?",
 "知らせる人をえらんでください": "Elija a quién avisar",
 "知らせられる人がいません。": "No hay nadie a quien avisar.",
@@ -60,7 +65,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "印を消しました": "Marca quitada",
 /* 地図の「?」の1行（<b>長押し</b>で文が分かれるので、切れはしで訳す） */
 "右下の現在地ボタンを": "En el botón de ubicación (abajo a la derecha del mapa),",
-"すると、今いる場所をなかまに知らせられます（待ち合わせ用。30分で自動で消えます）。": "y podrá avisar dónde está a un hermano (para encontrarse; desaparece sola en 30 minutos).",
+"すると、今いる場所をなかまに知らせられます（待ち合わせ用。30分で自動で消えます）。": "y podrá avisar dónde está a los hermanos (para encontrarse; desaparece sola en 30 minutos).",
 /* 変更の一覧 */
 "現在地を知らせるとき、何人でもえらべるようにしました（1回に20人まで。グループの「全員えらぶ」もあります）。受け取った知らせの帯は、ほかのお知らせと重ならないようにし、地図では右下のボタンと区域カードの案内をふさがない場所に出すようにしました。": "Al compartir su ubicación, ahora puede elegir a varias personas (hasta 20 cada vez; también está «Elegir a todos» del grupo). La franja del aviso recibido ya no se superpone con otros avisos, y en el mapa aparece donde no tapa los botones de abajo a la derecha ni la guía de la tarjeta de territorio.",
 "待ち合わせ用：地図の右下の現在地ボタンを長押しすると、今いる場所を、えらんだ人に知らせられるようにしました。相手の地図にあなたの名前の印が出て、押すとGoogleマップの道順も開けます。場所はその1回だけで、30分たつと自動で消えます（「取り消す」でも消せます）。": "Para encontrarse: mantenga pulsado el botón de ubicación (abajo a la derecha del mapa) para avisar dónde está a las personas elegidas. En su mapa aparece una marca con su nombre y, al tocarla, se puede abrir la ruta en Google Maps. Es solo esa vez y desaparece sola en 30 minutos (también con «Cancelar»).",

@@ -145,42 +145,43 @@
   }
 
   /* ---------- 帯の置き場所（2026.13.193・下の知らせを二重にしない） ----------
-     ・ほかのお知らせ（#toast：「記録しました［取り消す］」など）が出ている間は、帯を引っこめる（下に出る知らせはいつも1つ）。消えたら戻す
-     ・下のタブのすぐ上に出す（タブの高さは文字の大きさで変わるので、実際の位置から決める）
-     ・地図では、右の列（現在地・「?」のボタン）を空け、区域カードの案内（#cardBar）が出ていればその上に出す */
-  let placeRaf = 0;
+     ・ほかのお知らせ（#toast：「記録しました［取り消す］」など）が画面の下に出ている間は、帯を引っこめる（下に出る知らせはいつも1つ）。消えたら戻す
+     ・位置は、文字の大きさの zoom がかかっていない <main> の枠から決める（古い iPhone の Safari では、zoom のかかった
+       部品の位置が正しく取れないことがあるため・監査 M-2）。スマホは下のタブのすぐ上、パソコン・横向きタブレット（タブが左の縦並び）は画面の下（監査 H-1）
+     ・地図では右の列（現在地・「?」のボタン）と左のタブを空ける。区域カードの案内・「?」・記録のあとのパネルが出ている間は CSS で隠す
+     ・上に入りきらない（横向きのスマホで文字がとても大きい、など）ときは引っこめる。地図タブの数字と印の光は残る（監査 M-1） */
+  let placeRaf = 0, bandH = 0;
   function place() {
     if (placeRaf) return;
     placeRaf = requestAnimationFrame(() => {
       placeRaf = 0;
       const el = document.getElementById('ichiBand');
       if (!el || el.hidden) return;
-      const t = document.getElementById('toast');
-      el.classList.toggle('ib-yield', !!t && !t.hidden); // ほかのお知らせが先（CSS で隠す）
-      const vh = window.innerHeight || document.documentElement.clientHeight;
-      const tabs = document.getElementById('tabs');
-      const tr = tabs ? tabs.getBoundingClientRect() : null;
-      let bottom = tr && tr.height ? vh - tr.top + 10 : 16; // タブが隠れている（集中して回る画面など）ときは画面の下から
+      const vh = document.documentElement.clientHeight || window.innerHeight; // 拡大しても変わらない、fixed の基準の高さ（監査 L-9）
+      const mn = document.querySelector('main'), mr = mn ? mn.getBoundingClientRect() : null;
       const vm = document.getElementById('view-map'), onMap = !!vm && !vm.hidden;
+      el.classList.remove('ib-yield');
       el.classList.toggle('ib-map', onMap);
-      if (onMap) {
-        const cb = document.getElementById('cardBar');
-        if (cb && !cb.hidden) { const r = cb.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, vh - r.top + 8); }
-      }
-      el.style.bottom = Math.round(bottom) + 'px';
+      let bottomPx = 16, atEdge = true;
+      if (mr && mr.height && vh - mr.bottom > 4) { bottomPx = vh - mr.bottom + 10; atEdge = false; } // スマホ：main のすぐ下が下のタブ
+      el.style.bottom = atEdge ? 'calc(16px + env(safe-area-inset-bottom))' : Math.round(bottomPx) + 'px';
+      el.style.left = onMap && mr ? Math.round(mr.left + 10) + 'px' : ''; // パソコンでは main の左に縦のタブがある
+      const h = el.offsetHeight || bandH; if (el.offsetHeight) bandH = el.offsetHeight;
+      const topLimit = (mr ? mr.top : 0) + (onMap ? 72 : 8); // 地図では「区域をえらぶ」の段を空ける
+      let off = vh - bottomPx - h < topLimit;
+      const t = document.getElementById('toast');
+      if (t && !t.hidden) { const r = t.getBoundingClientRect(); if (!r.height || r.top + r.height / 2 > vh / 2) off = true; } // 下に出ているお知らせにだけ譲る（上に出たものとは重ならない・監査 L-7）
+      el.classList.toggle('ib-yield', off);
     });
   }
   (() => {
     const mo = new MutationObserver(place);
     const watch = (id, filt) => { const e = document.getElementById(id); if (e) mo.observe(e, { attributes: true, attributeFilter: filt }); };
-    watch('toast', ['hidden']);
-    watch('cardBar', ['hidden', 'class']);
+    watch('toast', ['hidden', 'style']);
     watch('view-map', ['hidden']);
-    watch('tabs', ['hidden', 'class', 'style']);
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', place);
-    // 区域カードの案内は中身で高さが変わる（文字の大きさ・進み具合）
-    if (typeof ResizeObserver === 'function') { const cb = document.getElementById('cardBar'), ro = new ResizeObserver(place); if (cb) ro.observe(cb); const tb = document.getElementById('tabs'); if (tb) ro.observe(tb); }
+    if (typeof ResizeObserver === 'function') { const mn = document.querySelector('main'); if (mn) new ResizeObserver(place).observe(mn); }
   })();
 
   /* ---------- 開いたときの画面（2026.13.192）：開いた直後に届いていたら、1回だけ ---------- */
@@ -236,9 +237,11 @@
     const row = u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" value="${esc(u.id)}"${g && u.group === g ? ' data-ing="1"' : ''}>${esc(u.name)}</label>`;
     const sent = prune(store(SENT_KEY), true);
     const sentIds = Object.keys(sent).filter(id => userById(id));
-    const sentRows = sentIds.map(id =>
-      `<div class="setrow"><span>${esc(uname(id))}さんに知らせています<span class="muted">（${esc(agoTxt(sent[id]))}）</span></span><button type="button" class="btn small danger" data-icdel="${esc(id)}">取り消す</button></div>`).join('') +
-      (sentIds.length > 1 ? '<div class="row"><button type="button" class="btn small danger" id="icDelAll">まとめて取り消す</button></div>' : '');
+    const oneRow = id => `<div class="setrow"><span>${esc(uname(id))}さんに知らせています<span class="muted">（${esc(agoTxt(sent[id]))}）</span></span><button type="button" class="btn small danger" data-icdel="${esc(id)}">取り消す</button></div>`;
+    // 2人以上なら「まとめて取り消す」を上に。3人以上は1行にまとめ、1人ずつはたたんだ中に（多くの人に送っても、人をえらぶ欄が遠くならない・監査 M-3）
+    const sentRows = !sentIds.length ? '' : sentIds.length === 1 ? oneRow(sentIds[0])
+      : `<div class="setrow" id="icSentSum"><span>${sentIds.length}人に知らせています</span><button type="button" class="btn small danger" id="icDelAll">まとめて取り消す</button></div>` +
+        (sentIds.length >= 3 ? `<details class="more" id="icSentMore"><summary>1人ずつ見る・取り消す</summary>${sentIds.map(oneRow).join('')}</details>` : sentIds.map(oneRow).join(''));
     setSheet(headHtml(null, '現在地を知らせる', '待ち合わせのときに') + `
       <p>えらんだ人の地図に、今のあなたの場所と名前が出ます。場所はこの1回だけで、歩いても更新されません。30分たつと自動で消えます。</p>
       <div class="notice" id="icPos">現在地を調べています…</div>
@@ -255,6 +258,8 @@
     const S = $('#sheet');
     const posEl = () => $('#icPos', S);
     const picked = () => $$('#icList input:checked', S).map(x => x.value);
+    // グループの「全員えらぶ」が、これ以上えらべないところまで来ているか（全員えらんだ・または上限に届いた）。そのときは「えらぶのをやめる」（監査 L-1）
+    const gFull = () => { const bx = $$('#icList input[data-ing]', S); return !!bx.length && (bx.every(x => x.checked) || (picked().length >= TO_MAX && bx.some(x => x.checked))); };
     let posFail = false; // 現在地が取れなかった（「もう一度調べる」を出す・監査 L-2）
     const upd = () => {
       const b = $('#icSend', S); if (!b) return;
@@ -263,7 +268,7 @@
       b.textContent = !ids.length ? '知らせる人をえらんでください' : ids.length === 1 ? `${uname(ids[0])}さんに知らせる` : `えらんだ${ids.length}人に知らせる`;
       if (ids.length && !pos) b.textContent += posFail ? '（現在地が分かりません）' : '（現在地を調べています…）';
       const ag = $('#icAllG', S);
-      if (ag) { const bx = $$('#icList input[data-ing]', S); ag.textContent = bx.length && bx.every(x => x.checked) ? 'えらぶのをやめる' : '全員えらぶ'; }
+      if (ag) ag.textContent = gFull() ? 'えらぶのをやめる' : '全員えらぶ';
     };
     /* 現在地：開くたびに1回だけ取る（この画面の分だけ。閉じたあとに届いた分は使わない）。失敗したら、もう一度調べられる */
     const getPos = () => {
@@ -291,10 +296,10 @@
       upd();
     };
     if ($('#icAllG', S)) $('#icAllG', S).onclick = () => {
-      const bx = $$('#icList input[data-ing]', S), all = bx.every(x => x.checked);
+      const bx = $$('#icList input[data-ing]', S), full = gFull();
       let n = picked().length;
-      bx.forEach(x => { if (all) { x.checked = false; return; } if (!x.checked && n < TO_MAX) { x.checked = true; n++; } });
-      if (!all && bx.some(x => !x.checked)) toast(`1回に知らせられるのは${TO_MAX}人までです`);
+      bx.forEach(x => { if (full) { x.checked = false; return; } if (!x.checked && n < TO_MAX) { x.checked = true; n++; } });
+      if (!full && bx.some(x => !x.checked)) toast(`1回に知らせられるのは${TO_MAX}人までです`);
       upd();
     };
     $('#icQ').oninput = e => {
@@ -302,15 +307,23 @@
       filterNames($$('#icList [data-name]', S), q);
       $$('#icList .hgrp', S).forEach(h => { h.hidden = !!q; }); // さがしている間は見出しを隠す
     };
+    // 取り消したあとの「知らせています」の行：残りの人数に合わせて、まとめの行を直す・なくす
+    const tidySent = () => {
+      const left = $$('[data-icdel]', S).length, sum = $('#icSentSum', S), more = $('#icSentMore', S);
+      if (left >= 2 && sum) { sum.querySelector('span').textContent = `${left}人に知らせています`; return; }
+      if (sum) sum.remove();
+      if (more && left === 1) { const r = more.querySelector('.setrow'); if (r) more.before(r); }
+      if (more && left < 2) more.remove();
+    };
     $$('[data-icdel]', S).forEach(x => x.onclick = async () => {
       x.disabled = true;
-      if (await cancelTo([x.dataset.icdel])) { const r = x.closest('.setrow'); if (r) r.remove(); const da = $('#icDelAll', S); if (da && $$('[data-icdel]', S).length < 2) da.closest('.row').remove(); } // 行だけ消す（画面は開いたまま）
+      if (await cancelTo([x.dataset.icdel])) { const r = x.closest('.setrow'); if (r) r.remove(); tidySent(); } // 行だけ消す（画面は開いたまま）
       else x.disabled = false;
     });
     if ($('#icDelAll', S)) $('#icDelAll', S).onclick = async () => {
       const ids = $$('[data-icdel]', S).map(x => x.dataset.icdel);
       const da = $('#icDelAll', S); da.disabled = true;
-      if (await cancelTo(ids)) { $$('[data-icdel]', S).forEach(x => { const r = x.closest('.setrow'); if (r) r.remove(); }); da.closest('.row').remove(); }
+      if (await cancelTo(ids)) { $$('[data-icdel]', S).forEach(x => { const r = x.closest('.setrow'); if (r) r.remove(); }); tidySent(); }
       else da.disabled = false;
     };
     // 「えらんだまま閉じる」ときは確かめる（今日回る人と同じ作法）
@@ -322,12 +335,15 @@
     $('#icSend').onclick = async () => {
       const ids = picked();
       if (!ids.length || !pos) return;
+      // 3人以上に送るときは、名前を見せて確かめる（「全員えらぶ」からの送りすぎを防ぐ・監査 L-6）
+      if (ids.length >= 3 && !await ask(`次の${ids.length}人に、今の場所を知らせますか？`, { title: `次の${ids.length}人に、今の場所を知らせますか？`, body: ids.map(id => uname(id) + 'さん').join('、'), ok: '知らせる', danger: false })) return; // ask が文字をエスケープする
       const b = $('#icSend', S); b.disabled = true; b.textContent = '知らせています…';
       // 1人のときは文字で送る（古いサーバーとも合う）。2人以上は配列
       try { await api('loc_share', { to: ids.length === 1 ? ids[0] : ids, lat: pos.lat, lng: pos.lng }); }
       catch (e) {
         b.disabled = false; upd();
         if (e.code !== 'auth') toast(e.code === 'unknown_action' ? 'この機能は、サーバーが新しくなってから使えるようになります'
+          : e.code === 'bad_request' ? '知らせられない人が入っていました。この画面を閉じて、開き直してください' // 名簿が古い（やめた人）など（監査 L-3）
           : '知らせられませんでした。電波のよい所で、もう一度ためしてください');
         return;
       }
