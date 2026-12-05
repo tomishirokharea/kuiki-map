@@ -1089,7 +1089,7 @@ button.ktag{cursor:pointer}
       <p class="rt"><span class="stamp xs${noCls(x.t.no)}">${esc(x.t.no)}</span> ${esc(x.t.name || '')}${x.freshNow ? ' <span class="nowtag">今</span>' : ''}${x.focus ? ' <span class="focustag">区域係のおすすめ</span>' : ''}${dayOnlyN(x.keys.length) ? ' <span class="daytag">今日だけ</span>' : ''}</p>
       ${x.chance != null ? `<p class="metline">${slotShort(x.slot)}に会える見込み 約${pctTxt(x.chance)}<small class="muted">（目安）</small></p>` : ''}
       ${profLine(x.t, 'away')}
-      <p class="muted"><b>会えていない家 ${x.keys.length}軒</b>が、このカードに入ります<span>（${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒）</span>${x.freshNow && x.slot !== cur ? `<span>（今まだ訪ねていない家 ${x.freshNow}軒）</span>` : ''}${x.longDays ? `<span>。いちばん長い家は${x.longDays}日会えていません</span>` : ''}</p>
+      <p class="muted"><b>会えていない家 ${x.keys.length}軒</b>が、このカードに入ります<span>（${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒）</span>${x.freshNow && (x.slot !== cur || x.freshNow !== x.fresh) ? `<span>（今まだ訪ねていない家 ${x.freshNow}軒）</span>` : ''}${x.longDays ? `<span>。いちばん長い家は${x.longDays}日会えていません</span>` : ''}</p>
       ${x.dist != null || x.t.holder ? `<p class="muted">${[x.dist != null ? `ここから約${fmtDist(x.dist)}` : '', x.t.holder ? 'あなたの区域' : ''].filter(Boolean).join('　')}</p>` : ''}
       ${x.tc != null && !isSimple() ? `<p class="muted">試した時間帯 ${x.tc}/${SLOTS.length}</p>` : ''}
       ${x.ext && !isSimple() ? '<p class="muted">区域は回り終えています（残りの留守宅）</p>' : ''}

@@ -62,9 +62,10 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(all.length === 1, `${tag}：一覧は区域ごとに1行（時間帯ごとに分けない）`, all);
   ok(all[0] && JSON.stringify(all[0].keys) === JSON.stringify(want), `${tag}：カードの家は、まだ会えていない家6軒すべて（1枚の軒数2では切らない・上限回数に届いた家と会えた家は入れない）`, all[0] && all[0].keys);
   const noon = await sugg(pg, tid, [sWdNoon]);
-  ok(noon.length === 1 && noon[0].fresh === 2 && noon[0].keys.length === 6, `${tag}：平日の昼をえらぶと、その時間帯にまだ訪ねていない家は2軒、カードの家は6軒`, noon);
+  // 2026.13.197 から時間帯は曜日ごと：平日の昼に1日だけ留守の家（h0〜h3）も、ほかの曜日の昼がまだあるので「まだ」に数える
+  ok(noon.length === 1 && noon[0].fresh === 6 && noon[0].keys.length === 6, `${tag}：平日の昼をえらぶと、その時間帯にまだ訪ねていない家は6軒（1つの曜日だけ留守の家も、ほかの曜日がまだ）、カードの家は6軒`, noon);
   const morn = await sugg(pg, tid, [sWeMorn, sWdNoon]);
-  ok(morn.length === 1 && morn[0].slot === sWeMorn && morn[0].fresh === 4, `${tag}：2つの時間帯をえらぶと、まだ訪ねていない家が多い時間帯（土日の朝・4軒）が目安になる`, morn);
+  ok(morn.length === 1 && morn[0].slot === sWeMorn && morn[0].fresh === 6, `${tag}：2つの時間帯をえらぶと、まだ訪ねていない家が多い時間帯が目安になる（同じ数なら先の時間帯・2026.13.197 から曜日ごとなので、どちらも6軒）`, morn);
   // 一覧の画面
   const row = await pg.evaluate(tid => { openAwayPick(false); const m = document.querySelector('#sheet #apMore'); if (m) m.click();
     const b = [...document.querySelectorAll('#sheet [data-awaytake2]')].filter(x => x.dataset.awaytake2 === tid); const art = b[0] && b[0].closest('article'); return { n: b.length, txt: art ? art.textContent.replace(/\s+/g, ' ') : '' }; }, tid);

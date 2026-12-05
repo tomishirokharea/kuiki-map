@@ -56,7 +56,8 @@ async function page(w, lang = 'ja') {
   await pg.evaluate(uid => { D().currentUser = uid; Store.save(); renderAll(); }, a);
   // A：今の時間帯とほかの時間帯をえらぶ。ほかの時間帯のほうが多い → best はほかの時間帯、freshNow は今の4軒
   const A = await pg.evaluate(([tid, cur, other]) => { const x = awaySuggestions(me().id, [cur, other]).find(y => y.t.id === tid); return x ? { slot: x.slot, fresh: x.fresh, freshNow: x.freshNow, n: x.keys.length } : null; }, [tid, cur, other]);
-  ok(A && A.slot === other && A.fresh === 6 && A.freshNow === 4, `A：えらんだ時間帯[${cur}, ${other}]：目安は${other}（6軒）、今まだ4軒`, A);
+  // 2026.13.197 から：目安の時間帯の数は曜日を決めない数え方（1つの曜日だけ留守の家も「まだ」）、今まだの数は今の曜日・時刻で数える
+  ok(A && A.fresh === 6 && A.freshNow === 4, `A：えらんだ時間帯[${cur}, ${other}]：目安の時間帯の数は6軒、今まだ4軒（今と同じ曜日・時刻に留守だった2軒を除く）`, A);
   // 画面の行：「今」の印と（今まだ訪ねていない家 4軒）
   const rowA = await pg.evaluate(([tid, cur, other]) => { me().slots = [cur, other]; Store.save(); lsSet('kuiki_awaysort_' + me().id, 'long'); openAwayPick(false); const m = document.querySelector('#sheet #apMore'); if (m) m.click();
     const bt = [...document.querySelectorAll('#sheet [data-awaytake2]')].find(x => x.dataset.awaytake2 === tid); const art = bt && bt.closest('article');
