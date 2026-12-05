@@ -79,10 +79,11 @@
      ・余白は、そのとき地図の上に出ている部品（「区域をえらぶ」・切りかえ・留守宅カードの案内・帯・右のボタン）から決める（監査 M-2）
      ・位置を待っている間に、利用者が地図を動かした・ほかの画面に移ったときは、あとから引きもどさない（監査 L-1・N-2）
      ・相手だけを出すときも、上下の部品の間の空いているところに置く（留守宅カードの案内の裏にかくさない・監査 N-1） */
-  let fitSeq = 0, unwatch = () => {};
+  let fitSeq = 0, unwatch = () => {}, own = false; // own：この画面が自分で動かしている間（利用者の操作と区別する）
   function showOn(s) {
     blinkId = s.id; blinkUntil = Date.now() + BLINK_MS;
     clearTimeout(blinkTimer); blinkTimer = setTimeout(() => { blinkUntil = 0; draw(); }, BLINK_MS + 100);
+    if (typeof firstMapShow !== 'undefined') firstMapShow = false; // はじめて地図を出すときの「全区域を見る」の拡大で上書きしない（ほかの「地図で開く」と同じ・再監査 L-a）
     if (typeof showView === 'function') showView('map');
     const there = [s.lat, s.lng], seq = ++fitSeq;
     let north = false, userMoved = false;
@@ -100,8 +101,8 @@
       const room = mc.height - top - bottom; // 上下の部品の間に空いている高さ
       return { tl: [24, Math.round(top)], br: [90, Math.round(bottom)], ok: room >= 80, one: room >= 40 }; // 右は現在地・「?」のボタンの列。2人は80px、相手だけなら40px あれば入れる
     };
-    let own = false; // この画面が自分で動かしている間（利用者の操作と区別する）
     const fit = mine => {
+      if (seq !== fitSeq) return; // あとから押した「地図で見る」が先（前の押しの分は動かさない・再監査 L-b）
       draw();
       const p = pads(), z = Math.min(Math.max(map.getZoom() || 0, 17), map.getMaxZoom());
       own = true;
