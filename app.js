@@ -325,7 +325,8 @@ const DATA_VER = 2; // データの種類が増えたら上げる（端末が一
 const CACHE_KEYS = ['c2_meta', 'c2_houses', 'c2_visits']; // 端末の保存：3つに分けて、変わった分だけ書く
 const BIG_SAVE_GAP_MS = 10 * 60000; // 家・記録（大きい部分）を端末に書く間隔の最短（閉じるときは、いつでも書く）
 const FAILED_KEY = 'kuiki_failed'; // 何度送っても受け付けられなかった変更（捨てずに取っておく）
-const ORPHAN_KEY = 'kuiki_orphan', ORPHAN_DAYS = 7; // 合いことばが使えなくなったときの、まだ送っていない変更（同じ人として登録し直したら送る・点検②H-10）
+const ORPHAN_KEY = 'kuiki_orphan', ORPHAN_DAYS = 7, ORPHAN_DAYS_STALE = 30; // ORPHAN_DAYS_STALE：長く使わずに登録が外れたとき（K3）は、係の承認を待つあいだに消えないよう30日（監査 F-3）
+// 合いことばが使えなくなったときの、まだ送っていない変更（同じ人として登録し直したら送る・点検②H-10）
 const metaSigOf = j => JSON.stringify([j.users || null, j.settings || null, j.currentUser || null]);
 const ARR_COLS = ['territories', 'houses', 'visits', 'requests', 'awayCards', 'returns', 'schedules', 'users', 's13', 'agedata', 'holds']; // holds＝おすすめの家の押さえ（今行く・予定に入れる。kangaeru.js・2026-10-26）
 const MAP_COLS = ['dnc', 'follows', 'released', 'caution', 'langs']; // caution＝注意（！）の印（chui.js）。langs＝外国語の家（2026-11-08）
@@ -1135,15 +1136,15 @@ function authLost(why) {
   let kept = 0;
   try {
     const uid = Store.data && Store.data.currentUser ? String(Store.data.currentUser) : ''; // currentUser は使う人の id
-    if (uid) kept = orphanAdd(uid, Store.queue, failedList().filter(x => x && (!x.uid || x.uid === uid)));
+    if (uid) kept = orphanAdd(uid, Store.queue, failedList().filter(x => x && (!x.uid || x.uid === uid)), why === 'stale' ? ORPHAN_DAYS_STALE : 0);
   } catch (e) { kept = 0; /* 取っておけなくても、消すのは続ける */ }
   [TOKEN_KEY, QUEUE_KEY, SYNC_KEY, PENDING_KEY, FAILED_KEY, HF_KEY, AR_KEY].forEach(lsDel); // 失敗の数え方の控えも消す（監査5 N-5）
   Store.queue = [];
   // 長く使っていなかったスマホ（サーバーが why:'stale' を返す・K3・2026.13.191）：登録し直しの案内を出す
   if (why === 'stale') {
     showBlocking('このスマホは使えなくなりました',
-      'しばらく使わなかったため、このスマホの登録が外れました。区域の情報は、このスマホから消しました。もう一度使うときは、会衆の共通のQRコードを読んで、登録し直してください。' +
-      (kept ? `まだ送っていない記録（${kept}件）は、7日のあいだ取っておきます。同じ人として登録し直すと、送ります。` : ''));
+      'しばらく使わなかったため、このスマホの登録が外れました。区域の情報は、このスマホから消しました。もう一度使うときは、区域係に声をかけて、会衆の共通のQRコードを読み、登録し直してください。' +
+      (kept ? `まだ送っていない記録（${kept}件）は、${ORPHAN_DAYS_STALE}日のあいだ取っておきます。同じ人として登録し直すと、送ります。` : ''));
     return;
   }
   showBlocking('このスマホは使えなくなりました',
@@ -1207,16 +1208,17 @@ function orphanSave(by) {
   Object.keys(by).forEach(k => { const x = by[k]; if (x && ((x.queue || []).length || (x.failed || []).length)) out[k] = x; });
   if (Object.keys(out).length) lsSet(ORPHAN_KEY, JSON.stringify({ by: out })); else lsDel(ORPHAN_KEY);
 }
-function orphanAdd(uid, queue, failed) {
+function orphanAdd(uid, queue, failed, days) {
   if (!uid || (!(queue || []).length && !(failed || []).length)) return 0;
   const by = orphanLoad(), cur = by[uid] || {};
   by[uid] = { at: cur.at || new Date().toISOString(), queue: (cur.queue || []).concat(queue || []), failed: (cur.failed || []).concat(failed || []) };
+  { const dd = Math.max(Number(cur.days) || 0, Number(days) || 0); if (dd > ORPHAN_DAYS) by[uid].days = dd; } // 取っておく日数（ふつうは7日。長いほうを残す）
   orphanSave(by);
   return (queue || []).length;
 }
 function orphanPurge() { // 7日すぎた分は消す（開いたときに毎回）
   const by = orphanLoad(); let ch = false;
-  Object.keys(by).forEach(k => { if (!(daysSince(by[k].at) <= ORPHAN_DAYS)) { delete by[k]; ch = true; } });
+  Object.keys(by).forEach(k => { if (!(daysSince(by[k].at) <= Math.max(ORPHAN_DAYS, Math.min(60, Number(by[k].days) || 0)))) { delete by[k]; ch = true; } });
   if (ch) orphanSave(by);
 }
 function keepOrphan() {
@@ -2984,10 +2986,10 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
   { v: '2026.13.191', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-05）
-    ['安', '長いあいだ使っていないスマホは、区域の情報を消すだけでなく、登録も自動で外れるようにしました（はじめは30日）。機種変更などで残った古いスマホを、あとで開いても情報が入らないようにするためです。もう一度使うときは、会衆の共通のQRコードで登録し直します。再訪問のメモや記録は消えません。']
+    ['安', '長いあいだ使っていないスマホは、区域の情報を消すだけでなく、登録も自動で外れるようにしました（はじめは30日）。機種変更などで残った古いスマホを、あとで開いても情報が入らないようにするためです。もう一度使うときは、区域係に声をかけて、会衆の共通のQRコードで登録し直します。サーバーに届いている記録は消えません。まだ送っていない記録は、30日のあいだスマホに取っておき、同じ人として登録し直すと送ります。']
   ] },
   { v: '2026.13.191', role: 'admin', items: [ // 係だけ・起動時のお知らせなし
-    ['係', '区域係：設定の「通信がない端末にデータを残す期間」の日数で、登録したスマホの登録も外れます。外れたスマホは、共通のQRコードの申し込みから、今までどおり登録できます。使うのをやめた人の名前は、区域係以外には配らないようにしました。']
+    ['係', '区域係：登録したスマホは、30日（設定の「通信がない端末にデータを残す期間」が30日より長いときは、その日数）使わないと、登録が外れます。外れたスマホは、共通のQRコードの申し込みから、今までどおり登録できます。使うのをやめた人の名前は、区域係以外には配らないようにしました。']
   ] },
   { v: '2026.13.190', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-04）
     ['留', '留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を目立たせます。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。']
@@ -12997,7 +12999,7 @@ function renderDataSet() {
       <button type="button" data-sset="${key}" data-v="0" aria-pressed="${st[key] === 0}">記録しない</button></div></div>`;
   $('#adDataSet').innerHTML =
     row('keepMonths', '訪問記録を残す期間', 'か月', 6, 'これより古い記録は、家ごとの最後の1件を残して、毎月整理します（自動整理を設定したとき）') +
-    row('cacheDays', '通信がない端末にデータを残す期間', '日', 5, 'この日数のあいだ通信できなかった端末は、保存した区域の情報を自動で消します。登録したスマホは、登録も外れます') +
+    row('cacheDays', '通信がない端末にデータを残す期間', '日', 5, 'この日数のあいだ通信できなかった端末は、保存した区域の情報を自動で消します。登録したスマホは、30日（この日数が30日より長いときは、この日数）使わないと、登録も外れます') +
     row('syncGroupSec', '一緒に回っているとき、ほかの人の記録を取りに行く間隔', '秒', 1, '短いほど早く反映されますが、サーバーが混みます。80人が同時に使っても、7秒なら余裕があります') +
     row('syncNormalSec', '区域カード・地図を見ているとき、取りに行く間隔', '秒', 5, 'ふだんの間隔です。混むときは長くしてください');
 }
@@ -15391,7 +15393,7 @@ function renderPeople() {
   const lim = cacheDaysLimit();
   const useBox = !(admin && LIVE) || devState.seenNo ? '' : `<div class="usebox" id="adUseBox">${!devState.seenBy ? '<p class="usenote">使っているかを確かめています…</p>'
     : nNone + nStale ? `<div class="chips" id="adUseChips" role="group" aria-label="使っているかの絞り込み"><button type="button" class="chip" data-puse="" aria-pressed="${!peopleUse}">すべて</button>${nNone ? `<button type="button" class="chip" data-puse="none" aria-pressed="${peopleUse === 'none'}">登録まだ（${nNone}）</button>` : ''}${nStale ? `<button type="button" class="chip" data-puse="stale" aria-pressed="${peopleUse === 'stale'}">しばらく開いていない（${nStale}）</button>` : ''}</div>
-      <details class="usehelp"><summary>うすい色の行について</summary><p class="usenote">うすい色の行は、まだ登録していない人（開いた記録も、訪問の記録もない人）と、${lim}日より長く開いていない人です。${lim}日より長く開いていないスマホからは、区域の情報が消えています（電波のある所で開き直すと、また使えます）。訪問の記録を付けたことがある人は、「登録まだ」には入れていません。その人だけのリンクで使っていて、まだ記録を付けていない人は、この版で一度開くまで「登録まだ」と出ます。</p></details>`
+      <details class="usehelp"><summary>うすい色の行について</summary><p class="usenote">うすい色の行は、まだ登録していない人（開いた記録も、訪問の記録もない人）と、${lim}日より長く開いていない人です。${lim}日より長く開いていないスマホからは、区域の情報が消えています（登録したスマホは登録も外れています。共通のQRコードで登録し直してもらいます）。訪問の記録を付けたことがある人は、「登録まだ」には入れていません。その人だけのリンクで使っていて、まだ記録を付けていない人は、この版で一度開くまで「登録まだ」と出ます。</p></details>`
     : `<p class="usenote">全員が登録していて、この${lim}日のあいだに開いています。</p>`}</div>`;
   const keepFocus = document.activeElement && document.activeElement.id === 'adPeopleQ' ? document.activeElement.selectionStart : null;
   box.innerHTML = `<h2 class="sec">${admin ? '人とグループ' : `${esc(myGroup())}グループの人`}</h2>
@@ -15454,7 +15456,7 @@ function openEditUser(id) {
     const u = userById(id); if (!u) { closeSheet(); return; }
     const ux = userUse(u);
     setSheet(headHtml(null, `${esc(u.name)}さん`, yomiOn() ? '名前・役割・グループ・よみを直します' : '名前・役割・グループを直します') + `
-      ${ux && ux.k ? `<p class="usenote">${ux.k === 'none' ? 'まだ登録していないようです（開いた記録も、訪問の記録もありません）。下の「リンク・QR」か、共通リンクのQRで登録できます。' : `${ux.days}日 開いていません。${cacheDaysLimit()}日より長く開いていないスマホからは、区域の情報が消えています（電波のある所で開き直すと、また使えます）。`}</p>` : ''}
+      ${ux && ux.k ? `<p class="usenote">${ux.k === 'none' ? 'まだ登録していないようです（開いた記録も、訪問の記録もありません）。下の「リンク・QR」か、共通リンクのQRで登録できます。' : `${ux.days}日 開いていません。${cacheDaysLimit()}日より長く開いていないスマホからは、区域の情報が消えています（登録したスマホは登録も外れています。共通のQRコードで登録し直してもらいます）。`}</p>` : ''}
       <label class="field"><span>名前</span>
         <input type="text" id="euName" maxlength="30" value="${esc(f.name)}" placeholder="例：山田 花子" autocomplete="off" lang="ja"></label>
       <p class="q">役割</p>
