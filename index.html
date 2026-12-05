@@ -859,9 +859,10 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 #ichiBand .ibrow .btn{flex:1}
 #ichiBand .ibrow .btn.primary{background:#6A1B9A;border-color:#6A1B9A;color:#fff}
 /* 「地図で見る」の枠を、やさしく光らせて押したくなるように（2026.13.194。「追加を終わる」の光と同じく、約3秒でゆっくり浮かんで消える） */
-#ichiBand #ibGo{animation:ibGoGlow 3s ease-in-out infinite}
-@keyframes ibGoGlow{0%,100%{box-shadow:0 0 0 0 rgba(106,27,154,0)}50%{box-shadow:0 0 0 4px #fff,0 0 0 7px rgba(106,27,154,.55),0 0 14px 8px rgba(186,104,200,.45)}}
-@media (prefers-reduced-motion: reduce){#ichiBand #ibGo{animation:none;box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(106,27,154,.45)}}
+#ichiBand #ibGo{position:relative}
+#ichiBand #ibGo::after{content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 4px #fff,0 0 0 7px rgba(106,27,154,.55),0 0 14px 8px rgba(186,104,200,.45);opacity:0;will-change:opacity;animation:ibGoGlow 3s ease-in-out infinite} /* 光は濃さだけを変える（描き直しが少なく、電池にやさしい・監査 N-4） */
+@keyframes ibGoGlow{0%,100%{opacity:0}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){#ichiBand #ibGo::after{animation:none;opacity:1;box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(106,27,154,.45)}}
 /* 相手の印を押したときの吹き出し（2026.13.194）：何分前・あなたからの距離を小さく1行で */
 .ichipop .ipsub{margin:-4px 0 10px;font-size:15px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:2px 12px}
 .ichipop .dirbtns{grid-template-columns:1fr} /* 2つのボタンは縦に並べる（どちらも大きく押しやすく・はみ出さない） */

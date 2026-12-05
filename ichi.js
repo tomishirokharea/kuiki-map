@@ -77,8 +77,9 @@
      相手の印はしばらく点滅させる。自分の場所が分からないとき・遠すぎる（30km より遠い）とき・入れる場所が狭すぎるときは、相手の場所だけ
      ・向きモード（地図が向きに合わせて回っている）なら、北を上にもどし終えてから入れる（回っている途中に計算するとずれる・監査 M-1）
      ・余白は、そのとき地図の上に出ている部品（「区域をえらぶ」・切りかえ・留守宅カードの案内・帯・右のボタン）から決める（監査 M-2）
-     ・位置を待っている間に、利用者が地図を動かした・ほかの画面に移ったときは、あとから引きもどさない（監査 L-1） */
-  let fitSeq = 0;
+     ・位置を待っている間に、利用者が地図を動かした・ほかの画面に移ったときは、あとから引きもどさない（監査 L-1・N-2）
+     ・相手だけを出すときも、上下の部品の間の空いているところに置く（留守宅カードの案内の裏にかくさない・監査 N-1） */
+  let fitSeq = 0, unwatch = () => {};
   function showOn(s) {
     blinkId = s.id; blinkUntil = Date.now() + BLINK_MS;
     clearTimeout(blinkTimer); blinkTimer = setTimeout(() => { blinkUntil = 0; draw(); }, BLINK_MS + 100);
@@ -96,14 +97,21 @@
       if (cv) top = Math.max(top, cv.bottom - mc.top + 12);
       if (cbar) bottom = Math.max(bottom, mc.bottom - cbar.top + 12);
       if (band) { if (band.top + band.height / 2 < mc.top + mc.height / 2) top = Math.max(top, band.bottom - mc.top + 12); else bottom = Math.max(bottom, mc.bottom - band.top + 12); }
-      return { tl: [24, Math.round(top)], br: [90, Math.round(bottom)], ok: top + bottom < mc.height - 80 }; // 右は現在地・「?」のボタンの列
+      const room = mc.height - top - bottom; // 上下の部品の間に空いている高さ
+      return { tl: [24, Math.round(top)], br: [90, Math.round(bottom)], ok: room >= 80, one: room >= 40 }; // 右は現在地・「?」のボタンの列。2人は80px、相手だけなら40px あれば入れる
     };
+    let own = false; // この画面が自分で動かしている間（利用者の操作と区別する）
     const fit = mine => {
       draw();
-      const p = pads();
-      if (mine && typeof distM === 'function' && distM(mine, there) < 30000 && distM(mine, there) > 5 && p.ok) {
-        map.fitBounds(L.latLngBounds([mine, there]), { paddingTopLeft: p.tl, paddingBottomRight: p.br, maxZoom: 18, animate: false });
-      } else map.setView(there, Math.max(map.getZoom() || 0, 17), { animate: false });
+      const p = pads(), z = Math.min(Math.max(map.getZoom() || 0, 17), map.getMaxZoom());
+      own = true;
+      try {
+        if (mine && typeof distM === 'function' && distM(mine, there) < 30000 && distM(mine, there) > 5 && p.ok) {
+          map.fitBounds(L.latLngBounds([mine, there]), { paddingTopLeft: p.tl, paddingBottomRight: p.br, maxZoom: 18, animate: false });
+        } else if (p.one) {
+          map.fitBounds(L.latLngBounds([there, there]), { paddingTopLeft: p.tl, paddingBottomRight: p.br, maxZoom: z, animate: false }); // 相手だけ：空いているところの真ん中に
+        } else map.setView(there, z, { animate: false });
+      } finally { own = false; }
       const lb = document.getElementById('btnLocate'); if (lb) lb.classList.remove('on'); // 自分を追いかける表示ではなくなった（監査 L-2）
     };
     const both = mine => whenStill(() => {
@@ -115,16 +123,20 @@
     const go = () => {
       if (typeof map === 'undefined' || !map) { if (tries++ < 20) setTimeout(go, 150); return; }
       both(null); // まず相手の場所だけ（すぐ動くように。前に調べた自分の場所は古いことがあるので使わない）
-      // 利用者が地図をさわったら、あとから引きもどさない
-      const mc = map.getContainer(), stop = () => { userMoved = true; };
-      mc.addEventListener('pointerdown', stop, { once: true }); mc.addEventListener('wheel', stop, { once: true, passive: true });
-      setTimeout(() => { mc.removeEventListener('pointerdown', stop); mc.removeEventListener('wheel', stop); }, 10000);
-      if (!navigator.geolocation) return;
+      // 利用者が地図をさわった・動かした（地図の外のボタンで動かしたときも）ら、あとから引きもどさない。見張りは位置の返事か点滅の終わりまで
+      unwatch();
+      const mc = map.getContainer(), stop = () => { userMoved = true; }, moved = () => { if (!own) userMoved = true; };
+      const off = () => { clearTimeout(t); mc.removeEventListener('pointerdown', stop); mc.removeEventListener('wheel', stop); map.off('movestart', moved); if (unwatch === off) unwatch = () => {}; };
+      const t = setTimeout(off, BLINK_MS + 200);
+      mc.addEventListener('pointerdown', stop); mc.addEventListener('wheel', stop, { passive: true }); map.on('movestart', moved);
+      unwatch = off;
+      if (!navigator.geolocation) { off(); return; }
       navigator.geolocation.getCurrentPosition(p => {
         if (typeof drawPos === 'function') drawPos(p); // 自分の青い点も出す
         const still = seq === fitSeq && !userMoved && blinkId === s.id && Date.now() < blinkUntil && (typeof currentView === 'undefined' || currentView === 'map');
+        off();
         if (still) both([p.coords.latitude, p.coords.longitude]);
-      }, () => { /* 自分の場所が分からなくても、相手の場所は出ている */ }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+      }, () => { off(); /* 自分の場所が分からなくても、相手の場所は出ている */ }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
     };
     setTimeout(go, 60); // 地図の画面に切りかわってから
   }
