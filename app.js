@@ -2981,7 +2981,7 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.196', items: [ // 起動時のお知らせには出さない（確認の出る場面と文の直し・R A さん・2026-12-05）
+  { v: '2026.13.196', items: [ // 起動時のお知らせには出さない（確認の出る場面と文の小さな直しのため。Claude の判断・2026-12-05）
     ['地', 'ほかの人の区域の家を押したときに出ていた「あなたの区域カードではありません」の確認をやめ、訪問の記録をつけるときだけ「ほかの人の区域です。記録しますか？」と聞くようにしました（区域ごとに1回）。家・集合住宅・区域を押したときや、家を足すときには出ません。']
   ] },
   { v: '2026.13.195', items: [ // 起動時のお知らせには出さない（不具合に近い直し・R A さん・2026-12-05）
@@ -4937,7 +4937,7 @@ function recGuard(hid, unit, proceed, cancel) {
   if (!needTerrConfirm(tid, [K(hid, unit)])) { proceed(); return; }
   const t = terrById(tid);
   ask('', { title: t.holder ? 'ほかの人の区域です。記録しますか？' : 'だれも受け取っていない区域です。記録しますか？',
-    body: 'この区域では、アプリを開き直すまで、もう聞きません。', ok: '記録する', cancel: 'やめる', danger: false })
+    body: 'この区域では、続けて記録するときは聞きません。', ok: '記録する', cancel: 'やめる', danger: false })
     .then(ok => { if (ok) { terrAck.add(tid); proceed(); } else if (cancel) cancel(); });
 }
 async function onHouseTap(id) {

@@ -3403,6 +3403,6 @@ window.KUIKI_I18N.es = {
 /* ほかの人の区域で記録するときの確認（2026.13.196） */
 "ほかの人の区域です。記録しますか？": "Es territorio de otra persona. ¿Registrar?",
 "だれも受け取っていない区域です。記録しますか？": "Nadie tiene este territorio. ¿Registrar?",
-"この区域では、アプリを開き直すまで、もう聞きません。": "En este territorio no se volverá a preguntar hasta que abra de nuevo la aplicación.",
+"この区域では、続けて記録するときは聞きません。": "En este territorio no se volverá a preguntar mientras siga registrando.",
 "ほかの人の区域の家を押したときに出ていた「あなたの区域カードではありません」の確認をやめ、訪問の記録をつけるときだけ「ほかの人の区域です。記録しますか？」と聞くようにしました（区域ごとに1回）。家・集合住宅・区域を押したときや、家を足すときには出ません。": "Ya no aparece «No es su tarjeta de territorio» al tocar una casa de otro territorio. Solo al registrar una visita se pregunta «Es territorio de otra persona. ¿Registrar?» (una vez por territorio). No aparece al tocar casas, edificios o territorios, ni al añadir casas."
 };
