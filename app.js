@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.190';
+var APP_JS_VER = '2026.13.191';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -433,7 +433,7 @@ function checkExpiry() {
   IDB.clearCache().catch(() => {});
   clearAllMemos();
   Store.data = null;
-  showBlocking('端末の情報を消しました', `${cacheDaysLimit()}日以上通信できなかったため、区域の情報をこのスマホから消しました。通信できる場所で開き直すと、また使えます。`);
+  showBlocking('端末の情報を消しました', `${cacheDaysLimit()}日以上通信できなかったため、区域の情報をこのスマホから消しました。通信できる場所で開き直してください（長く使っていなかったスマホは、共通のQRコードで登録し直します）。`);
   return true;
 }
 
@@ -1125,7 +1125,7 @@ function deviceLabel() {
   return 'パソコン';
 }
 /* スマホが使えなくなったとき（係が登録を外した・招待リンクを作り直した・使う人を外した） */
-function authLost() {
+function authLost(why) {
   if (Store.authLost) return;
   Store.authLost = true;
   clearTimeout(Store.cacheTimer);
@@ -1139,6 +1139,13 @@ function authLost() {
   } catch (e) { kept = 0; /* 取っておけなくても、消すのは続ける */ }
   [TOKEN_KEY, QUEUE_KEY, SYNC_KEY, PENDING_KEY, FAILED_KEY, HF_KEY, AR_KEY].forEach(lsDel); // 失敗の数え方の控えも消す（監査5 N-5）
   Store.queue = [];
+  // 長く使っていなかったスマホ（サーバーが why:'stale' を返す・K3・2026.13.191）：登録し直しの案内を出す
+  if (why === 'stale') {
+    showBlocking('このスマホは使えなくなりました',
+      'しばらく使わなかったため、このスマホの登録が外れました。区域の情報は、このスマホから消しました。もう一度使うときは、会衆の共通のQRコードを読んで、登録し直してください。' +
+      (kept ? `まだ送っていない記録（${kept}件）は、7日のあいだ取っておきます。同じ人として登録し直すと、送ります。` : ''));
+    return;
+  }
   showBlocking('このスマホは使えなくなりました',
     '区域係がこのスマホの登録を外したか、リンクが作り直されました。区域の情報は、このスマホから消しました。もう一度使うときは、区域係からもらったリンクを開いてください。' +
     (kept ? `まだ送っていない記録（${kept}件）は、7日のあいだ取っておきます。区域係からもらった新しいリンクを開くと、送ります。` : ''));
@@ -1486,7 +1493,7 @@ async function api(action, extra, opt) {
   }
   logReq(rqName, T, j.ok ? (j.snap ? 'ok（まとめ）' : 'ok') : j.error, text.length, Array.isArray(j.rows) ? j.rows.length : 0);
   if (!j.ok) {
-    if (j.error === 'auth') authLost();
+    if (j.error === 'auth') authLost(j.why);
     const e = Object.assign(new Error(j.error || 'error'), { code: j.error, retry: j.error === 'server' || j.error === 'busy' });
     if (j.msg) e.msg = String(j.msg).slice(0, 120); // 奉仕報告（S21）が断った理由（houkoku.js）
     if (j.error !== 'auth') noteError(action, e, T);
@@ -2976,6 +2983,12 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.191', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-05）
+    ['安', '長いあいだ使っていないスマホは、区域の情報を消すだけでなく、登録も自動で外れるようにしました（はじめは30日）。機種変更などで残った古いスマホを、あとで開いても情報が入らないようにするためです。もう一度使うときは、会衆の共通のQRコードで登録し直します。再訪問のメモや記録は消えません。']
+  ] },
+  { v: '2026.13.191', role: 'admin', items: [ // 係だけ・起動時のお知らせなし
+    ['係', '区域係：設定の「通信がない端末にデータを残す期間」の日数で、登録したスマホの登録も外れます。外れたスマホは、共通のQRコードの申し込みから、今までどおり登録できます。使うのをやめた人の名前は、区域係以外には配らないようにしました。']
+  ] },
   { v: '2026.13.190', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-04）
     ['留', '留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を目立たせます。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。']
   ] },
@@ -12984,7 +12997,7 @@ function renderDataSet() {
       <button type="button" data-sset="${key}" data-v="0" aria-pressed="${st[key] === 0}">記録しない</button></div></div>`;
   $('#adDataSet').innerHTML =
     row('keepMonths', '訪問記録を残す期間', 'か月', 6, 'これより古い記録は、家ごとの最後の1件を残して、毎月整理します（自動整理を設定したとき）') +
-    row('cacheDays', '通信がない端末にデータを残す期間', '日', 5, 'この日数のあいだ通信できなかった端末は、保存した区域の情報を自動で消します') +
+    row('cacheDays', '通信がない端末にデータを残す期間', '日', 5, 'この日数のあいだ通信できなかった端末は、保存した区域の情報を自動で消します。登録したスマホは、登録も外れます') +
     row('syncGroupSec', '一緒に回っているとき、ほかの人の記録を取りに行く間隔', '秒', 1, '短いほど早く反映されますが、サーバーが混みます。80人が同時に使っても、7秒なら余裕があります') +
     row('syncNormalSec', '区域カード・地図を見ているとき、取りに行く間隔', '秒', 5, 'ふだんの間隔です。混むときは長くしてください');
 }
@@ -17450,7 +17463,7 @@ async function init() {
       from = await Store.loadLive(tk);
     } catch (e) {
       if (e.code === 'auth') authLost();
-      else if (Store.expired) showBlocking('端末の情報を消しました', 'しばらく通信できなかったため、区域の情報をこのスマホから消しました。通信できる場所で開き直すと、また使えます。');
+      else if (Store.expired) showBlocking('端末の情報を消しました', 'しばらく通信できなかったため、区域の情報をこのスマホから消しました。通信できる場所で開き直してください（長く使っていなかったスマホは、共通のQRコードで登録し直します）。');
       else showLoadError(e);
       return;
     }
