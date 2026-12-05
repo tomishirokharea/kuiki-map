@@ -1,0 +1,199 @@
+/* =========================================================
+   区域マップ：現在地をなかまに知らせる（ichi.js・2026-12-05・版 2026.13.191）
+
+   ・待ち合わせ用。地図の右下の現在地ボタンを長押しすると、この画面が開く（app.js が呼ぶ）
+   ・その時点の場所を1回だけ、えらんだ1人に知らせる。歩いても更新されない
+   ・相手の地図に名前の印が出て、押すとGoogleマップの道順（徒歩）も開ける
+   ・知らせてから1時間で自動で消える。送った人は取り消せる
+   ・サーバーは一時保存だけ（ichi.gs）。届くのは、ふだんの取りに行き（load）の返事の ls
+   ・app.js のあとに読む。練習モード（サーバーなし）では使えない
+   ========================================================= */
+(function () {
+  'use strict';
+  if (typeof LIVE === 'undefined') return;
+  const TTL = 60 * 60000; // 知らせてから1時間で消える（サーバーと同じ）
+  const SEEN_KEY = 'kuiki_ichi_seen'; // 知らせを出した id → 消える時刻
+  const HIDE_KEY = 'kuiki_ichi_hide'; // 「この印を消す」をした id → 消える時刻
+  const SENT_KEY = 'kuiki_ichi_sent'; // 自分が知らせた相手の id → 知らせた時刻
+  const PIN_SVG = '<svg class="ip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5a7.3 7.3 0 0 0-7.3 7.3C4.7 14 12 22.5 12 22.5s7.3-8.5 7.3-13.7A7.3 7.3 0 0 0 12 1.5z" fill="#6A1B9A" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="8.8" r="2.9" fill="#fff"/></svg>';
+
+  let shares = []; // 今の有効な知らせ [{id, from, lat, lng, at}]
+  let layer = null; // 地図の印（L.layerGroup）
+
+  /* 保存は app.js の lsGet/lsSet（名札 NS つき）で：本番とテスト版・練習の保存場所をまぜない（監査 M-1） */
+  const store = k => { try { return JSON.parse(lsGet(k) || '{}') || {}; } catch (e) { return {}; } };
+  const keep = (k, o) => { lsSet(k, JSON.stringify(o)); };
+  /* 消える時刻（または知らせた時刻＋1時間）をすぎたものを捨てる */
+  const prune = (o, isAt) => { const now = Date.now(); Object.keys(o).forEach(id => { const lim = isAt ? o[id] + TTL : o[id]; if (!(lim > now)) delete o[id]; }); return o; };
+  const agoTxt = at => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? 'たった今' : `約${m}分前に`; };
+
+  /* ---------- 地図の印 ---------- */
+  function draw() {
+    if (typeof map === 'undefined' || !map) return;
+    if (layer) { map.removeLayer(layer); layer = null; }
+    const hid = prune(store(HIDE_KEY));
+    const act = shares.filter(s => !hid[s.id]);
+    if (!act.length) return;
+    layer = L.layerGroup(act.map(s => {
+      const mk = L.marker([s.lat, s.lng], {
+        icon: L.divIcon({ className: '', html: `<div class="ichipin">${PIN_SVG}<b>${esc(uname(s.from))}さん</b></div>`, iconSize: [34, 34], iconAnchor: [17, 32] }),
+        keyboard: false, zIndexOffset: 1200
+      });
+      mk.on('click', () => openPin(s));
+      return mk;
+    })).addTo(map);
+  }
+  /* 期限切れの印を消す。地図があとからできたときも、ここで印を描く */
+  setInterval(() => {
+    const now = Date.now(), n = shares.length;
+    shares = shares.filter(s => s.at + TTL > now);
+    if (shares.length !== n || (!shares.length && layer) || (shares.length && !layer)) draw();
+  }, 10000);
+
+  /* 地図のその場所へ。地図の画面でなければ移ってから */
+  function showOn(s) {
+    if (typeof showView === 'function') showView('map');
+    let tries = 0;
+    const go = () => {
+      if (typeof map !== 'undefined' && map) { draw(); map.setView([s.lat, s.lng], Math.max(map.getZoom() || 0, 17)); return; }
+      if (tries++ < 20) setTimeout(go, 150);
+    };
+    go();
+  }
+
+  /* 印を押したとき：だれが・いつ・距離・Googleマップの道順 */
+  function openPin(s) {
+    const min = Math.floor((Date.now() - s.at) / 60000);
+    const left = Math.max(1, 60 - min);
+    const d = typeof myPos !== 'undefined' && myPos ? distM(myPos, [s.lat, s.lng]) : null;
+    const dTxt = d == null ? '' : d < 1000 ? `あなたから約${Math.max(10, Math.round(d / 10) * 10)}m` : `あなたから約${(d / 1000).toFixed(1)}km`;
+    setSheet(headHtml(null, `${esc(uname(s.from))}さんはここにいます`, '') + `
+      <p>${agoTxt(s.at)}知らせた場所です。${dTxt ? `　<span>${dTxt}</span>` : ''}</p>
+      <p class="hint">場所はその時点のもので、動いても更新されません。知らせてから1時間（あと約${left}分）で、自動で消えます。</p>
+      <a class="btn primary block" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking" target="_blank" rel="noopener">Googleマップで道順を見る</a>
+      <button type="button" class="btn block" id="ipHide">この印を消す</button>
+      <button type="button" class="btn block" data-close>閉じる</button>`);
+    $('#ipHide').onclick = () => {
+      const h = prune(store(HIDE_KEY)); h[s.id] = s.at + TTL; keep(HIDE_KEY, h);
+      draw(); closeSheet(); toast('印を消しました');
+    };
+  }
+
+  /* ---------- 受け取り（app.js の api が、load の返事の ls をわたす） ---------- */
+  window.ichiRecv = function (list) {
+    if (!LIVE || !Store.data) return;
+    const now = Date.now();
+    shares = (Array.isArray(list) ? list : []).filter(s =>
+      s && typeof s.id === 'string' && typeof s.from === 'string' &&
+      isFinite(s.lat) && isFinite(s.lng) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180 &&
+      typeof s.at === 'number' && s.at + TTL > now && s.from !== me().id && userById(s.from));
+    const seen = prune(store(SEEN_KEY));
+    const news = shares.filter(s => !seen[s.id]);
+    news.forEach(s => { seen[s.id] = s.at + TTL; });
+    if (news.length) keep(SEEN_KEY, seen);
+    draw();
+    if (news.length) {
+      const s = news[news.length - 1];
+      toast(`${uname(s.from)}さんが現在地を知らせました`, null, { label: '地図で見る', fn: () => showOn(s) });
+    }
+  };
+
+  /* ---------- 知らせる（現在地ボタンの長押しで app.js が呼ぶ） ---------- */
+  window.ichiOpen = function () {
+    if (!LIVE || !Store.data) return;
+    let pos = null; // { lat, lng }
+    const cand = D().users.filter(u => !u.inactive && u.id !== me().id).sort(byKana);
+    const g = me().group || '';
+    const mine = g ? cand.filter(u => u.group === g) : [];
+    const others = g ? cand.filter(u => u.group !== g) : cand;
+    const row = u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="radio" name="icTo" value="${esc(u.id)}">${esc(u.name)}</label>`;
+    const sent = prune(store(SENT_KEY), true);
+    const sentRows = Object.keys(sent).filter(id => userById(id)).map(id =>
+      `<div class="setrow"><span>${esc(uname(id))}さんに知らせています<span class="muted">（${agoTxt(sent[id])}）</span></span><button type="button" class="btn small danger" data-icdel="${esc(id)}">取り消す</button></div>`).join('');
+    setSheet(headHtml(null, '現在地を知らせる', '待ち合わせのときに') + `
+      <p>えらんだ人の地図に、今のあなたの場所と名前が出ます。場所はこの1回だけで、歩いても更新されません。1時間たつと自動で消えます。</p>
+      <div class="notice" id="icPos">現在地を調べています…</div>
+      ${sentRows}
+      <p class="q">知らせる人をえらぶ（1人）</p>
+      <label class="field"><span>名前でさがす</span><input type="text" id="icQ" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off"></label>
+      <div id="icList">
+        ${mine.length ? `<div class="hgrp"><b>${esc(g)}グループ（${mine.length}人）</b></div>${mine.map(row).join('')}` : ''}
+        ${others.length ? (mine.length ? `<div class="hgrp"><b>ほかの人（${others.length}人）</b></div>` : '') + others.map(row).join('') : ''}
+        ${!cand.length ? '<p class="muted">知らせられる人がいません。</p>' : ''}
+      </div>
+      <div class="hsavebar"><button type="button" class="btn primary block" id="icSend" disabled>知らせる人をえらんでください</button></div>
+      <button type="button" class="btn block" data-close>閉じる</button>`);
+    const S = $('#sheet');
+    const posEl = () => $('#icPos', S);
+    let posFail = false; // 現在地が取れなかった（「もう一度調べる」を出す・監査 L-2）
+    const upd = () => {
+      const b = $('#icSend', S); if (!b) return;
+      const sel = $('#icList input:checked', S);
+      b.disabled = !(sel && pos);
+      b.textContent = sel ? `${uname(sel.value)}さんに知らせる` : '知らせる人をえらんでください';
+      if (sel && !pos) b.textContent += posFail ? '（現在地が分かりません）' : '（現在地を調べています…）';
+    };
+    /* 現在地：開くたびに1回だけ取る（この画面の分だけ。閉じたあとに届いた分は使わない）。失敗したら、もう一度調べられる */
+    const getPos = () => {
+      if (!navigator.geolocation) { if (posEl()) posEl().textContent = 'この端末では現在地を使えません'; return; }
+      posFail = false;
+      if (posEl()) posEl().textContent = '現在地を調べています…';
+      upd();
+      navigator.geolocation.getCurrentPosition(p => {
+        if (!posEl()) return; // もうこの画面ではない
+        pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        const acc = Math.round(p.coords.accuracy || 0);
+        posEl().innerHTML = `現在地が分かりました${acc ? `<span class="muted">（誤差 約${acc}m）</span>` : ''}`;
+        upd();
+      }, () => {
+        const el = posEl(); if (!el) return;
+        posFail = true;
+        el.innerHTML = `現在地を取得できませんでした。端末の位置情報の設定を確認してください<div class="row"><button type="button" class="btn small" id="icRetry">もう一度調べる</button></div>`;
+        const r = $('#icRetry', S); if (r) r.onclick = getPos;
+        upd();
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    };
+    getPos();
+    $('#icList').onchange = upd;
+    $('#icQ').oninput = e => {
+      const q = e.target.value.trim();
+      filterNames($$('#icList [data-name]', S), q);
+      $$('#icList .hgrp', S).forEach(h => { h.hidden = !!q; }); // さがしている間は見出しを隠す
+    };
+    $$('[data-icdel]', S).forEach(x => x.onclick = async () => {
+      x.disabled = true;
+      if (await cancelTo(x.dataset.icdel)) { const r = x.closest('.setrow'); if (r) r.remove(); } // 行だけ消す（画面は開いたまま）
+      else x.disabled = false;
+    });
+    $('#icSend').onclick = async () => {
+      const sel = $('#icList input:checked', S);
+      if (!sel || !pos) return;
+      const to = sel.value, nm = uname(to);
+      const b = $('#icSend', S); b.disabled = true; b.textContent = '知らせています…';
+      try { await api('loc_share', { to, lat: pos.lat, lng: pos.lng }); }
+      catch (e) {
+        b.disabled = false; upd();
+        if (e.code !== 'auth') toast(e.code === 'unknown_action' ? 'この機能は、サーバーが新しくなってから使えるようになります'
+          : '知らせられませんでした。電波のよい所で、もう一度ためしてください');
+        return;
+      }
+      const s2 = prune(store(SENT_KEY), true); s2[to] = Date.now(); keep(SENT_KEY, s2);
+      closeSheet();
+      toast(`${nm}さんに現在地を知らせました（1時間で自動で消えます）`, () => cancelTo(to));
+    };
+  };
+  async function cancelTo(to) {
+    try { await api('loc_share', { to, del: 1 }); }
+    catch (e) { toast('取り消せませんでした。電波のよい所で、もう一度ためしてください'); return false; }
+    const s = prune(store(SENT_KEY), true); delete s[to]; keep(SENT_KEY, s);
+    toast(`${uname(to)}さんへの知らせを取り消しました`);
+    return true;
+  }
+
+  /* 「?」（印の見かた）の1行とボタンは、サーバーにつながる本番だけに出す（練習モードでは使えないため）。
+     ボタンは、長押しを知らない人・長押しがしづらい人のための、同じ画面へのもう1つの入口 */
+  const hint = document.getElementById('ichiHint'), row = document.getElementById('ichiRow'), btn = document.getElementById('ichiBtn');
+  if (hint) hint.hidden = !LIVE;
+  if (row) row.hidden = !LIVE;
+  if (btn) btn.onclick = () => { if (typeof toggleLegend === 'function') toggleLegend(false); window.ichiOpen(); };
+})();

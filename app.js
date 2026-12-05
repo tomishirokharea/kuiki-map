@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.190';
+var APP_JS_VER = '2026.13.191';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1497,6 +1497,9 @@ async function api(action, extra, opt) {
   if (j.mv && onMemoVer) onMemoVer(j.mv); // 再訪問メモが、ほかの端末で変わった合図
   if (j.wx) { WX = j.wx; lsSet('kuiki_wx', JSON.stringify(j.wx)); } // 雨の日・ひと言の天気（サーバーが調べた天気。weather.gs）。次に開いたとき、届く前でも使えるように控える
   if (j.obi) { OBI = j.obi; lsSet('kuiki_obi', JSON.stringify(j.obi)); } // みんなの奉仕のひと言（サーバーが数えた数と日付だけ。obi.js）。次に開いたとき、届く前でも使えるように控える（古いサーバーには無い）
+  // なかまが知らせた現在地（ichi.js・2026.13.191）。ふだんの取りに行き（load）の返事だけで受け取る（part の分け読みは除く）。
+  // ls が無い＝今はその人あての知らせが無い、なので空をわたして印を消す（取り消しがきくように）
+  if (action === 'load' && !(extra && extra.part) && typeof ichiRecv === 'function') { try { ichiRecv(j.ls || []); } catch (e2) { /* 印が出せなくても、本体は止めない */ } }
   return j;
 }
 /* ---------- はじめての読み込みの記録（遅いときに、どこで時間がかかったかを調べるため） ----------
@@ -2976,6 +2979,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.191', news: 1, items: [ // 起動時のお知らせは全員に出す（R A さん・2026-12-05）
+    ['地', '待ち合わせ用：地図の右下の現在地ボタンを長押しすると、今いる場所を、えらんだ1人に知らせられるようにしました。相手の地図にあなたの名前の印が出て、押すとGoogleマップの道順も開けます。場所はその1回だけで、1時間たつと自動で消えます（「取り消す」でも消せます）。']
+  ] },
   { v: '2026.13.190', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-04）
     ['留', '留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を目立たせます。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。']
   ] },
@@ -17182,9 +17188,22 @@ function bindStatic() {
       if (!flushing) flush();
     }
   };
+  // 現在地ボタンの長押し（約0.6秒）：「現在地を知らせる」（ichi.js・2026.13.191）。ふつうの押しは今までどおり
+  let locLong = false, locLongT = 0;
+  {
+    const lb = $('#btnLocate');
+    lb.addEventListener('pointerdown', () => {
+      if (!LIVE || typeof ichiOpen !== 'function') return;
+      locLong = false; clearTimeout(locLongT);
+      locLongT = setTimeout(() => { locLong = true; ichiOpen(); }, 600);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => lb.addEventListener(ev, () => clearTimeout(locLongT)));
+    lb.addEventListener('contextmenu', e => { if (LIVE && typeof ichiOpen === 'function') e.preventDefault(); }); // 長押しで端末のメニューが出ないように
+  }
   // 現在地ボタン：1回目は今までどおり現在地へ。青い（現在地にいる）ときにもう一度押すと向きモード、向きモードで押すと北が上にもどる（2026.13.146）
   $('#btnLocate').onclick = () => {
     const b = $('#btnLocate');
+    if (locLong) { locLong = false; return; } // 長押しで「現在地を知らせる」を開いたあとの押した扱いは、何もしない
     if (HEAD.on) { stopHeading(true); if (myPos) map.setView(myPos, Math.max(map.getZoom(), 18)); b.classList.add('on'); return; }
     // 向きモードに入るのは、スマホで、地図が今も現在地を見ている（真ん中・拡大18以上）ときだけ。
     // 区域をえらんだ・拡大縮小したあとなどは、今までどおり現在地へもどる（監査 Important1）
