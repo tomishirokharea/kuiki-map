@@ -855,7 +855,7 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 body.sheet-open #ichiBand,body.wheel-open #ichiBand{display:none}
 /* S-13の全画面・記録のあとのパネル・「?」（印の見かた）が出ている間は帯を隠す（それらの操作をふさがない・監査 M-1/M-2）。
    タブの数字と印の光は残るので、閉じれば帯がまた出る */
-body:has(#s13View:not([hidden])) #ichiBand,body:has(#nextPanel:not([hidden])) #ichiBand,body:has(#legend:not([hidden])) #ichiBand{display:none}
+body:has(#s13View:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #nextPanel:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #legend:not([hidden])) #ichiBand{display:none} /* 「?」は地図を離れても開いたまま残るので、地図が出ているときだけに絞る（再監査 N-1） */
 .locbtn svg{width:30px;height:30px}
 .locbtn.on{color:#1A73E8}
 .locbtn .hd{display:none} /* 向きモード（2026.13.146）：ボタンの上に向きの三角を出す（色だけで分けない） */
