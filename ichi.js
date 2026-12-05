@@ -1,53 +1,68 @@
 /* =========================================================
-   区域マップ：現在地をなかまに知らせる（ichi.js・2026-12-05・版 2026.13.191）
+   区域マップ：現在地をなかまに知らせる（ichi.js・2026-12-05・版 2026.13.192）
 
-   ・待ち合わせ用。地図の右下の現在地ボタンを長押しすると、この画面が開く（app.js が呼ぶ）
+   ・待ち合わせ用。地図の右下の現在地ボタンを長押しすると、知らせる画面が開く（app.js が呼ぶ）
    ・その時点の場所を1回だけ、えらんだ1人に知らせる。歩いても更新されない
    ・相手の地図に名前の印が出て、押すとGoogleマップの道順（徒歩）も開ける
-   ・知らせてから1時間で自動で消える。送った人は取り消せる
+   ・知らせてから30分で自動で消える（2026.13.192 で1時間→30分）。送った人は取り消せる
+   ・受け取る側の気づきやすさ（2026.13.192・全部入り）：
+     - 見ていない知らせがある間、下のタブの上に「消えない帯」（#ichiBand）と、地図タブの赤い数字
+     - アプリを開いた直後に届いていたら、1回だけ画面で知らせる
+     - 地図の印は、見るまでほのかに光る（オレンジ）
+     - 「見た」＝帯・開いたときの画面・地図の印のどれかを押したとき（kuiki_ichi_ack に覚える）
    ・サーバーは一時保存だけ（ichi.gs）。届くのは、ふだんの取りに行き（load）の返事の ls
    ・app.js のあとに読む。練習モード（サーバーなし）では使えない
    ========================================================= */
 (function () {
   'use strict';
   if (typeof LIVE === 'undefined') return;
-  const TTL = 60 * 60000; // 知らせてから1時間で消える（サーバーと同じ）
-  const SEEN_KEY = 'kuiki_ichi_seen'; // 知らせを出した id → 消える時刻
+  const TTL = 30 * 60000; // 知らせてから30分で消える（サーバーの LOC_TTL_SEC と同じ）
+  const ACK_KEY = 'kuiki_ichi_ack';   // 「見た」知らせの id → 消える時刻
   const HIDE_KEY = 'kuiki_ichi_hide'; // 「この印を消す」をした id → 消える時刻
   const SENT_KEY = 'kuiki_ichi_sent'; // 自分が知らせた相手の id → 知らせた時刻
   const PIN_SVG = '<svg class="ip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5a7.3 7.3 0 0 0-7.3 7.3C4.7 14 12 22.5 12 22.5s7.3-8.5 7.3-13.7A7.3 7.3 0 0 0 12 1.5z" fill="#6A1B9A" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="8.8" r="2.9" fill="#fff"/></svg>';
 
   let shares = []; // 今の有効な知らせ [{id, from, lat, lng, at}]
   let layer = null; // 地図の印（L.layerGroup）
+  let openAt = Date.now(); // アプリを開いた（または5分以上たって戻ってきた）時刻：開いたときの画面用
+  let openShown = false;   // 開いたときの画面を、この「開き」で出したか
+  let openTimer = 0;
 
   /* 保存は app.js の lsGet/lsSet（名札 NS つき）で：本番とテスト版・練習の保存場所をまぜない（監査 M-1） */
   const store = k => { try { return JSON.parse(lsGet(k) || '{}') || {}; } catch (e) { return {}; } };
   const keep = (k, o) => { lsSet(k, JSON.stringify(o)); };
-  /* 消える時刻（または知らせた時刻＋1時間）をすぎたものを捨てる */
+  /* 消える時刻（または知らせた時刻＋30分）をすぎたものを捨てる */
   const prune = (o, isAt) => { const now = Date.now(); Object.keys(o).forEach(id => { const lim = isAt ? o[id] + TTL : o[id]; if (!(lim > now)) delete o[id]; }); return o; };
   const agoTxt = at => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? 'たった今' : `約${m}分前に`; };
+  const agoShort = at => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? 'たった今' : `約${m}分前`; };
+
+  /* ---------- 「見た」（ack） ---------- */
+  const unacked = () => { const a = prune(store(ACK_KEY)), h = prune(store(HIDE_KEY)); return shares.filter(s => !a[s.id] && !h[s.id]); };
+  function ack(s) { const a = prune(store(ACK_KEY)); a[s.id] = s.at + TTL; keep(ACK_KEY, a); paint(); }
 
   /* ---------- 地図の印 ---------- */
   function draw() {
     if (typeof map === 'undefined' || !map) return;
     if (layer) { map.removeLayer(layer); layer = null; }
-    const hid = prune(store(HIDE_KEY));
+    const hid = prune(store(HIDE_KEY)), a = prune(store(ACK_KEY));
     const act = shares.filter(s => !hid[s.id]);
     if (!act.length) return;
     layer = L.layerGroup(act.map(s => {
+      const glow = !a[s.id] ? ' glow' : ''; // 見るまでほのかに光る（2026.13.192）
       const mk = L.marker([s.lat, s.lng], {
-        icon: L.divIcon({ className: '', html: `<div class="ichipin">${PIN_SVG}<b>${esc(uname(s.from))}さん</b></div>`, iconSize: [34, 34], iconAnchor: [17, 32] }),
+        icon: L.divIcon({ className: '', html: `<div class="ichipin${glow}">${PIN_SVG}<b>${esc(uname(s.from))}さん</b></div>`, iconSize: [34, 34], iconAnchor: [17, 32] }),
         keyboard: false, zIndexOffset: 1200
       });
-      mk.on('click', () => openPin(s));
+      mk.on('click', () => { ack(s); openPin(s); });
       return mk;
     })).addTo(map);
   }
-  /* 期限切れの印を消す。地図があとからできたときも、ここで印を描く */
+  /* 期限切れを消す・帯の「何分前」を更新。地図があとからできたときも、ここで印を描く */
   setInterval(() => {
     const now = Date.now(), n = shares.length;
     shares = shares.filter(s => s.at + TTL > now);
-    if (shares.length !== n || (!shares.length && layer) || (shares.length && !layer)) draw();
+    if (shares.length !== n || (!shares.length && layer) || (shares.length && !layer)) paint();
+    else updateBand(); // 何分前の表示だけ新しく
   }, 10000);
 
   /* 地図のその場所へ。地図の画面でなければ移ってから */
@@ -64,19 +79,87 @@
   /* 印を押したとき：だれが・いつ・距離・Googleマップの道順 */
   function openPin(s) {
     const min = Math.floor((Date.now() - s.at) / 60000);
-    const left = Math.max(1, 60 - min);
+    const left = Math.max(1, 30 - min);
     const d = typeof myPos !== 'undefined' && myPos ? distM(myPos, [s.lat, s.lng]) : null;
     const dTxt = d == null ? '' : d < 1000 ? `あなたから約${Math.max(10, Math.round(d / 10) * 10)}m` : `あなたから約${(d / 1000).toFixed(1)}km`;
     setSheet(headHtml(null, `${esc(uname(s.from))}さんはここにいます`, '') + `
       <p>${agoTxt(s.at)}知らせた場所です。${dTxt ? `　<span>${dTxt}</span>` : ''}</p>
-      <p class="hint">場所はその時点のもので、動いても更新されません。知らせてから1時間（あと約${left}分）で、自動で消えます。</p>
+      <p class="hint">場所はその時点のもので、動いても更新されません。知らせてから30分（あと約${left}分）で、自動で消えます。</p>
       <a class="btn primary block" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking" target="_blank" rel="noopener">Googleマップで道順を見る</a>
       <button type="button" class="btn block" id="ipHide">この印を消す</button>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     $('#ipHide').onclick = () => {
       const h = prune(store(HIDE_KEY)); h[s.id] = s.at + TTL; keep(HIDE_KEY, h);
-      draw(); closeSheet(); toast('印を消しました');
+      draw(); paint(); closeSheet(); toast('印を消しました');
     };
+  }
+
+  /* ---------- 消えない帯・タブの数字（2026.13.192） ---------- */
+  function bandEl() {
+    let el = document.getElementById('ichiBand');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ichiBand'; el.hidden = true; el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function badgeEl() {
+    let b = document.getElementById('ichiBadge');
+    if (!b) {
+      const tab = document.querySelector('#tabs button[data-view="map"]');
+      if (!tab) return null;
+      b = document.createElement('b');
+      b.id = 'ichiBadge'; b.className = 'tabbadge'; b.hidden = true;
+      b.title = '現在地の知らせ';
+      tab.appendChild(b);
+    }
+    return b;
+  }
+  function updateBand() {
+    const el = bandEl(), u = unacked();
+    if (!u.length) { el.hidden = true; return; }
+    const s = u[u.length - 1]; // いちばん新しい1件（閉じると次が出る）
+    el.innerHTML = `<div class="ibt">${PIN_SVG}<span>${esc(uname(s.from))}さんが現在地を知らせました<span class="ibmuted">（${esc(agoShort(s.at))}）</span></span></div>
+      <div class="ibrow"><button type="button" class="btn small primary" id="ibGo">地図で見る</button><button type="button" class="btn small" id="ibClose">閉じる</button></div>`;
+    el.hidden = false;
+    $('#ibGo').onclick = () => { ack(s); showOn(s); };
+    $('#ibClose').onclick = () => { ack(s); };
+  }
+  /* 帯・タブの数字・印（光も）をまとめて描き直す */
+  function paint() {
+    updateBand();
+    const b = badgeEl(), n = unacked().length;
+    if (b) { b.hidden = !n; b.textContent = String(n); }
+    draw(); // 見たら光が止まるよう、印も作り直す
+  }
+
+  /* ---------- 開いたときの画面（2026.13.192）：開いた直後に届いていたら、1回だけ ---------- */
+  let lastHid = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { lastHid = Date.now(); return; }
+    if (lastHid && Date.now() - lastHid > 5 * 60000) { openAt = Date.now(); openShown = false; } // 5分以上たって戻ってきた＝開き直し
+  });
+  function maybeOpenSheet() {
+    if (openShown || Date.now() - openAt > 120000) return; // 開いた直後（120秒）だけ
+    const u = unacked();
+    if (!u.length) return;
+    openShown = true;
+    let tries = 0;
+    const show = () => {
+      const u2 = unacked();
+      if (!u2.length) return;
+      const busy = (typeof overlayOpen === 'function' && overlayOpen()) || (() => { const sp = $('#splash'); return sp && !sp.hidden; })();
+      if (busy) { if (++tries < 20) setTimeout(show, 1000); return; } // ひと言・お知らせなどが先。出せなければ帯だけ
+      const s = u2[u2.length - 1];
+      setSheet(headHtml(null, `${esc(uname(s.from))}さんが現在地を知らせました`, '') + `
+        <p>${agoTxt(s.at)}知らせた場所です。30分で自動で消えます。</p>
+        <button type="button" class="btn primary block" id="ioGo">地図で見る</button>
+        <button type="button" class="btn block" id="ioLater">あとで（印は地図に残ります）</button>`);
+      $('#ioGo').onclick = () => { ack(s); closeSheet(); showOn(s); };
+      $('#ioLater').onclick = () => { ack(s); closeSheet(); };
+    };
+    setTimeout(show, 600);
   }
 
   /* ---------- 受け取り（app.js の api が、load の返事の ls をわたす） ---------- */
@@ -87,15 +170,8 @@
       s && typeof s.id === 'string' && typeof s.from === 'string' &&
       isFinite(s.lat) && isFinite(s.lng) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180 &&
       typeof s.at === 'number' && s.at + TTL > now && s.from !== me().id && userById(s.from));
-    const seen = prune(store(SEEN_KEY));
-    const news = shares.filter(s => !seen[s.id]);
-    news.forEach(s => { seen[s.id] = s.at + TTL; });
-    if (news.length) keep(SEEN_KEY, seen);
-    draw();
-    if (news.length) {
-      const s = news[news.length - 1];
-      toast(`${uname(s.from)}さんが現在地を知らせました`, null, { label: '地図で見る', fn: () => showOn(s) });
-    }
+    paint();
+    if (unacked().length) maybeOpenSheet();
   };
 
   /* ---------- 知らせる（現在地ボタンの長押しで app.js が呼ぶ） ---------- */
@@ -109,9 +185,9 @@
     const row = u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="radio" name="icTo" value="${esc(u.id)}">${esc(u.name)}</label>`;
     const sent = prune(store(SENT_KEY), true);
     const sentRows = Object.keys(sent).filter(id => userById(id)).map(id =>
-      `<div class="setrow"><span>${esc(uname(id))}さんに知らせています<span class="muted">（${agoTxt(sent[id])}）</span></span><button type="button" class="btn small danger" data-icdel="${esc(id)}">取り消す</button></div>`).join('');
+      `<div class="setrow"><span>${esc(uname(id))}さんに知らせています<span class="muted">（${esc(agoTxt(sent[id]))}）</span></span><button type="button" class="btn small danger" data-icdel="${esc(id)}">取り消す</button></div>`).join('');
     setSheet(headHtml(null, '現在地を知らせる', '待ち合わせのときに') + `
-      <p>えらんだ人の地図に、今のあなたの場所と名前が出ます。場所はこの1回だけで、歩いても更新されません。1時間たつと自動で消えます。</p>
+      <p>えらんだ人の地図に、今のあなたの場所と名前が出ます。場所はこの1回だけで、歩いても更新されません。30分たつと自動で消えます。</p>
       <div class="notice" id="icPos">現在地を調べています…</div>
       ${sentRows}
       <p class="q">知らせる人をえらぶ（1人）</p>
@@ -179,7 +255,7 @@
       }
       const s2 = prune(store(SENT_KEY), true); s2[to] = Date.now(); keep(SENT_KEY, s2);
       closeSheet();
-      toast(`${nm}さんに現在地を知らせました（1時間で自動で消えます）`, () => cancelTo(to));
+      toast(`${nm}さんに現在地を知らせました（30分で自動で消えます）`, () => cancelTo(to));
     };
   };
   async function cancelTo(to) {

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.191"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.192"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -840,6 +840,19 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .ichipin{position:relative;width:34px;height:34px}
 .ichipin .ip{display:block;width:34px;height:34px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
 .ichipin b{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:1px;white-space:nowrap;font-size:12.5px;font-weight:700;color:#4A148C;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
+/* 見るまでほのかに光る（2026.13.192。「追加を終わる」の光と同じ系統のオレンジ・3秒 ease-in-out） */
+.ichipin.glow .ip{animation:ichiGlow 3s ease-in-out infinite}
+@keyframes ichiGlow{0%,100%{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}50%{filter:drop-shadow(0 0 4px #F97316) drop-shadow(0 0 13px #FDBA74)}}
+@media (prefers-reduced-motion: reduce){.ichipin.glow .ip{animation:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)) drop-shadow(0 0 6px #F97316)}}
+/* 現在地の知らせの「消えない帯」（ichi.js・2026.13.192）：見るまで下のタブの上に残る */
+#ichiBand{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:4500;background:#fff;color:var(--ink);border:2px solid #6A1B9A;border-radius:14px;padding:10px 12px;box-shadow:0 4px 14px #0005;width:max-content;max-width:calc(100% - 24px);font-size:calc(15px * var(--z,1))}
+#ichiBand .ibt{display:flex;align-items:center;gap:8px;font-weight:700}
+#ichiBand .ibt .ip{flex:none;width:22px;height:22px}
+#ichiBand .ibmuted{font-weight:400;color:var(--ink2)}
+#ichiBand .ibrow{display:flex;gap:8px;margin-top:8px}
+#ichiBand .ibrow .btn{flex:1}
+#ichiBand .ibrow .btn.primary{background:#6A1B9A;border-color:#6A1B9A;color:#fff}
+body.sheet-open #ichiBand,body.wheel-open #ichiBand{display:none}
 .locbtn svg{width:30px;height:30px}
 .locbtn.on{color:#1A73E8}
 .locbtn .hd{display:none} /* 向きモード（2026.13.146）：ボタンの上に向きの三角を出す（色だけで分けない） */
@@ -1711,7 +1724,7 @@ body.renshu #btnUpd{display:none!important}
         <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、点線＝仮の家）。拡大すると、くわしい印になります。</p>
         <p class="hint">色と文字は、この区域を受け取ってからの結果です。それより前の記録は、家をタップすると見られます。</p>
         <p class="hint">行きたい場所を<b>長押し</b>すると、そこまでの道順をGoogleマップで見られます。</p>
-        <p class="hint" id="ichiHint">右下の現在地ボタンを<b>長押し</b>すると、今いる場所をなかまに知らせられます（待ち合わせ用。1時間で自動で消えます）。</p>
+        <p class="hint" id="ichiHint">右下の現在地ボタンを<b>長押し</b>すると、今いる場所をなかまに知らせられます（待ち合わせ用。30分で自動で消えます）。</p>
         <div class="row" id="ichiRow" hidden><button type="button" class="btn small" id="ichiBtn">現在地を知らせる</button></div>
         </details>
       </div>
