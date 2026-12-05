@@ -169,9 +169,12 @@ function slotOf(d) { return dayTypeOf(d) + '・' + bandOf(d); }
    家ごとの「留守だった時」は { w：曜日 0〜6, m：0時からの分, b：時間帯 } で持つ（awayMark） */
 const WDAY = '日月火水木金土';
 const minOfDay = d => d.getHours() * 60 + d.getMinutes();
-const awayMark = v => { const d = new Date(v.at); return { w: d.getDay(), m: minOfDay(d), b: bandOf(d) }; };
+const AWAY_MARK_MEMO = new WeakMap(); // 記録ごとに1回だけ作る（3万件の家・記録数十万件でも、日時の部品を何度も作らない・監査 L-4）
+const awayMark = v => { let a = AWAY_MARK_MEMO.get(v); if (!a || a.at !== v.at) { const d = new Date(v.at); a = { at: v.at, w: d.getDay(), m: minOfDay(d), b: bandOf(d) }; AWAY_MARK_MEMO.set(v, a); } return a; };
 const sameTimeAt = (a, w, m, b) => a.w === w && (a.b === b || Math.abs(a.m - m) <= 60);
 const dowBandText = d => `${WDAY[d.getDay()]}曜の${bandOf(d)}`; // 例：金曜の夕方
+/* この家に、その日時と「同じ時間」の留守の記録があるか（これまでの全記録。起動のおすすめなど、一巡に限らない所で使う） */
+const awayAtTime = (k, d) => { const w = d.getDay(), m = minOfDay(d), b = bandOf(d); return visitsOf(k).some(v => v.result === 'away' && sameTimeAt(awayMark(v), w, m, b)); };
 const fmtTime = d => `${d.getHours()}:${pad(d.getMinutes())}`;
 function fmtDate(iso) {
   const d = new Date(iso), y = d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '/' : '';
@@ -10358,6 +10361,13 @@ function holdLive(h, now) {
 const liveHolds = () => [];
 /* その時間帯に訪ねてよい家（上限回数・最短間隔・時間帯のルール。rl がなければ今の設定）を、長く会えていない家から。
    2026.13.190 から、カードに入れる家ではなく「その時間帯にまだ訪ねていない家」の数（一覧の目安・係の重点の画面）に使う。1枚の軒数（awayCardMax）では切らない */
+/* その時間帯で、まだ試していない曜日の割合を足したもの（keys の家だけ。行く時間の目安を決めるときの、同じ軒数のときの比べ方） */
+function untriedShare(items, keys, slot) {
+  const i = slot.indexOf('・'), b = slot.slice(i + 1), ws = slot.slice(0, i) === '土日' ? [0, 6] : [1, 2, 3, 4, 5], ks = new Set(keys);
+  let t = 0;
+  for (const x of items) { if (!ks.has(x.k) || !x.ab) continue; t += ws.filter(w => !x.ab.some(a => a.w === w && a.b === b)).length / ws.length; }
+  return t;
+}
 function cardKeys(items, slot, locked, rl, at) { // at：日時（今など）。あれば、その日時と「同じ時間」に留守だった家を外す（2026.13.197）
   rl = rl || awayRule();
   const now = Date.now();
@@ -10386,8 +10396,11 @@ function awaySuggestions(uid, slots) {
     for (const slot of slots) {
       const focus = fs.includes(slot);
       if (!base && !focus) continue; // 重点の時間帯だけで出している区域は、その時間帯だけ
-      const fresh = cardKeys(items, slot, locked, rl).length;
-      if (fresh && (!best || (focus && !best.focus) || (focus === best.focus && fresh > best.fresh))) best = { slot, focus, fresh };
+      const fk = cardKeys(items, slot, locked, rl), fresh = fk.length;
+      if (!fresh) continue;
+      // 同じ軒数なら、その時間帯でまだ試していない曜日が多い時間帯を目安にする（曜日ごとにしたので、平日の時間帯はたいてい同じ軒数になる・監査 M-2）
+      const room = untriedShare(items, fk, slot);
+      if (!best || (focus && !best.focus) || (focus === best.focus && (fresh > best.fresh || (fresh === best.fresh && room > best.room)))) best = { slot, focus, fresh, room };
     }
     if (!best) continue;
     const keys = allKeys(items, locked, rl);
@@ -10664,7 +10677,7 @@ function roundHint(t) {
   return near;
 }
 /* ---------- 留守宅カードの地図の表示 ----------
-   ・端末の今の時刻から、今の時間帯（10通り）を決める。その時間帯をまだ試していない家だけが「いま訪ねる家」
+   ・端末の今の時刻から、今の曜日と時刻を決める。今と「同じ時間」（同じ曜日で、同じ時間帯か1時間以内）に留守だった家は「試し済み」（2026.13.197 から曜日ごと）
    ・上限回数・最短間隔に当たった家と、拒否の家は、切りかえに関係なく、いつも地図から外す（住民への配慮）。受け取ったときのルール（c.rl）で決める
    ・「試し済み」＝今と同じ曜日・同じ時間帯（または1時間以内）に、この一巡で留守だった家（triedAtOf・2026.13.197 から曜日ごと）
    ・「まだの時間帯だけ」（はじめ）：試し済みの家は薄く（押して記録はできる） ／ 「すべて」：試し済みの家を、点線の白い丸と時計の印で出す
@@ -10696,7 +10709,7 @@ function cardStates(c) {
   const items = new Map();
   (unmetIndex(c.terrId, rl).get(c.terrId) || []).forEach(x => items.set(x.k, x));
   const share = !!c.group && c.mode !== 'split', mine = cardMineSet(c);
-  const map = new Map(), r = { map, cur, curText: dowBandText(nowD), view, hl: 0, tried: 0, done: 0, wait: !!mine && !mine.size };
+  const map = new Map(), r = { map, cur, curText: dowBandText(nowD), curDow: WDAY[nowD.getDay()] + '曜', view, hl: 0, tried: 0, done: 0, wait: !!mine && !mine.size };
   for (const k of c.keys) {
     if (dncAt(k)) { map.set(k, 'refuse'); continue; }
     if (mine && !mine.has(k)) { map.set(k, 'dim'); continue; } // 分けたとき：自分の範囲の外
@@ -10784,11 +10797,11 @@ function renderCardBar() {
     bar.hidden = false; bar.classList.remove('mini');
     bar.innerHTML = `<p><b>留守宅カード　区域${t ? esc(t.no) : '-'}</b>${c.all ? '' : `　${slotText(c.slot)}に訪ねてください`}</p>
       ${t ? fellowsHtml(t, c) : ''}
-      <p class="keys">${key(' hl', '', `今（${r.curText}）まだの家 ${r.hl}`)}${key(' done', '<u>✓</u>', `訪ねた家 ${p.done}`)}${r.tried && cv === 'all' ? key(' tried', CLOCK_MARK, `${r.curText}に留守だった家 ${r.tried}`) : ''}</p>
+      <p class="keys">${key(' hl', '', `今（${r.curText}）まだの家 ${r.hl}`)}${key(' done', '<u>✓</u>', `訪ねた家 ${p.done}`)}${r.tried && cv === 'all' ? key(' tried', CLOCK_MARK, `${r.curDow}のこの時間に留守だった家 ${r.tried}`) : ''}</p>
       ${r.wait ? '<p class="hint-strong">司会者から範囲をわたされるまで、家は出ません。</p>' : ''}
       ${r.tried ? `<p class="muted">${cv === 'all'
-        ? `時計の印の家は、この一巡で${r.curText}にも留守でした。ほかの曜日や時間帯に訪ねると、会えることがあります`
-        : `${r.curText}に留守だった家 ${r.tried}軒は、薄くしています`}</p>` : ''}
+        ? `時計の印の家は、この一巡で、${r.curDow}のこの時間（前後1時間をふくむ）にも留守でした。ほかの曜日や時間帯に訪ねると、会えることがあります`
+        : `${r.curDow}のこの時間（前後1時間をふくむ）に留守だった家 ${r.tried}軒は、薄くしています`}</p>` : ''}
       ${p.total && p.done === p.total ? '<p class="okmsg"><b>すべて訪ねました。</b>「区域カード」画面で「終える」を押してください。</p>' : ''}
       <div class="row"><button class="btn small" id="cardBarClose">表示を戻す</button></div>`;
     $('#cardBarClose').onclick = () => { focusCard = null; roundTerr = null; renderTerrs(); renderHouses(); };
@@ -14237,13 +14250,13 @@ function showHello() {
 }
 /* 自分の区域カード・留守宅カードの中の、会えていない家で、今の時間帯にまだ訪ねていない家 */
 function myUnmetNow(n) {
-  const cur = slotOf(new Date()), seen = new Set(), list = [];
+  const nowD = new Date(), cur = slotOf(nowD), seen = new Set(), list = [];
   const consider = (h, u, t, tag) => {
     const k = K(h.id, u); if (seen.has(k)) return; seen.add(k);
     if (dncAt(k) || recentMet(k)) return; // ほかの人の再訪問の家も、普通の家と同じ（最近会えた家はとばす）
     const s = sum(k);
-    if (!(s.n > 0 && s.unmet) || hasSlot(s.slots, cur)) return;
-    list.push({ hid: h.id, u, rk: '', no: t ? t.no : '', name: targetName(h, u), why: `留守${s.awayN}回・${slotShort(cur)}はまだ訪ねていない`, tag, sc: s.awayN });
+    if (!(s.n > 0 && s.unmet) || awayAtTime(k, nowD)) return; // 今と同じ曜日・時間（1時間以内）に留守だった家は出さない（2026.13.197）
+    list.push({ hid: h.id, u, rk: '', no: t ? t.no : '', name: targetName(h, u), why: `留守${s.awayN}回・${dowBandText(nowD)}はまだ訪ねていない`, tag, sc: s.awayN });
   };
   activeCards().filter(c => c.by === me().id).forEach(c => c.keys.forEach(k => {
     const [hid, u] = parseKey(k), h = houseById(hid); if (h) consider(h, u, terrById(h.terrId), 'あなたの留守宅カードの家');
@@ -14599,7 +14612,7 @@ function computeHomeReco() {
   const st = D().settings, bits = Number(st.recoKinds) || 0, on = b => !!(bits & b);
   if (!recoOn() || !bits) return { list: [], needPos: false };
   const nowD = new Date(), now = nowD.getTime(), cur = slotOf(nowD), band = bandOf(nowD);
-  const key = [me().id, cur, myPos ? myPos[0].toFixed(4) + ',' + myPos[1].toFixed(4) : '', [...recoSkip].join(','), window.KG_RECO_ALL ? 'all' : ''].join('|');
+  const key = [me().id, cur, nowD.getDay(), Math.floor(minOfDay(nowD) / 5), myPos ? myPos[0].toFixed(4) + ',' + myPos[1].toFixed(4) : '', [...recoSkip].join(','), window.KG_RECO_ALL ? 'all' : ''].join('|');
   if (RECO_CACHE && RECO_CACHE.key === key && now - RECO_CACHE.at < 60000) return RECO_CACHE.v;
   const skipMs = (Number(st.recoSkipDays) || 0) * DAY, longMs = (Number(st.recoLongDays) || 180) * DAY;
   const near = Number(st.recoDist) || 500, others = Number(st.recoOthers) !== 0, cardOut = Number(st.recoCardOut) !== 0;
@@ -14626,7 +14639,7 @@ function computeHomeReco() {
       const c = [];
       if (on(1) && d != null && d <= near && s.n && longOk) c.push(['near', 70 - d / 20, `近く（約${fmtDist(d)}）${s.awayN ? `・留守${s.awayN}回` : ''}`]);
       if (on(2) && hasSlot(s.metSlots, cur) && metAgo > 30 * DAY) c.push(['slot', 60, `${slotShort(cur)}に会えたことがある`]);
-      if (on(4) && unmet && slotCount(s.slots) < SLOTS.length && !hasSlot(s.slots, cur)) c.push(['try', 50 + Math.min(s.awayN, 5) * 3, `留守${s.awayN}回・${slotShort(cur)}はまだ訪ねていない`]);
+      if (on(4) && unmet && s.awayN && !awayAtTime(k, nowD)) c.push(['try', 50 + Math.min(s.awayN, 5) * 3, `留守${s.awayN}回・${dowBandText(nowD)}はまだ訪ねていない`]); // 曜日ごと（2026.13.197）
       if (on(8) && s.n && longOk) {
         const a = visitsOf(k), days = daysSince(s.met ? s.met.at : a[a.length - 1].at);
         if (days * DAY >= longMs) c.push(['long', 40 + Math.min(days, 730) / 15, s.met ? `最後に会えてから${days}日` : `${days}日前から会えていない`]);
@@ -14739,9 +14752,11 @@ function chanceCard() {
   if (myAwayCount(false) < D().settings.awayMax) {
     const slot = slotOf(new Date());
     const list = awaySuggestions(me().id, [slot]);
-    list.forEach(x => { x.p = meetChance(x.t, slot).p; x.exp = (x.fresh != null ? x.fresh : x.keys.length) * x.p; }); // 今の時間帯にまだ訪ねていない家で見込む（カードには区域の留守宅が全部入る・2026.13.190）
-    list.sort((a, b) => b.exp - a.exp);
-    const x = list[0];
+    // 今まだ訪ねていない家（今の曜日・時刻で数えた freshNow・2026.13.197）で見込む。0軒の区域はすすめない（監査 M-1）
+    list.forEach(x => { x.p = meetChance(x.t, slot).p; x.now = x.freshNow != null ? x.freshNow : x.fresh != null ? x.fresh : x.keys.length; x.exp = x.now * x.p; });
+    const live = list.filter(x => x.now > 0);
+    live.sort((a, b) => b.exp - a.exp);
+    const x = live[0];
     if (x) {
       const top = SLOTS.map(sl => [sl, meetChance(x.t, sl).p]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(y => y[0]);
       v = Object.assign(x, { slot, hot: top.includes(slot) });

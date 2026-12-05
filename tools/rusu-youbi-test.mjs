@@ -12,6 +12,8 @@
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
 const cfg = lang => `window.KUIKI_CONFIG={apiUrl:'',lang:'${lang}',homeView:[26.18,127.68],homeZoom:16,ageData:true};`;
+// 時刻は決めて動かす（金曜 18:40・端末の時刻）。日付をまたぐ・時間帯の境目などで試験の結果が変わらないように（独立監査 M-3）
+const FIXED = new Date(2026, 11, 4, 18, 40, 0);
 const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 let ng = 0;
 const ok = (c, name, got) => { if (!c) ng++; console.log((c ? 'OK  ' : 'NG  ') + name + (c ? '' : `  → ${JSON.stringify(got)}`)); };
@@ -19,6 +21,7 @@ const ok = (c, name, got) => { if (!c) ng++; console.log((c ? 'OK  ' : 'NG  ') +
 async function page(w, simple, lang = 'ja') {
   const ctx = await b.newContext({ viewport: { width: w, height: w > 800 ? 1180 : 844 } });
   const pg = await ctx.newPage();
+  await pg.clock.setFixedTime(FIXED);
   const errs = []; pg.on('pageerror', e => errs.push(String(e)));
   await pg.route('**/*', r => /gsi\.go\.jp|fonts\.g|script\.google|open-meteo/.test(r.request().url()) ? r.abort() : r.continue());
   await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: cfg(lang) }));
@@ -66,7 +69,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
 
   // RY-1：triedAtOf（今の日時）
   const res = await pg.evaluate(([tid, keys]) => { const items = unmetIndex().get(tid) || [], d = new Date(); return keys.map(k => { const x = items.find(y => y.k === k); return x ? triedAtOf(x, d) : 'なし'; }); }, [tid, keys]);
-  const nowD = new Date();
+  const nowD = FIXED;
   const want = keys.map(k => sameT(new Date(ats[k]), nowD));
   ok(JSON.stringify(res) === JSON.stringify(want), `${tag} RY-1：同じ曜日で同じ時間帯か1時間以内なら試し済み、曜日がちがえば まだ`, { res, want });
   ok(res[0] === true && res[1] === false && res[2] === true && res[4] === false, `${tag} RY-1b：1週間前の同じ時刻・50分ずれは試し済み、6日前（ちがう曜日）は まだ`, res);
@@ -83,6 +86,14 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   }, [tid, keys[0]]);
   ok(!r2.fri && r2.allWd && r2.we && !r2.weOther && r2.okFri && !r2.okAll, `${tag} RY-2：金曜の夕方だけ留守なら「平日・夕方」はまだ。月〜金すべて留守なら試し済み`, r2);
 
+  // RY-9（R8）：おすすめタブ。今（金曜 18:40）を見ているときは、今と同じ曜日・時間に留守だった家（h0・h2）を出さず、曜日のちがう家（h1）は出す
+  const r8 = await pg.evaluate(keys => { D().settings.donePct = 1; if (typeof buildIndex === 'function') buildIndex(); Store.save();
+    const nv = window.KGReco.isNowView(), sl = window.KGReco.viewSlot(), ks = new Set(window.KGReco.afterItems(sl).map(x => x.k));
+    const other = SLOTS.find(x => x !== sl && x.startsWith('平日')), ko = new Set(window.KGReco.afterItems(other).map(x => x.k));
+    return { nv, sl, h0: ks.has(keys[0]), h1: ks.has(keys[1]), h2: ks.has(keys[2]), otherH0: ko.has(keys[0]) }; }, keys);
+  ok(r8.nv && !r8.h0 && r8.h1 && !r8.h2 && r8.otherH0, `${tag} RY-9：おすすめタブ：今を見ているときは同じ曜日・時間に留守だった家を出さない（ほかの時間帯では出る）`, r8);
+  await pg.evaluate(() => { D().settings.donePct = 90; Store.save(); });
+
   // 受け取る
   await pg.evaluate(tid => { const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } }, tid);
   const st = await pg.evaluate(keys => { const c = activeCards()[0]; openAwayCard(c.id); const r = cardStates(c); return { map: keys.map(k => r.map.get(k)), hl: r.hl, tried: r.tried, view: r.view, curText: r.curText }; }, keys);
@@ -92,7 +103,8 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(st.curText === wd, `${tag} RY-4：帯の時間は曜日つき（${wd}）`, st.curText);
   const bar1 = await pg.evaluate(() => { renderCardBar(); const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
   const nTried = want.filter(Boolean).length;
-  ok(simple || (bar1.includes(`今（${wd}）まだの家 ${keys.length - nTried}`) && bar1.includes(`${wd}に留守だった家 ${nTried}軒は、薄くしています`)), `${tag} RY-4b：帯「今（${wd}）まだの家」「…に留守だった家 N軒は、薄くしています」`, bar1);
+  const dw = '日月火水木金土'[nowD.getDay()] + '曜';
+  ok(simple || (bar1.includes(`今（${wd}）まだの家 ${keys.length - nTried}`) && bar1.includes(`${dw}のこの時間（前後1時間をふくむ）に留守だった家 ${nTried}軒は、薄くしています`)), `${tag} RY-4b：帯「今（${wd}）まだの家」「${dw}のこの時間（前後1時間をふくむ）に留守だった家 N軒は、薄くしています」`, bar1);
 
   if (!simple) {
     // 「すべて」
@@ -104,14 +116,14 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     const css = await pg.evaluate(k => { const h = houseById(parseKey(k)[0]); const ic = houseIcon(h, focusFn(), false); const d = document.createElement('div'); d.innerHTML = ic.options.html; document.body.appendChild(d); const cs = getComputedStyle(d.querySelector('.pin')); const r = { border: cs.borderStyle, bg: cs.backgroundColor }; d.remove(); return r; }, keys[0]);
     ok(css.border === 'dashed' && css.bg === 'rgb(255, 255, 255)', `${tag} RY-3d：試し済みの家は点線の白い丸（白黒でも見分けられる）`, css);
     const bar2 = await pg.evaluate(() => { renderCardBar(); const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
-    ok(bar2.includes(`時計の印の家は、この一巡で${wd}にも留守でした`) && bar2.includes(`${wd}に留守だった家 ${nTried}`), `${tag} RY-4c：「すべて」の帯に時計の印の説明と数`, bar2);
+    ok(bar2.includes(`時計の印の家は、この一巡で、${dw}のこの時間（前後1時間をふくむ）にも留守でした`) && bar2.includes(`${dw}のこの時間に留守だった家 ${nTried}`), `${tag} RY-4c：「すべて」の帯に時計の印の説明と数`, bar2);
     // RY-5：開き直すと「まだの時間帯だけ」
     const back = await pg.evaluate(() => { const c = activeCards()[0]; focusCard = null; openAwayCard(c.id); return cardView(c); });
     ok(back === 'new', `${tag} RY-5：個人のカードは開き直すと「まだの時間帯だけ」に戻る`, back);
     const ls = await pg.evaluate(() => { const c = activeCards()[0]; setCardView(c, 'all'); const v1 = cardView(c); CARD_ALL.day = '2000-01-01'; const v2 = cardView(c); return { v1, v2 }; });
     ok(ls.v1 === 'all' && ls.v2 === 'new', `${tag} RY-5b：「すべて」はその日だけ（日が変わると戻る）`, ls);
     // グループのカード：viewDay が今日のときだけ
-    const g = await pg.evaluate(() => { const today = ymd(new Date()); const c = { id: 'gx', group: 'A', by: 'zz', view: 'all', viewDay: today }; const a = cardView(c); c.viewDay = '2026-12-04'; const b2 = cardView(c); delete c.viewDay; const c2 = cardView(c); return { a, b2, c2 }; });
+    const g = await pg.evaluate(() => { const today = ymd(new Date()); const c = { id: 'gx', group: 'A', by: 'zz', view: 'all', viewDay: today }; const a = cardView(c); c.viewDay = '2026-12-01'; const b2 = cardView(c); delete c.viewDay; const c2 = cardView(c); return { a, b2, c2 }; });
     ok(g.a === 'all' && g.b2 === 'new' && g.c2 === 'new', `${tag} RY-5c：グループは司会者が切りかえた日（viewDay）だけ「すべて」。前の日・日のない古いカードは「まだ」`, g);
   }
 

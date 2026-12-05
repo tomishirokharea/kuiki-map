@@ -354,6 +354,7 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .pin.tried,.unit.tried{background:#fff;color:var(--ink2);border:2px dashed var(--ink2);box-shadow:none;opacity:.9} /* 留守宅カード「すべて」：今と同じ曜日・時間帯に留守だった家（点線の白い丸＋時計の印。白黒でも見分けられる・2026.13.197） */
 .pin b.clk,.unit b.clk{position:absolute;right:-10px;bottom:-10px;width:20px;height:20px;border-radius:99px;background:var(--ink2);border:2px solid #fff;display:grid;place-items:center;line-height:0}
 .pin.mini b.clk{width:14px;height:14px;right:-6px;bottom:-6px;border-width:1px}
+.pin.apt b.clk{right:auto;left:-10px} /* 集合住宅は右下に「訪問しない」の印が出るので、左下に（監査 L-8） */
 .pin.mini b.clk svg{width:9px;height:9px}
 .pin.done,.unit.done,.uchip.donec,.pin.prev,.unit.prev{background-image:linear-gradient(rgba(255,255,255,.68),rgba(255,255,255,.68));color:#5E6E77;border-color:#E3E8E6;box-shadow:none}
 /* 訪ねた家は、印そのものを薄くして「終わった」ことがひと目でわかるように（チェックだけは濃いまま） */
@@ -1741,7 +1742,7 @@ body.renshu #btnUpd{display:none!important}
           <span><i class="pin st-met done">会<u>✓</u></i>訪ねて、会えた家</span>
           <span><i class="pin st-away done">留<u>✓</u></i>訪ねて、留守だった家</span>
           <span><i class="pin st-plain prev"><u class="b">✓</u></i>最近会えた家・ほかの人が会えた家（青いチェック。とばしてよい）</span>
-          <span><i class="pin st-away tried">留<b class="clk" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M6 3.4V6l1.8 1.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></b></i>留守宅カード（「すべて」のとき）：今と同じ曜日・時間帯に留守だった家</span>
+          <span class="adv"><i class="pin st-away tried">留<b class="clk" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M6 3.4V6l1.8 1.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></b></i>留守宅カード（「すべて」のとき）：今と同じ曜日のこの時間（前後1時間）に留守だった家</span>
           <span><i class="pin st-dnc">拒</i>拒否（断られた家）</span>
           <span class="lg-skip"><i class="pin st-skip">ー</i>訪問しない（区域係が設定）</span>
           <span><i class="pin apt">集<i>3</i></i>集合住宅（数字はまだの部屋）</span>

@@ -1461,7 +1461,7 @@
   })();
 
   // 試験・確かめ用の窓口（auto/tests/e2e/osusume-pool.e2e.js。画面の動きは変えない）
-  window.KGReco = { afterItems, buildClusters, getList, viewSlot, openKF, clTitle };
+  window.KGReco = { afterItems, buildClusters, getList, viewSlot, isNowView, openKF, clTitle };
 
   /* 更新のお知らせ（CHANGELOG）は index.html に書いてある */
 
