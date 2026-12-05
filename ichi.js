@@ -26,7 +26,13 @@
   let layer = null; // 地図の印（L.layerGroup）
   let openAt = Date.now(); // アプリを開いた（または5分以上たって戻ってきた）時刻：開いたときの画面用
   let openShown = false;   // 開いたときの画面を、この「開き」で出したか
-  let openTimer = 0;
+  let bandSig = '';        // 帯に今出している中身（id と何分前）。変わったときだけ書きかえる（監査 L-3）
+  /* 13.191 の「知らせを出した」記録（kuiki_ichi_seen）は「見た」に写して消す（更新直後に同じ知らせを出し直さない・監査 L-4） */
+  (() => {
+    const old = lsGet('kuiki_ichi_seen'); if (!old) return;
+    try { const o = JSON.parse(old) || {}, a = JSON.parse(lsGet('kuiki_ichi_ack') || '{}') || {}; Object.keys(o).forEach(id => { if (!a[id]) a[id] = o[id]; }); lsSet('kuiki_ichi_ack', JSON.stringify(a)); } catch (e) { /* 写せなくても動く */ }
+    lsDel('kuiki_ichi_seen');
+  })();
 
   /* 保存は app.js の lsGet/lsSet（名札 NS つき）で：本番とテスト版・練習の保存場所をまぜない（監査 M-1） */
   const store = k => { try { return JSON.parse(lsGet(k) || '{}') || {}; } catch (e) { return {}; } };
@@ -118,9 +124,12 @@
   }
   function updateBand() {
     const el = bandEl(), u = unacked();
-    if (!u.length) { el.hidden = true; return; }
+    if (!u.length) { el.hidden = true; bandSig = ''; return; }
     const s = u[u.length - 1]; // いちばん新しい1件（閉じると次が出る）
-    el.innerHTML = `<div class="ibt">${PIN_SVG}<span>${esc(uname(s.from))}さんが現在地を知らせました<span class="ibmuted">（${esc(agoShort(s.at))}）</span></span></div>
+    const ago = agoShort(s.at), sig = s.id + '|' + ago;
+    if (sig === bandSig && !el.hidden) return; // 中身が同じなら書きかえない（読み上げ・押す瞬間の差しかえを防ぐ）
+    bandSig = sig;
+    el.innerHTML = `<div class="ibt">${PIN_SVG}<span>${esc(uname(s.from))}さんが現在地を知らせました<span class="ibmuted">（${esc(ago)}）</span></span></div>
       <div class="ibrow"><button type="button" class="btn small primary" id="ibGo">地図で見る</button><button type="button" class="btn small" id="ibClose">閉じる</button></div>`;
     el.hidden = false;
     $('#ibGo').onclick = () => { ack(s); showOn(s); };
