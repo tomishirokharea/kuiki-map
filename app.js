@@ -9230,14 +9230,15 @@ function followCard(k, f, pinned) {
 async function stampFollow(k, res, curText, after, when) {
   const [hid, unit] = parseKey(k);
   let w = null;
+  const hjGone = () => { closeSheet(); if (currentView === 'follow') renderFollowList(); toast('この家は、もう再訪問のリストにありません。記録しませんでした'); };
   if (when) {
     const [y, m, d] = String(when.ymd || '').split('-').map(Number);
     w = y && m && d ? hjPick(hjDayOff(new Date(y, m - 1, d).getTime(), Date.now()), when.band, Date.now()) : null;
-    if (!w) { toast('選んだ日・時間帯は選べません（7日前まで・先の時間は選べません）。選び直してください'); if (after) after(); return; }
+    if (!w) { if (after) after(); toast('選んだ日・時間帯は選べません（7日前まで・先の時間は選べません）。選び直してください'); return; } // 画面を作り直してから知らせる（「いま」にもどる）
     if (!w.b) w = null; // きょうの、いまの時間帯：ふつうの記録と同じ
   }
   // 選んだ時間なのに、その家がもう自分の再訪問でない（係の解除・ほかの端末で外した）：記録せずに止める（メモの先頭行も入れない・監査 I6）
-  if (w && !(fol(k) && fol(k).by === me().id)) { toast('この家は、もう再訪問のリストにありません。記録しませんでした'); if (after) after(); return; }
+  if (w && !(fol(k) && fol(k).by === me().id)) { hjGone(); return; }
   if (!await new Promise(r => recGuard(hid, unit, () => r(true), () => r(false)))) return; // ほかの人の区域の確認（ふつうは自分の再訪問なので出ない・2026.13.196）
   if (w) { // 同じ日・同じ時間帯に、同じ結果の自分の記録があるか
     const dup = visitsOf(k).some(v => v.by === me().id && v.result === res && hjDayOff(Date.parse(v.at), Date.parse(w.at)) === 0 && bandOf(new Date(v.at)) === w.b);
@@ -9247,7 +9248,7 @@ async function stampFollow(k, res, curText, after, when) {
     if (mine && mine.result === res && Date.now() - Date.parse(mine.at) < 120000 &&
         !await ask(`2分以内に「${RESULT_LABEL[res]}」を記録しています。もう一度記録しますか？`)) return;
   }
-  if (w && !(fol(k) && fol(k).by === me().id)) { toast('この家は、もう再訪問のリストにありません。記録しませんでした'); if (after) after(); return; } // 確かめている間に外れたとき
+  if (w && !(fol(k) && fol(k).by === me().id)) { hjGone(); return; } // 確かめている間に外れたとき
   const now = new Date();
   const line = w ? hjLine(w.at, w.b, RESULT_LABEL[res]) : hjLine(now.toISOString(), '', RESULT_LABEL[res]);
   const before = memoOf(k), base = (curText == null ? (before ? before.text : '') : curText).trim();
