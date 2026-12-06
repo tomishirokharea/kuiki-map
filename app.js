@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.197';
+var APP_JS_VER = '2026.13.198';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -533,6 +533,7 @@ function applyDiff(st, ch) {
     ch[c].up.forEach(x => {
       const cur = m.get(x.id), y = clone(x);
       if (c === 'houses') { delete y.ub; delete y.lb; } // 送るときだけに付ける「もとの一覧」「もとの場所（lb）」は、手元のデータには入れない
+      if (c === 'visits') delete y.ent; // 送るときだけに付ける入力した時刻（2026.13.198）も、手元のデータには入れない
       if (cur && c !== 'visits') refill(cur, y); else m.set(x.id, y);
     });
     ch[c].del.forEach(id => m.delete(id));
@@ -624,7 +625,7 @@ const Store = {
       for (const x of d[c] || []) {
         seen.add(x.id);
         if (c === 'visits') { // 訪問記録は追加と削除だけ
-          if (!f.has(x.id)) { up.push(clone(x)); f.set(x.id, 1); }
+          if (!f.has(x.id)) { up.push(hjEnt(clone(x))); f.set(x.id, 1); } // 選んだ日時の記録は、入力した時刻 ent を送る写しにだけ付ける（2026.13.198）
         } else {
           const j = JSON.stringify(x), prevJ = f.get(x.id);
           if (prevJ !== j) {
@@ -740,7 +741,7 @@ const Store = {
     if (!LIVE) { this.save(); return; }
     if (del) this.fp.visits.delete(v.id); else this.fp.visits.set(v.id, 1);
     this.dirty.visits = true;
-    this.queue.push({ visits: { up: del ? [] : [clone(v)], del: del ? [v.id] : [] } });
+    this.queue.push({ visits: { up: del ? [] : [hjEnt(clone(v))], del: del ? [v.id] : [] } });
     this.persistQueue();
     this.saveCacheSoon();
     flush();
@@ -2992,6 +2993,11 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.198', items: [ // 起動時のお知らせには出さない（小さな変更・R A さんが決めた J6・2026-12-05）
+    ['再', '再訪問の「メモ・記録」で、訪ねた時間を選べるようにしました。「訪ねた時間：いま」の［変える］で、きょう〜7日前の日と時間帯（朝・昼・午後・夕方・夜）を選んでから［会えた］［留守］を押します。あとから記録しても、訪ねた時間帯で数えられます。時間帯で入れた記録は、分を出さずに「12月5日（夕方）」のように出ます。'],
+    ['再', '前の日の時間を選んで入れた再訪問の記録も、入れた日のうちは、自分で取り消せます（区域係でなくても）。'],
+    ['再', 'ふり返り（おすすめのいちばん下）の表とひと言から、自分の再訪問の記録を外しました。新しく訪ねた家の傾向が見やすくなります（このスマホの中だけで数えます）。']
+  ] },
   { v: '2026.13.197', news: 1, items: [ // 起動時のお知らせは全員に出す（R A さん・2026-12-06）
     ['留', '留守宅カードの地図で、「同じ時間」を曜日ごとに見るようにしました。たとえば金曜の夕方に留守だった家は、次の金曜の夕方には薄く出て、ほかの曜日の夕方には目立って出ます（前は月曜〜金曜をまとめて「平日」としていました）。前の留守から1時間以内も同じ時間とみなします。おすすめタブも同じ数え方です。'],
     ['留', '地図の上の切りかえで「すべて」にすると、同じ曜日・時間帯に留守だった家を、点線の白い丸と時計の印で出します。「すべて」はその日だけで、次に開いたときは「まだの時間帯だけ」に戻ります（グループのカードは、司会者が切りかえた日だけ）。']
@@ -5344,7 +5350,7 @@ function openTarget(hid, unit, fromBuilding, review) {
             ? (v.result === 'met' ? `（${esc(ageName(v.age))}・${esc(intName(v.interest))}）` : (v.result === 'refused' && v.age ? `（${esc(ageName(v.age))}）` : ''))
             : (featFollow() && v.result === 'met' && INTERESTED.has(v.interest) ? ' ★' : '');
           const mine2 = window.canFixVisit ? window.canFixVisit(v) : (v.by === me().id || isAdmin()); // 直せる記録だけスワイプで取り消せる（naoshi.js）
-          const row = `<li class="vrow${mine2 ? ' swipe-body' : ''}"><i class="pin st-${v.result}">${ST_CHAR[v.result]}</i><span>${fmtDate(v.at)}　${slotOf(d)}<br>${RESULT_LABEL[v.result]}${extra}</span></li>`;
+          const row = `<li class="vrow${mine2 ? ' swipe-body' : ''}"><i class="pin st-${v.result}">${ST_CHAR[v.result]}</i><span>${fmtAtV(v)}　${slotOf(d)}<br>${RESULT_LABEL[v.result]}${extra}</span></li>`;
           // 自分でつけた記録は、左にスワイプすると取り消せる
           return mine2
             ? `<div class="swipe"><div class="swipe-acts"><button class="del" data-vdel="${esc(v.id)}">取り消し</button></div>${row}</div>`
@@ -5438,7 +5444,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     $$('[data-vdel]', S).forEach(x => x.onclick = async () => {
       const v = D().visits.find(y => y.id === x.dataset.vdel);
       if (!v) return;
-      if (!await ask(`${fmtDate(v.at)}の「${RESULT_LABEL[v.result]}」の記録を取り消します。よろしいですか？`)) return;
+      if (!await ask(`${fmtWhenV(v)}の「${RESULT_LABEL[v.result]}」の記録を取り消します。よろしいですか？`)) return;
       deleteVisit(v, paint);
     });
     $$('[data-kind]', S).forEach(x => x.onclick = () => {
@@ -5680,8 +5686,10 @@ function deleteVisit(v, after) {
 function saveVisit(hid, unit, result, extra, keepOpen, onUndo) {
   // ほかの人の区域・だれも受け取っていない区域なら、記録する前に1回だけ確かめる（やめたら、記録の画面はそのまま・2026.13.196）
   if (needTerrConfirm((houseById(hid) || {}).terrId, [K(hid, unit)])) { recGuard(hid, unit, () => saveVisit(hid, unit, result, extra, keepOpen, onUndo)); return; }
-  if (!keepOpen) closeSheet();
   const k = K(hid, unit), cur = fol(k);
+  // 訪ねた時間を選んだ記録（extra.when）は、自分の再訪問の家だけ（ふつうの記録の道では、いまの時刻になってしまうため・2026.13.198）
+  if (extra.when && !(cur && cur.by === me().id)) { toast('この家は、もう再訪問のリストにありません。記録しませんでした'); return; }
+  if (!keepOpen) closeSheet();
   let msg = `${unit ? `${unitTitle(houseById(hid), unit)}を` : ''}「${RESULT_LABEL[result]}」で記録しました`;
   let follow = !!extra.follow;
   if (follow && cur && !canFollow(k)) { follow = false; if (cur.by !== me().id) msg += '（この家は、すでにほかの人が再訪問しています）'; }
@@ -5689,9 +5697,18 @@ function saveVisit(hid, unit, result, extra, keepOpen, onUndo) {
   if (extra.dnc && cur) msg += '。再訪問も解除しました';
   // ふつうの記録（会えた・留守）は、すぐ画面に出して、うしろで送る
   if (!follow && !extra.dnc && !(cur && cur.by === me().id)) { quickVisit(hid, unit, result, extra, msg, onUndo, keepOpen); return; }
+  const w = extra.when || null;
+  if (w) msg = msg.replace('で記録しました', `で記録しました（${hjLine(w.at, w.b, '').replace(/　$/, '')}）`);
   commit(msg, () => {
     const now = new Date().toISOString();
-    const v = { id: uid(), houseId: hid, unit, result, at: now, by: me().id }; { const sr = visitSrc(hid, unit); if (sr) v.src = sr; } // おすすめ（reco）の印が先・そのあとにカードの印（card／area）
+    const at = w ? w.at : now, v = { id: w ? uidAt(Date.parse(at)) : uid(), houseId: hid, unit, result, at, by: me().id }; { const sr = visitSrc(hid, unit); if (sr) v.src = sr; } // おすすめ（reco）の印が先・そのあとにカードの印（card／area）
+    { // 端末の中の控え（ふり返り・表示・取り消しに使う。送らない・2026.13.198）。書けなくても記録は止めない
+      const n = {};
+      if (cur && cur.by === me().id) n.r = 1; else if (follow) n.s = 1;
+      if (w && w.b) n.b = w.b;
+      if (w) n.e = Date.now();
+      if (n.r || n.s || n.b || n.e) { n.t = Date.parse(at); hjNote(v.id, n); }
+    }
     if (result === 'met') { // 記録しない設定の項目は、そもそも持たせない
       if (extra.age) v.age = extra.age;
       if (extra.interest) v.interest = extra.interest;
@@ -5807,6 +5824,7 @@ function purgeMemos() {
   if (lc) { if (Object.keys(lost).length) lsSet(memoLostKey(), JSON.stringify(lost)); else lsDel(memoLostKey()); }
   // 受け持ちが終わった家は、ほかの端末と合わせる記録からも外す（サーバーのメモは、サーバーが消す）
   if (gone.length) MemoSync.forget(gone);
+  hjTidyNow(); // 再訪問の訪ねた時間の控えの整理（2026.13.198）
 }
 /* メモ・ピン留めを消す（住んでいる人に関わる記録）。
    withMine のときは、奉仕時間・自分の予定（本人だけの記録）も消す（「この端末から消す」のとき） */
@@ -5821,6 +5839,130 @@ function clearAllMemos(withMine) {
     });
   } catch (e) { /* 何もしない */ }
 }
+/* ---------- 再訪問の訪ねた時間（2026.13.198・J1〜J5。設計：auto の docs/yakan/houmon-jikan-sekkei.md） ----------
+   ・再訪問の「メモ・記録」のシートでだけ、訪ねた日（7日前まで）と時間帯を選べる
+   ・時間帯で入れた記録は、その帯の中のふつうの時刻（分・秒・ミリ秒もでたらめ）。id も同じ時刻から作る。「時間帯だけ」の印は配らない
+   ・端末の中の控え（kuiki_memo_houmon_<自分の id>）：記録ごとに { r：再訪問の記録, s：再訪問を始めた記録, b：時間帯で入れた, e：入力した時刻, t：記録の日時 }。
+     送らない・ほかの端末と合わせない。名前が kuiki_memo_ で始まるので、「この端末から消す」・長く使わない端末の整理で一緒に消える
+   ・送る写しにだけ、入力した時刻 ent を付ける（サーバーは確かめるだけで保存しない） */
+const HJ_RANGE = { 朝: [8, 11], 昼: [11, 14], 午後: [14, 17], 夕方: [17, 19], 夜: [19, 21] }; // でたらめに選ぶ範囲（区切りは bandOf のまま。夜中・早朝の時刻は作らない）
+const HJ_DAYS = 7, HJ_KEEP = 120 * DAY;
+const uidAt = ms => Math.floor(ms).toString(36) + Math.random().toString(36).slice(2, 7); // uid() と同じ形で、時刻だけ選んだ日時にする
+const hjDay0 = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d; };
+const hjDayOff = (atMs, nowMs) => Math.round((hjDay0(nowMs) - hjDay0(atMs)) / DAY); // 日付で何日前か（時間ではない）
+/* その日・時間帯を選べるか（先の日時・8日より前・知らない時間帯は選べない） */
+function hjBandOk(off, band, nowMs) {
+  if (!(off >= 0 && off <= HJ_DAYS) || off !== Math.floor(off) || !HJ_RANGE[band]) return false;
+  return off > 0 || BANDS.indexOf(band) <= BANDS.indexOf(bandOf(new Date(nowMs)));
+}
+/* 選んだ日・時間帯から、記録の日時を作る。{ at, b（時間帯で入れたときだけ） }。選べないときは null */
+function hjPick(off, band, nowMs, rnd) {
+  if (!hjBandOk(off, band, nowMs)) return null;
+  if (off === 0 && band === bandOf(new Date(nowMs))) return { at: new Date(nowMs).toISOString(), b: '' }; // いまの時間帯は、ふつうの記録と同じ
+  const r = HJ_RANGE[band], d = hjDay0(nowMs);
+  d.setDate(d.getDate() - off); d.setHours(r[0]);
+  const lo = d.getTime(), hi = Math.min(lo + (r[1] - r[0]) * 3600000, nowMs);
+  if (!(hi > lo)) return null;
+  return { at: new Date(lo + Math.floor((rnd || Math.random)() * (hi - lo))).toISOString(), b: band };
+}
+const hjKey = () => MEMO_PREFIX + 'houmon_' + me().id;
+let hjCache = { k: '', raw: undefined, o: null };
+function hjAll() {
+  const k = hjKey(), raw = lsGet(k);
+  if (hjCache.o && hjCache.k === k && hjCache.raw === raw) return hjCache.o;
+  let o = null;
+  try { o = JSON.parse(raw || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || Array.isArray(o) || o._v !== 1) o = { _v: 1 };
+  hjCache = { k, raw, o };
+  return o;
+}
+function hjSave(o) { try { return lsSet(hjKey(), JSON.stringify(o)) !== false; } catch (e) { return false; } }
+const hjOf = id => { const x = hjAll()[id]; return id && id[0] !== '_' && x && typeof x === 'object' ? x : null; };
+/* 記録ごとの控えを重ねて書く。書けなくても記録は止めない（false を返すだけ） */
+function hjNote(id, rec) {
+  const o = Object.assign({}, hjAll());
+  if (!o._t0) o._t0 = Date.now();
+  o[id] = Object.assign({}, hjOf(id) || {}, rec);
+  return hjSave(o);
+}
+/* この版を、この端末で初めて使った時刻（ふり返りで、この版より前の記録を見分ける） */
+function hjT0() {
+  const o = hjAll();
+  if (o._t0 > 0) return o._t0;
+  const t = Date.now(); hjSave(Object.assign({}, o, { _t0: t }));
+  return t;
+}
+/* 整理：e は入力した日が今日でなくなったら消す。記録の日時から120日で消す（keep：今の再訪問の「前回 会えた日」の記録は残す） */
+function hjTidy(o, nowMs, keep) {
+  let ch = false; const today = hjDay0(nowMs).getTime();
+  Object.keys(o).forEach(id => {
+    if (id[0] === '_') return;
+    const x = o[id];
+    if (!x || typeof x !== 'object') { delete o[id]; ch = true; return; }
+    if (x.e && !(x.e >= today)) { delete x.e; ch = true; }
+    if (!(x.t > nowMs - HJ_KEEP) && !(keep && keep.has(id))) { delete o[id]; ch = true; return; }
+    if (!x.r && !x.s && !x.b && !x.e) { delete o[id]; ch = true; }
+  });
+  return ch;
+}
+let hjTidyLast = 0;
+function hjTidyNow() { // 開いたとき・画面を作り直したとき（10分に1回まで。日付が変わったらすぐ）
+  const now = Date.now();
+  if (now - hjTidyLast < 600000 && hjDay0(hjTidyLast).getTime() === hjDay0(now).getTime()) return;
+  hjTidyLast = now;
+  try {
+    const o = JSON.parse(JSON.stringify(hjAll())), keep = new Set(), my = me().id;
+    Object.keys(D().follows || {}).forEach(k => { const f = D().follows[k]; if (f && f.by === my) { const m = sum(k).met; if (m) keep.add(m.id); } });
+    if (hjTidy(o, Date.now(), keep)) hjSave(o);
+  } catch (e) { /* 整理できなくても困らない */ }
+}
+/* 表示：時間帯で入れた自分の記録は、分を出さずに日と時間帯で出す（控えのない端末・ほかの人は今までどおり） */
+function hjBand(v) {
+  if (!v || v.by !== me().id) return '';
+  const x = hjOf(v.id);
+  return x && x.b && HJ_RANGE[x.b] ? x.b : '';
+}
+function fmtAtV(v) {
+  if (!hjBand(v)) return fmtDate(v.at);
+  const d = new Date(v.at), y = d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '/' : '';
+  return `${y}${d.getMonth() + 1}/${d.getDate()}`;
+}
+const hhmmV = v => hjBand(v) || fmtTime(new Date(v.at));
+const fmtWhenV = v => (hjBand(v) ? `${fmtAtV(v)}（${hjBand(v)}）` : fmtDate(v.at)); // 12/5（夕方） ／ 12/5 18:42
+/* メモの先頭行：12月5日 18:42　会えた ／ 時間帯で入れたときは 12月5日（夕方）　会えた */
+function hjLine(at, b, label) {
+  const d = new Date(at);
+  return `${d.getMonth() + 1}月${d.getDate()}日${b ? `（${b}）` : ' ' + fmtTime(d)}　${label}`;
+}
+/* ふり返り（kangaeru.js myStats）で数えない自分の記録か。端末の中だけで決める（送らない）
+   1. 控えに r（再訪問の記録）がある  2. 控えがなく、この版より前（_t0）の記録で、今の自分の再訪問の家の、始めた時刻の1時間より後の記録
+   （1時間あけるのは、サーバーが記録の時刻だけ時計のずれを直し、since は直さないため）。始めた記録（s）・ふつうの記録は数える */
+function hjSkip(v, follows, o, t0) {
+  const x = o[v.id];
+  if (x && typeof x === 'object') return !!x.r;
+  const t = Date.parse(v.at);
+  if (!(t < t0)) return false;
+  const f = follows[v.houseId + '|' + (v.unit || '')]; // K() と同じ形
+  if (!f || f.by !== v.by || !f.since) return false;
+  const s = Date.parse(f.since);
+  return isFinite(s) && t > s + 3600000;
+}
+/* 今日入れた、きのう〜7日前の日時の自分の記録なら、入力した時刻（ミリ秒）を返す。ちがえば 0（区域の返却は naoshi.js で見る） */
+function hjFixable(v, nowMs) {
+  const now = nowMs || Date.now();
+  if (!v || v.by !== me().id) return 0;
+  const x = hjOf(v.id), at = Date.parse(v.at);
+  if (!x || !(x.e > 0) || hjDayOff(x.e, now) !== 0 || !isFinite(at)) return 0;
+  const off = hjDayOff(at, now);
+  return off >= 0 && off <= HJ_DAYS ? x.e : 0;
+}
+/* 送る写しにだけ、入力した時刻 ent を付ける（控えに e のある自分の記録だけ） */
+function hjEnt(y) {
+  const x = y && y.by === me().id ? hjOf(y.id) : null;
+  if (x && x.e > 0) y.ent = x.e;
+  return y;
+}
+/* ---------- 再訪問の訪ねた時間 ここまで ---------- */
 /* ---------- 再訪問メモを、同じ人のほかの端末（iPadなど）と合わせる ----------
    ・メモ・次の約束・📌を、家ごとに、この端末の中で暗号化（AES-GCM）してからサーバーへ送る。
      サーバー・係の画面・シートには、読めない文字列しか残らない
@@ -6245,11 +6387,13 @@ function openMemo(k, back) {
     rerender();
   };
   setSheet(headHtml(terrById(h.terrId), 'メモ・記録', targetName(h, unit)) + `
+    <div class="hjrow"><span>訪ねた時間：<b id="hjTxt">いま</b></span><button type="button" class="btn small" id="hjChg" aria-expanded="false" aria-controls="hjPick">変える</button></div>
+    <div class="hjpick" id="hjPick" hidden></div>
     <div class="stamps"><button type="button" class="choice c-met" data-stamp="met"><i class="pin st-met">会</i>会えた</button>
       <button type="button" class="choice c-away" data-stamp="away"><i class="pin st-away">留</i>留守</button></div>
     <p class="hint">押すと訪問の記録になり（区域の地図にも反映）、メモのいちばん上に日時と結果が入ります。入った文字は消せます。</p>
-    ${met ? `<p class="metline">前回 会えた日：${fmtDate(met.at)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません。</p>'}
-    ${last ? `<p class="muted">前回の記録：${fmtDate(last.at)}　${RESULT_LABEL[last.result]}</p>` : ''}
+    ${met ? `<p class="metline">前回 会えた日：${fmtAtV(met)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません。</p>'}
+    ${last ? `<p class="muted">前回の記録：${fmtWhenV(last)}　${RESULT_LABEL[last.result]}</p>` : ''}
     <label class="field"><span>メモ（${memoScope()}）</span><textarea id="memoText" data-mk="${esc(k)}" rows="8" maxlength="1000" placeholder="例：次は土曜の午前に。前回の話の続きから">${esc(m ? m.text : '')}</textarea></label>
     <p class="hint" id="memoSt" role="status" aria-live="polite">${m ? `書いた内容は自動で保存されます（最後に保存：${fmtDate(m.at)}）` : '書いた内容は自動で保存されます'}</p>
     ${nextInputsHtml('memoNext', m && m.next)}
@@ -6276,9 +6420,41 @@ function openMemo(k, back) {
     // 記録のお知らせ（［取り消す］つき）を、閉じるときの「保存しました」で上書きしないよう、いったん入れ物から外す
     const hook = sheetSave, elRef = $('#memoText');
     sheetSave = null;
-    await stampFollow(k, b.dataset.stamp, $('#memoText').value, () => openMemo(k, back));
+    await stampFollow(k, b.dataset.stamp, $('#memoText').value, () => openMemo(k, back), hjSel);
     if (sheetSave === null && $('#memoText') === elRef) sheetSave = hook; // 「もう一度記録しますか？」でやめた：自動保存を続ける
   });
+  /* 訪ねた時間（2026.13.198）：いつもは「いま」。［変える］で、その場で日（きょう〜7日前）と時間帯を選ぶ。開き直す・記録したあとは「いま」にもどる */
+  let hjSel = null; // null＝いま。{ ymd, band }
+  const hjRender = () => {
+    const now = Date.now(), cur = bandOf(new Date(now)), today = ymd(new Date(now));
+    const sy = hjSel ? hjSel.ymd : today, sb = hjSel ? hjSel.band : cur;
+    const [yy, mm, dd] = sy.split('-').map(Number), sd = new Date(yy, mm - 1, dd), off = hjDayOff(sd.getTime(), now);
+    const isNow = !hjSel || (off === 0 && sb === cur);
+    $('#hjTxt').textContent = isNow ? 'いま' : `${mm}月${dd}日（${WDAY[sd.getDay()]}）${sb}`;
+    const P = $('#hjPick'); if (!P || P.hidden) return;
+    const chip = (attr, val, on, label, dis) => `<button type="button" class="chip" ${attr}="${esc(val)}" aria-pressed="${on}"${dis ? ' disabled' : ''}>${on ? '<span aria-hidden="true">✓ </span>' : ''}${label}</button>`;
+    const minD = new Date(now); minD.setDate(minD.getDate() - HJ_DAYS);
+    P.innerHTML = `<p class="q">訪ねた日</p><div class="chips">${chip('data-hjd', '0', off === 0, 'きょう')}${chip('data-hjd', '1', off === 1, 'きのう')}
+        <label class="chip hjdate${off > 1 ? ' on' : ''}">${off > 1 ? `<span aria-hidden="true">✓ </span>${mm}月${dd}日` : '日をえらぶ'}<input type="date" id="hjDate" min="${ymd(minD)}" max="${today}" value="${esc(sy)}" aria-label="日をえらぶ（7日前まで）"></label></div>
+      <p class="q">時間帯</p><div class="chips">${BANDS.map(b => { const ok = hjBandOk(off, b, now); return chip('data-hjb', b, b === sb, `${b}<small>${BAND_HINT[b]}${ok ? '' : '・まだ'}</small>`, !ok); }).join('')}</div>
+      <p class="hint">この時間は、下の［会えた］［留守］で使います。先の時間は選べません。</p>
+      <button type="button" class="btn small" id="hjReset">いまにもどす</button>`;
+  };
+  const hjSet = (y, b) => {
+    const now = Date.now(), [yy, mm, dd] = y.split('-').map(Number), off = hjDayOff(new Date(yy, mm - 1, dd).getTime(), now);
+    if (!(off >= 0 && off <= HJ_DAYS)) { toast('選べるのは、きょうから7日前までです'); hjRender(); return; }
+    hjSel = { ymd: y, band: hjBandOk(off, b, now) ? b : bandOf(new Date(now)) };
+    hjRender();
+  };
+  $('#hjChg').onclick = () => { const P = $('#hjPick'); P.hidden = !P.hidden; $('#hjChg').setAttribute('aria-expanded', String(!P.hidden)); hjRender(); };
+  $('#hjPick').addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t || t.disabled) return;
+    const cur = hjSel ? hjSel : { ymd: ymd(new Date()), band: bandOf(new Date()) };
+    if (t.id === 'hjReset') { hjSel = null; $('#hjPick').hidden = true; $('#hjChg').setAttribute('aria-expanded', 'false'); hjRender(); return; }
+    if (t.dataset.hjd != null) { const d = new Date(); d.setDate(d.getDate() - Number(t.dataset.hjd)); hjSet(ymd(d), cur.band); }
+    else if (t.dataset.hjb) hjSet(cur.ymd, t.dataset.hjb);
+  });
+  $('#hjPick').addEventListener('change', e => { if (e.target.id === 'hjDate' && e.target.value) hjSet(e.target.value, (hjSel || { band: bandOf(new Date()) }).band); });
   $$('[data-share]', $('#sheet')).forEach(x => x.onclick = () => { clearTimeout(tmr); saveNow(false); shareMemo(k, x.dataset.share, () => openMemo(k, back)); });
   $('#memoRec').onclick = () => { clearTimeout(tmr); saveNow(false); openTarget(hid, unit, false); };
   if ($('#memoDel')) $('#memoDel').onclick = async () => {
@@ -6758,7 +6934,7 @@ function followItem(k, f, mode) {
   }
   return `<article class="ritem f-s${stg}"><div>
       <p class="rt"><span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span> ${targetName(h, unit)}</p>
-      ${met ? `<p class="metline">前回 会えた日：${fmtDate(met.at)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
+      ${met ? `<p class="metline">前回 会えた日：${fmtAtV(met)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
       <p class="muted">${mode === 'admin' ? `再訪問する人：${esc(uname(f.by))}さん　` : ''}最後の記録から ${d}日${state}</p>
       ${m || bs ? `<p class="muted">${m ? `★${YOUNG.has(m.age) ? '・若い世代' : ''}` : ''}${m && bs ? '　' : ''}${bs ? `会えた時間帯：${bs}` : ''}</p>` : ''}
       ${memo ? `<p class="memoline">メモ：${esc(memoShort(memo))}</p>` : ''}
@@ -7143,7 +7319,7 @@ function openAptSeq(hid, startUnit) {
       const u = h.units[idx], k = K(hid, u), last = visitsOf(k)[0];
       const uk2 = dispUnitKind(h, u);
       b += `<p class="seqroom"><b>${esc(uName(h, u))}</b>${/\d$/.test(uName(h, u)) ? '号室' : ''}${uk2 !== 'home' ? ` <span class="kindtag">${kindBadge(uk2, K(hid, u))}${kindName(uk2)}</span>` : ''} <span class="muted">（${idx + 1} / ${n}）</span></p>`;
-      b += `<p class="muted">${last ? `前回：${fmtDate(last.at)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる部屋'}</p>`;
+      b += `<p class="muted">${last ? `前回：${fmtWhenV(last)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる部屋'}</p>`;
       if (window.fixLineHtml) b += window.fixLineHtml(k); // 今日つけた記録を直す（naoshi.js。不具合C：2026-11-04まで、この画面には出ていなかった）
       b += recentOtherHtml(k);
       if (dncSkip(k)) b += skipNoteHtml('部屋', false).replace('ほかは訪ねられます。', '次の部屋へ進んでください。');
@@ -8887,10 +9063,11 @@ function renderToday() {
   let html = `<b>${esc(me().name)}さん</b>　`;
   if (!mine.length) html += '今日の記録はまだありません。';
   else {
-    const f = new Date(mine[0].at), l = new Date(mine[mine.length - 1].at);
+    const tm = mine.filter(v => !hjBand(v)); // 時間帯で入れた記録（2026.13.198）は、時間の幅に入れない
+    const f = new Date((tm[0] || mine[0]).at), l = new Date((tm[tm.length - 1] || mine[mine.length - 1]).at);
     const min = Math.round((l - f) / 60000);
     html += `今日の記録 <b>${mine.length}件</b>（会えた ${mine.filter(v => v.result === 'met').length}件）` +
-      (featTime() ? `<br><span class="muted">記録した時間 ${fmtTime(f)}〜${fmtTime(l)}（約${Math.floor(min / 60)}時間${min % 60}分）</span>` : '');
+      (featTime() && tm.length ? `<br><span class="muted">記録した時間 ${fmtTime(f)}〜${fmtTime(l)}（約${Math.floor(min / 60)}時間${min % 60}分）</span>` : '');
   }
   $('#todayBox').innerHTML = `<div class="today">${html}</div>`;
 }
@@ -9040,7 +9217,7 @@ function followCard(k, f, pinned) {
   return `<article class="fcard f-s${stg}${pinned ? ' pinned' : ''}">
     <div class="fhead"><button type="button" class="pinbtn" data-pin="${esc(k)}" aria-pressed="${pinned}" aria-label="${pinned ? 'ピン留めを外す' : 'いつも上に表示する'}">📌</button>
       <span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span><b>${targetName(h, unit)}</b>${met ? '' : '<span class="rusubadge">留守のまま</span>'}</div>
-    ${met ? `<p class="metline">前回 会えた日：${fmtDate(met.at)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
+    ${met ? `<p class="metline">前回 会えた日：${fmtAtV(met)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
     <p class="muted">最後の記録から ${d}日${state}${myPos ? `　ここから約${fmtDist(distM(myPos, [h.lat, h.lng]))}` : ''}</p>
     <div class="stamps"><button type="button" class="choice c-met" data-fstamp="met" data-key="${esc(k)}"><i class="pin mini st-met">会</i>会えた</button>
       <button type="button" class="choice c-away" data-fstamp="away" data-key="${esc(k)}"><i class="pin mini st-away">留</i>留守</button></div>
@@ -9049,19 +9226,35 @@ function followCard(k, f, pinned) {
     <div class="actions">${acts}</div></article>`;
 }
 /* 会えた・留守のスタンプ：訪問の記録として残し（区域の地図にも反映）、メモのいちばん上に日時と結果を入れる */
-async function stampFollow(k, res, curText, after) {
+/* when：メモのシートで選んだ訪ねた時間 { ymd：'YYYY-MM-DD', band }（いまのときは null）。押したときに日時を作り直す（0時をまたいでも先の日時にしない・2026.13.198） */
+async function stampFollow(k, res, curText, after, when) {
   const [hid, unit] = parseKey(k);
+  let w = null;
+  if (when) {
+    const [y, m, d] = String(when.ymd || '').split('-').map(Number);
+    w = y && m && d ? hjPick(hjDayOff(new Date(y, m - 1, d).getTime(), Date.now()), when.band, Date.now()) : null;
+    if (!w) { toast('選んだ日・時間帯は選べません（7日前まで・先の時間は選べません）。選び直してください'); if (after) after(); return; }
+    if (!w.b) w = null; // きょうの、いまの時間帯：ふつうの記録と同じ
+  }
+  // 選んだ時間なのに、その家がもう自分の再訪問でない（係の解除・ほかの端末で外した）：記録せずに止める（メモの先頭行も入れない・監査 I6）
+  if (w && !(fol(k) && fol(k).by === me().id)) { toast('この家は、もう再訪問のリストにありません。記録しませんでした'); if (after) after(); return; }
   if (!await new Promise(r => recGuard(hid, unit, () => r(true), () => r(false)))) return; // ほかの人の区域の確認（ふつうは自分の再訪問なので出ない・2026.13.196）
-  const mine = visitsOf(k).find(v => v.by === me().id);
-  if (mine && mine.result === res && Date.now() - Date.parse(mine.at) < 120000 &&
-      !await ask(`2分以内に「${RESULT_LABEL[res]}」を記録しています。もう一度記録しますか？`)) return;
+  if (w) { // 同じ日・同じ時間帯に、同じ結果の自分の記録があるか
+    const dup = visitsOf(k).some(v => v.by === me().id && v.result === res && hjDayOff(Date.parse(v.at), Date.parse(w.at)) === 0 && bandOf(new Date(v.at)) === w.b);
+    if (dup && !await ask(`この日の${w.b}に「${RESULT_LABEL[res]}」を記録しています。もう一度記録しますか？`)) return;
+  } else {
+    const mine = visitsOf(k).find(v => v.by === me().id);
+    if (mine && mine.result === res && Date.now() - Date.parse(mine.at) < 120000 &&
+        !await ask(`2分以内に「${RESULT_LABEL[res]}」を記録しています。もう一度記録しますか？`)) return;
+  }
+  if (w && !(fol(k) && fol(k).by === me().id)) { toast('この家は、もう再訪問のリストにありません。記録しませんでした'); if (after) after(); return; } // 確かめている間に外れたとき
   const now = new Date();
-  const line = `${now.getMonth() + 1}月${now.getDate()}日 ${fmtTime(now)}　${RESULT_LABEL[res]}`;
+  const line = w ? hjLine(w.at, w.b, RESULT_LABEL[res]) : hjLine(now.toISOString(), '', RESULT_LABEL[res]);
   const before = memoOf(k), base = (curText == null ? (before ? before.text : '') : curText).trim();
   const o = memoAll();
   o[k] = Object.assign({}, before || {}, { text: (line + (base ? '\n' + base : '')).slice(0, 1000), at: now.toISOString() });
   memoSaveAll(o);
-  const extra = {}; // 年代・★（また訪ねたい）は記録しない（2026-11-17）
+  const extra = w ? { when: w } : {}; // 年代・★（また訪ねたい）は記録しない（2026-11-17）
   saveVisit(hid, unit, res, extra, true, () => { // 取り消したら、メモも元にもどす
     const o2 = memoAll(); if (before) o2[k] = before; else delete o2[k]; memoSaveAll(o2);
   });

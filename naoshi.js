@@ -89,7 +89,8 @@
   function canFixVisit(v) {
     if (!v) return false;
     if (isAdmin()) return true;
-    if (!isToday(v.at)) return false;
+    // 再訪問で、きのう〜7日前の日時を選んで今日入れた自分の記録は、その日のうちは取り消せる（入力のあと区域が返されていないとき・サーバーと同じ・2026.13.198）
+    if (!isToday(v.at)) { const e = typeof hjFixable === 'function' ? hjFixable(v) : 0; return !!e && !returnedSince(terrOfVisit(v), new Date(e).toISOString()); }
     if (v.by === me().id) return !returnedSince(terrOfVisit(v), v.at);
     return groupHolds(v);
   }
@@ -107,12 +108,14 @@
     if (!canFixVisit(cur)) { toast(denyMsg(cur)); return; }
     const k = K(cur.houseId, cur.unit);
     const dv = D().dnc[k], dropDnc = cur.result === 'refused' && !!dv && !(typeof dv === 'object' && (dv.a || dv.s)) && !visitsOf(k).some(x => x.id !== cur.id && x.result === 'refused'); // 係が取り込んだ・追加した拒否は残す
+    const hx = cur.by === me().id && typeof hjOf === 'function' ? hjOf(cur.id) : null; // 再訪問の記録の控え（2026.13.198）
     const nv = action === 'met' || action === 'away'
-      ? { id: uid(), houseId: cur.houseId, unit: cur.unit || '', result: action, at: cur.at, by: me().id } : null;
+      ? { id: hx && hx.b ? uidAt(Date.parse(cur.at)) : uid(), houseId: cur.houseId, unit: cur.unit || '', result: action, at: cur.at, by: me().id } : null; // 時間帯で入れた記録は、id も日時から（入力した時刻を id に出さない）
     const msg = nv ? `「${RESULT_LABEL[action]}」に直しました` : (dropDnc ? '記録を取り消し、拒否の印も外しました' : '記録を取り消しました');
     const fn = () => {
       D().visits = D().visits.filter(x => x.id !== cur.id);
       if (nv) D().visits.push(nv);
+      if (nv && hx) hjNote(nv.id, hx); // 控えを引き継ぐ（ふり返りから外す・分を出さない・取り消し）
       if (dropDnc) delete D().dnc[k];
     };
     if (cur.by === me().id) commit(msg, fn); // 自分の記録：「取り消す」でもとにもどせる
@@ -137,7 +140,7 @@
   function openFixVisit(v, back) {
     if (!canFixVisit(v)) { toast(denyMsg(v)); return; }
     const mine = v.by === me().id;
-    setSheet(headHtml(null, '記録を直す', `${isToday(v.at) ? '今日' : fmtDate(v.at)} ${hhmm(v.at)}　${RESULT_LABEL[v.result]}`) + `
+    setSheet(headHtml(null, '記録を直す', `${isToday(v.at) ? '今日 ' + hhmmV(v) : hjBand(v) ? fmtWhenV(v) : fmtDate(v.at) + ' ' + hhmm(v.at)}　${RESULT_LABEL[v.result]}`) + `
       <p>${placeOf(v)}</p>
       ${mine ? '' : '<p class="hint-must">グループの記録です（だれの記録かは出ません）</p>'}
       <div class="fixacts">
@@ -149,7 +152,7 @@
       <p class="hint-must">記録した時刻は、元のまま残ります。直せるのは、その日のうちです。</p>`);
     $$('[data-fx]', $('#sheet')).forEach(b => b.onclick = async () => {
       const a = b.dataset.fx;
-      if (a === 'cancel' && !await ask(`${hhmm(v.at)}の「${RESULT_LABEL[v.result]}」の記録を取り消します。よろしいですか？`)) return;
+      if (a === 'cancel' && !await ask(`${isToday(v.at) ? hhmmV(v) : fmtWhenV(v)}の「${RESULT_LABEL[v.result]}」の記録を取り消します。よろしいですか？`)) return;
       doFix(v, a, back || closeSheet);
     });
     $('#fxBack').onclick = () => (back ? back() : closeSheet());
@@ -163,7 +166,7 @@
     const list = D().visits.filter(v => v.at >= since && isToday(v.at) && (scope.tid
       ? (() => { const h = houseById(v.houseId); return h && h.terrId === scope.tid; })()
       : v.by === me().id)).sort((a, b) => (a.at < b.at ? 1 : -1));
-    const rows = list.map(v => `<div class="fixrow"><div class="ft"><b>${hhmm(v.at)}　${RESULT_LABEL[v.result]}</b><small>${placeOf(v)}</small></div>
+    const rows = list.map(v => `<div class="fixrow"><div class="ft"><b>${hhmmV(v)}　${RESULT_LABEL[v.result]}</b><small>${placeOf(v)}</small></div>
       ${canFixVisit(v) ? `<button class="btn small" data-fxv="${esc(v.id)}">直す</button>` : '<small class="muted">係が直します</small>'}</div>`).join('');
     setSheet(headHtml(t, scope.tid ? '今日の記録を直す' : '今日の記録', scope.tid ? `区域${t ? esc(t.no) : ''}　${list.length}件（名前は出ません）` : `${list.length}件`) +
       (rows || '<p class="muted">今日の記録はまだありません。</p>') +
@@ -225,17 +228,17 @@
     let note = '';
     if (last && last !== v && v.by === me().id && last.by !== me().id && isToday(last.at) && last.result !== v.result) {
       // あとから、ほかの人（自分では直せない人）がちがう結果を記録した。記録し直すと時刻が今になるので、その必要がないことも書く
-      note = `<small class="fxlater">このあと ${hhmm(last.at)} に、ほかの人が「${RESULT_LABEL[last.result]}」と記録しています。あなたの記録はそのまま残ります。記録し直す必要はありません。</small>`;
+      note = `<small class="fxlater">このあと ${hhmmV(last)} に、ほかの人が「${RESULT_LABEL[last.result]}」と記録しています。あなたの記録はそのまま残ります。記録し直す必要はありません。</small>`;
     } else if (v.result === 'away') {
       // 今回の巡回で会えているので、留守の記録でも地図は「会」（監査 I-2）。会えたの記録を直せるなら、その入口も出す
       const h = houseById(v.houseId), m = sum(k).met;
       if (h && m && m !== v && pinState(k, periodStart(h)) === 'met') {
         const fx = isToday(m.at) && canFixVisit(m);
-        note = `<small class="fxlater">この家は、${isToday(m.at) ? '今日 ' + hhmm(m.at) : '今回 ' + fmtDate(m.at)} に会えています。そのため地図には「会」と出ます。${fx ? '会えたがまちがいのときは、その記録を直してください。' : ''}</small>` +
+        note = `<small class="fxlater">この家は、${isToday(m.at) ? '今日 ' + hhmmV(m) : '今回 ' + fmtWhenV(m)} に会えています。そのため地図には「会」と出ます。${fx ? '会えたがまちがいのときは、その記録を直してください。' : ''}</small>` +
           (fx ? `<button type="button" class="btn small fxmet" data-fxline="${esc(m.id)}">会えたの記録を直す</button>` : '');
       }
     }
-    return `<div class="fixline"><span><b>${v.by === me().id ? 'あなたの記録' : '今日の記録'}</b>：今日 ${hhmm(v.at)}　${RESULT_LABEL[v.result]}${note}</span><button type="button" class="btn small" data-fxline="${esc(v.id)}">直す</button></div>`;
+    return `<div class="fixline"><span><b>${v.by === me().id ? 'あなたの記録' : '今日の記録'}</b>：今日 ${hhmmV(v)}　${RESULT_LABEL[v.result]}${note}</span><button type="button" class="btn small" data-fxline="${esc(v.id)}">直す</button></div>`;
   }
   function bindFixLine(S, back) {
     $$('[data-fxline]', S).forEach(b => b.onclick = () => {
@@ -378,7 +381,7 @@
       const cell = u => {
         const k = K(hid, u), last = visitsOf(k)[0];
         const cls = isRef(u) ? ' ref' : doneNow(u) ? ' done' : '';
-        const sub = isRef(u) ? '拒否の世帯' : doneNow(u) && last ? `済：${RESULT_LABEL[last.result]}　${isToday(last.at) ? hhmm(last.at) : fmtDate(last.at)}` : 'まだ';
+        const sub = isRef(u) ? '拒否の世帯' : doneNow(u) && last ? `済：${RESULT_LABEL[last.result]}　${isToday(last.at) ? hhmmV(last) : fmtWhenV(last)}` : 'まだ';
         return `<button type="button" class="du${cls}${u === st.unit ? ' sel' : ''}" data-du="${esc(u)}"><b>${esc(sideName(u))}</b><small>${sub}</small></button>`;
       };
       let b = headHtml(t, `二世帯住宅（${LAY_NAME[lay]}）`, lay === 'lr' ? '左・右は、道から玄関を見たときの向きです' : (t ? `区域${esc(t.no)}　${esc(t.name || '')}` : ''));
@@ -476,7 +479,7 @@
         b += `<p class="q">${fixable.some(v => !isToday(v.at)) ? 'これまでの記録は' : '今日の記録は'}、どの世帯の記録ですか？</p>`;
         fixable.forEach(v => {
           const cur = st.assign[v.id] || '';
-          b += `<p><b>${isToday(v.at) ? '今日 ' + hhmm(v.at) : fmtDate(v.at)}　${RESULT_LABEL[v.result]}</b></p>
+          b += `<p><b>${isToday(v.at) ? '今日 ' + hhmmV(v) : fmtWhenV(v)}　${RESULT_LABEL[v.result]}</b></p>
             <div class="choices two">${L0.units.map(u => `<button class="choice${cur === u ? ' on' : ''}" data-as="${esc(v.id)}" data-u="${esc(u)}" aria-pressed="${cur === u}">${esc(sideName(u))}</button>`).join('')}
             <button class="choice${cur === '?' ? ' on' : ''}" data-as="${esc(v.id)}" data-u="?" aria-pressed="${cur === '?'}">分からない</button></div>`;
         });
