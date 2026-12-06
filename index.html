@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.196"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.197"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -351,6 +351,11 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .pin.dim.sp{opacity:.55}
 .pin u.sp,.unit u.sp{background:#6A1B9A;font-size:11px}
 .pin.fade,.unit.fade{opacity:.45} /* 薄く：今の時間帯は試し済みの家・ほかの人が記録した家（緑のチェックはそのまま） */
+.pin.tried,.unit.tried{background:#fff;color:var(--ink2);border:2px dashed var(--ink2);box-shadow:none;opacity:.9} /* 留守宅カード「すべて」：今と同じ曜日・時間帯に留守だった家（点線の白い丸＋時計の印。白黒でも見分けられる・2026.13.197） */
+.pin b.clk,.unit b.clk{position:absolute;right:-10px;bottom:-10px;width:20px;height:20px;border-radius:99px;background:var(--ink2);border:2px solid #fff;display:grid;place-items:center;line-height:0}
+.pin.mini b.clk{width:14px;height:14px;right:-6px;bottom:-6px;border-width:1px}
+.pin.apt b.clk{right:auto;bottom:auto;left:-9px;top:-9px} /* 集合住宅は右下に「訪問しない」、左下に種類・オートロックの札が出るので、左上（緑のチェックの場所。チェックとは同時に出ない）に（監査 L-8・2回目の監査 2） */
+.pin.mini b.clk svg{width:9px;height:9px}
 .pin.done,.unit.done,.uchip.donec,.pin.prev,.unit.prev{background-image:linear-gradient(rgba(255,255,255,.68),rgba(255,255,255,.68));color:#5E6E77;border-color:#E3E8E6;box-shadow:none}
 /* 訪ねた家は、印そのものを薄くして「終わった」ことがひと目でわかるように（チェックだけは濃いまま） */
 .pin.done,.pin.prev{font-weight:400}
@@ -1737,6 +1742,7 @@ body.renshu #btnUpd{display:none!important}
           <span><i class="pin st-met done">会<u>✓</u></i>訪ねて、会えた家</span>
           <span><i class="pin st-away done">留<u>✓</u></i>訪ねて、留守だった家</span>
           <span><i class="pin st-plain prev"><u class="b">✓</u></i>最近会えた家・ほかの人が会えた家（青いチェック。とばしてよい）</span>
+          <span class="adv"><i class="pin st-away tried">留<b class="clk" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M6 3.4V6l1.8 1.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></b></i>留守宅カード（「すべて」のとき）：今と同じ曜日のこの時間（前後1時間）に留守だった家</span>
           <span><i class="pin st-dnc">拒</i>拒否（断られた家）</span>
           <span class="lg-skip"><i class="pin st-skip">ー</i>訪問しない（区域係が設定）</span>
           <span><i class="pin apt">集<i>3</i></i>集合住宅（数字はまだの部屋）</span>

@@ -541,7 +541,9 @@
     const tsig = D().territories.map(t => t.id + ':' + (t.holder || '') + ':' + (t.awayPoolAt || '') + ':' + (t.completedAt || '') + ':' + (t.recLess ? 1 : 0) + ':' + (t.paperLentAt || '') + ':' + (t.dummy ? 1 : 0) + ':' + (t.extStop ? 1 : 0) + ':' + (t.lend || '') + ':' + (Array.isArray(t.focus) ? t.focus.length : 0)).join(',');
     const csig = activeCards().map(c => c.id).join(',');
     const ssig = [st.recoLock, st.recoLeft, st.skipDays, st.skipDone, st.awayRecentDays, st.awayNoRepeat, st.awayScope, st.awayCap, st.donePct].join('|');
-    return memo(['kga', slot, vl(), D().houses.length, D().awayCards.length, Object.keys(D().dnc).length, Object.keys(D().follows).length + ':' + Object.values(D().follows).filter(f => f && f.by === me().id).length, (D().returns || []).length, tsig, csig, ssig, me().id].join('|'), () => {
+    // 今の時間帯を見ているときは、今の曜日・時刻で「同じ時間」に留守だった家を外す（2026.13.197・曜日ごと）。ほかの時間帯は、その時間帯のどの曜日でも留守だった家だけを外す
+    const atD = slot === curSlot() && isNowView() ? new Date() : null;
+    return memo(['kga', slot, atD ? atD.getDay() + ':' + Math.floor((atD.getHours() * 60 + atD.getMinutes()) / 5) : '', vl(), D().houses.length, D().awayCards.length, Object.keys(D().dnc).length, Object.keys(D().follows).length + ':' + Object.values(D().follows).filter(f => f && f.by === me().id).length, (D().returns || []).length, tsig, csig, ssig, me().id].join('|'), () => {
       const rl = awayRule(), now = Date.now(), lockOk = num(st.recoLock, 0) === 1, leftOk = num(st.recoLeft, 1) !== 0;
       const okHouse = h => isFinite(h.lat) && isFinite(h.lng) && !(h.type === 'apt' && (h.ban === 'no' || h.ban === 'letter' || (h.lock && !lockOk))); // 立入禁止・手紙のみ・オートロック（係の設定）
       const out = [], seen = new Set();
@@ -559,7 +561,7 @@
         // 会えなかった家（留守）：留守宅カードと同じ数え方。おすすめに出す区域の家だけを調べる（3万件を1周しない）
         for (const x of (unmetIndex(t.id).get(t.id) || [])) {
           if (seen.has(x.k) || !okHouse(x.h) || myFol(x.k)) continue;
-          if (!awayOk(x, slot, rl, now)) continue;                                  // 1軒あたりの回数・間隔・同じ時間帯を重ねない
+          if (!awayOk(x, slot, rl, now, atD)) continue;                             // 1軒あたりの回数・間隔・同じ時間帯を重ねない（曜日ごと）
           seen.add(x.k);
           out.push({ k: x.k, h: x.h, u: x.u, t, lastAt: x.lastAt, focus: fs });
         }
@@ -1459,7 +1461,7 @@
   })();
 
   // 試験・確かめ用の窓口（auto/tests/e2e/osusume-pool.e2e.js。画面の動きは変えない）
-  window.KGReco = { afterItems, buildClusters, getList, viewSlot, openKF, clTitle };
+  window.KGReco = { afterItems, buildClusters, getList, viewSlot, isNowView, openKF, clTitle };
 
   /* 更新のお知らせ（CHANGELOG）は index.html に書いてある */
 
