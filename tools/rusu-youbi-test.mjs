@@ -145,7 +145,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await pg.evaluate(([tid, uid]) => { D().currentUser = uid; Store.save(); renderAll(); const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } const c = activeCards()[0]; openAwayCard(c.id); setCardView(c, 'all'); renderCardBar(); }, [info.tid, info.a]);
   await pg.waitForTimeout(400);
   const bar = await pg.evaluate(() => { const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
-  ok(!/曜の|留守だった|時計の印/.test(bar) && /(lunes|martes|miércoles|jueves|viernes|sábado|domingo)/.test(bar), 'RY-7：スペイン語の帯で、曜日と時間帯・時計の印の説明が訳される', bar);
+  ok(!/曜の|留守だった|時計の印/.test(bar) && /el viernes a esta hora/.test(bar) && /el viernes al atardecer/.test(bar), 'RY-7：スペイン語の帯で、曜日と時間帯・時計の印の説明が訳される（el viernes…）', bar);
   ok(errs.length === 0, 'RY-7b：スペイン語：画面のエラーなし', errs);
   await ctx.close();
 }

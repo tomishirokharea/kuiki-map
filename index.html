@@ -354,7 +354,7 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .pin.tried,.unit.tried{background:#fff;color:var(--ink2);border:2px dashed var(--ink2);box-shadow:none;opacity:.9} /* 留守宅カード「すべて」：今と同じ曜日・時間帯に留守だった家（点線の白い丸＋時計の印。白黒でも見分けられる・2026.13.197） */
 .pin b.clk,.unit b.clk{position:absolute;right:-10px;bottom:-10px;width:20px;height:20px;border-radius:99px;background:var(--ink2);border:2px solid #fff;display:grid;place-items:center;line-height:0}
 .pin.mini b.clk{width:14px;height:14px;right:-6px;bottom:-6px;border-width:1px}
-.pin.apt b.clk{right:auto;left:-10px} /* 集合住宅は右下に「訪問しない」の印が出るので、左下に（監査 L-8） */
+.pin.apt b.clk{right:auto;bottom:auto;left:-9px;top:-9px} /* 集合住宅は右下に「訪問しない」、左下に種類・オートロックの札が出るので、左上（緑のチェックの場所。チェックとは同時に出ない）に（監査 L-8・2回目の監査 2） */
 .pin.mini b.clk svg{width:9px;height:9px}
 .pin.done,.unit.done,.uchip.donec,.pin.prev,.unit.prev{background-image:linear-gradient(rgba(255,255,255,.68),rgba(255,255,255,.68));color:#5E6E77;border-color:#E3E8E6;box-shadow:none}
 /* 訪ねた家は、印そのものを薄くして「終わった」ことがひと目でわかるように（チェックだけは濃いまま） */
