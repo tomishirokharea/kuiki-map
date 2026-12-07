@@ -261,13 +261,23 @@
   /* =========================================================
      案4 自分だけのふり返り（このスマホの中だけ。送らない）
      ========================================================= */
+  /* 再訪問の記録をふり返りから外すための印（2026.13.198）：端末の中の控えと、自分の再訪問の家の始めた時刻が変わったら数え直す */
+  const hjOn = () => typeof hjSkip === 'function' && typeof hjAll === 'function';
+  function hjSig() {
+    if (!hjOn()) return '';
+    const my = me().id, fs = D().follows || {}; let n = 0, h = 0;
+    for (const k in fs) { const f = fs[k]; if (f && f.by === my) { n++; const s = String(f.since || '') + k; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; } }
+    return `|${(lsGet(hjKey()) || '').length}|${n}|${h}`;
+  }
   function myStats() {
-    return memo('kgme' + me().id + '|' + vl(), () => {
+    return memo('kgme' + me().id + '|' + vl() + hjSig(), () => {
       const now = new Date(), cut = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate()).toISOString(), my = me().id;
       const kv = new Set(), km = new Set(), n = new Array(15).fill(0), m = new Array(15).fill(0);
+      const on = hjOn(), ho = on ? hjAll() : null, fs = D().follows || {};
       let tot = 0;
       for (const v of D().visits) {
         if (v.by !== my || v.at < cut) continue;
+        if (on && hjSkip(v, fs, ho)) continue; // 自分の再訪問の記録は数えない（再訪問を始めた記録は数える・端末の中だけ・J3）
         const d = new Date(v.at); if (isNaN(d)) continue;
         const k = K(v.houseId, v.unit);
         kv.add(k); tot++;

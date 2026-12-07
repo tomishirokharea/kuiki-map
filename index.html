@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.197"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.198"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -763,6 +763,18 @@ button.appverbtn{display:block;width:100%;min-height:44px;margin:12px 0 0;paddin
 .stamps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}
 .stamps .choice{min-height:60px;flex-direction:row;gap:8px;font-size:18px}
 .fcard .stamps .choice{min-height:52px;font-size:17px}
+/* 再訪問の「訪ねた時間」（2026.13.198）：メモ・記録のシートの1行と、その場で開く選ぶ所 */
+.hjrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 0;font-size:17px}
+.hjrow b{font-size:18px}
+.hjpick{border:2px solid var(--line,#ccc);border-radius:12px;padding:6px 10px 10px;margin:8px 0 0}
+.hjpick .q{margin:6px 0 0}
+.hjpick .chips{margin:6px 0 8px}
+.hjpick .chip{display:inline-flex;align-items:center;gap:4px}
+.hjpick .chip small{font-weight:400;font-size:13px}
+.hjpick .chip:disabled{opacity:.5;border-style:dashed}
+.hjpick .hjdate{cursor:pointer}
+.hjpick .hjdate.on{background:var(--brand);border-color:var(--brand-ink);color:var(--on-brand)}
+.hjpick .hjdate input{font-size:16px;min-height:36px;max-width:150px;margin-left:4px}
 .fmemo{background:#FFFBEF;border-radius:8px;padding:6px 10px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:5.2em;overflow:hidden;margin-top:6px}
 .fmemo.none{background:#F6F8F7;color:var(--ink2)}
 .fcard .actions{margin-top:8px}
