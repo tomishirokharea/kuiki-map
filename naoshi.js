@@ -394,7 +394,7 @@
       } else {
         const u = st.unit, k = K(hid, u), last = visitsOf(k)[0]; // ほかの人の再訪問では止めない（再訪問は本人だけのリスト・2026-11-17）
         b += `<p class="seqroom"><b>${esc(sideName(u))}</b></p>`;
-        b += `<p class="muted">${last ? `前回：${fmtDate(last.at)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる世帯'}</p>`;
+        b += `<p class="muted">${last ? `前回：${fmtWhenV(last)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる世帯'}</p>`;
         b += fixLineHtml(k);
         b += recentOtherHtml(k);
         if (window.chuiNotice) b += window.chuiNotice(h, u); // 注意（！）

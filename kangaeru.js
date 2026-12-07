@@ -273,11 +273,11 @@
     return memo('kgme' + me().id + '|' + vl() + hjSig(), () => {
       const now = new Date(), cut = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate()).toISOString(), my = me().id;
       const kv = new Set(), km = new Set(), n = new Array(15).fill(0), m = new Array(15).fill(0);
-      const on = hjOn(), ho = on ? hjAll() : null, t0 = on ? hjT0() : 0, fs = D().follows || {};
+      const on = hjOn(), ho = on ? hjAll() : null, fs = D().follows || {};
       let tot = 0;
       for (const v of D().visits) {
         if (v.by !== my || v.at < cut) continue;
-        if (on && hjSkip(v, fs, ho, t0)) continue; // 自分の再訪問の記録は数えない（再訪問を始めた記録は数える・端末の中だけ・J3）
+        if (on && hjSkip(v, fs, ho)) continue; // 自分の再訪問の記録は数えない（再訪問を始めた記録は数える・端末の中だけ・J3）
         const d = new Date(v.at); if (isNaN(d)) continue;
         const k = K(v.houseId, v.unit);
         kv.add(k); tot++;

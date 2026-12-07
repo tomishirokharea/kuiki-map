@@ -1513,6 +1513,7 @@ async function api(action, extra, opt) {
   if (j.obi) { OBI = j.obi; lsSet('kuiki_obi', JSON.stringify(j.obi)); } // みんなの奉仕のひと言（サーバーが数えた数と日付だけ。obi.js）。次に開いたとき、届く前でも使えるように控える（古いサーバーには無い）
   // なかまが知らせた現在地（ichi.js・2026.13.191）。ふだんの取りに行き（load）の返事だけで受け取る（part の分け読みは除く）。
   // ls が無い＝今はその人あての知らせが無い、なので空をわたして印を消す（取り消しがきくように）
+  if (action === 'sync' || (action === 'load' && !(extra && extra.part && extra.part !== 'meta'))) hjSrv = j.hj === 1; // 入力した時刻 ent を確かめて捨てるサーバーか（2026.13.198・監査 I-1）
   if (action === 'load' && !(extra && extra.part) && typeof ichiRecv === 'function') { try { ichiRecv(j.ls || []); } catch (e2) { /* 印が出せなくても、本体は止めない */ } }
   return j;
 }
@@ -1974,6 +1975,7 @@ async function flush(force) {
         while (take < Store.queue.length && n + changeCount(Store.queue[take]) <= SEND_BATCH) n += changeCount(Store.queue[take++]);
       }
       const body = { changes: take === 1 ? Store.queue[0] : mergeChanges(Store.queue.slice(0, take)), since: Store.seq, ct: Date.now() }; // ct：端末の今の時刻（時計がずれていれば、サーバーが記録の日時を直す・点検②V19）
+      body.changes = hjStripEnt(body.changes); // ent を捨てる新しいサーバーと分かるまでは、ent を送らない（2026.13.198・監査 I-1）
       if (sendRetry) body.re = 1;
       const keepalive = document.hidden && JSON.stringify(body).length < 50000; // 閉じる直前の送信
       sendRetry = true; // 返事が届くまでは「届いたかどうか分からない」
@@ -5881,16 +5883,8 @@ const hjOf = id => { const x = hjAll()[id]; return id && id[0] !== '_' && x && t
 /* 記録ごとの控えを重ねて書く。書けなくても記録は止めない（false を返すだけ） */
 function hjNote(id, rec) {
   const o = Object.assign({}, hjAll());
-  if (!o._t0) o._t0 = Date.now();
   o[id] = Object.assign({}, hjOf(id) || {}, rec);
   return hjSave(o);
-}
-/* この版を、この端末で初めて使った時刻（ふり返りで、この版より前の記録を見分ける） */
-function hjT0() {
-  const o = hjAll();
-  if (o._t0 > 0) return o._t0;
-  const t = Date.now(); hjSave(Object.assign({}, o, { _t0: t }));
-  return t;
 }
 /* 整理：e は入力した日が今日でなくなったら消す。記録の日時から120日で消す（keep：今の再訪問の「前回 会えた日」の記録は残す） */
 function hjTidy(o, nowMs, keep) {
@@ -5935,13 +5929,14 @@ function hjLine(at, b, label) {
   return `${d.getMonth() + 1}月${d.getDate()}日${b ? `（${b}）` : ' ' + fmtTime(d)}　${label}`;
 }
 /* ふり返り（kangaeru.js myStats）で数えない自分の記録か。端末の中だけで決める（送らない）
-   1. 控えに r（再訪問の記録）がある  2. 控えがなく、この版より前（_t0）の記録で、今の自分の再訪問の家の、始めた時刻の1時間より後の記録
-   （1時間あけるのは、サーバーが記録の時刻だけ時計のずれを直し、since は直さないため）。始めた記録（s）・ふつうの記録は数える */
-function hjSkip(v, follows, o, t0) {
+   1. 控えに r（再訪問の記録）がある
+   2. 控えがなく（この版より前の記録・自分の別の端末で入れた記録）、今の自分の再訪問の家の、始めた時刻の1時間より後の記録
+      （自分の再訪問の家の記録は、どの端末でも再訪問の記録になる。1時間あけるのは、サーバーが記録の時刻だけ時計のずれを直し、since は直さないため・監査 Minor-3）
+   始めた記録（s）・ふつうの記録は数える */
+function hjSkip(v, follows, o) {
   const x = o[v.id];
   if (x && typeof x === 'object') return !!x.r;
   const t = Date.parse(v.at);
-  if (!(t < t0)) return false;
   const f = follows[v.houseId + '|' + (v.unit || '')]; // K() と同じ形
   if (!f || f.by !== v.by || !f.since) return false;
   const s = Date.parse(f.since);
@@ -5961,6 +5956,14 @@ function hjEnt(y) {
   const x = y && y.by === me().id ? hjOf(y.id) : null;
   if (x && x.e > 0) y.ent = x.e;
   return y;
+}
+/* 古いサーバー（ent を知らない版）では、係の書きかえの道で ent がそのまま保存され、全員に配られてしまう（監査 I-1）。
+   そのため、サーバーの返事に hj:1 があったときだけ ent を送る。分かるまで（開いた直後・古いサーバー・GAS を前の版にもどしたとき）は、送る直前に外す（記録はそのまま受け付けられる） */
+var hjSrv = false; // var：起動の途中で送信が始まっても読めるように
+function hjStripEnt(ch) {
+  const up = ch && ch.visits && ch.visits.up;
+  if (hjSrv || !Array.isArray(up) || !up.some(v => v && 'ent' in v)) return ch;
+  return Object.assign({}, ch, { visits: Object.assign({}, ch.visits, { up: up.map(v => { if (!v || !('ent' in v)) return v; const y = Object.assign({}, v); delete y.ent; return y; }) }) });
 }
 /* ---------- 再訪問の訪ねた時間 ここまで ---------- */
 /* ---------- 再訪問メモを、同じ人のほかの端末（iPadなど）と合わせる ----------
@@ -6444,6 +6447,7 @@ function openMemo(k, back) {
     const now = Date.now(), [yy, mm, dd] = y.split('-').map(Number), off = hjDayOff(new Date(yy, mm - 1, dd).getTime(), now);
     if (!(off >= 0 && off <= HJ_DAYS)) { toast('選べるのは、きょうから7日前までです'); hjRender(); return; }
     hjSel = { ymd: y, band: hjBandOk(off, b, now) ? b : bandOf(new Date(now)) };
+    if (off === 0 && hjSel.band === bandOf(new Date(now))) hjSel = null; // きょうの、いまの時間帯は「いま」（押す前に時間帯が変わっても、いまの時刻で記録する・監査 Minor-4）
     hjRender();
   };
   $('#hjChg').onclick = () => { const P = $('#hjPick'); P.hidden = !P.hidden; $('#hjChg').setAttribute('aria-expanded', String(!P.hidden)); hjRender(); };
