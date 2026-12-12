@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.198';
+var APP_JS_VER = '2026.13.199';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2995,6 +2995,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.199', items: [ // 起動時のお知らせには出さない（出る回数を減らしただけ・R A さん・2026-12-12）
+    ['言', '毎日はじめのひと言に出る「みんなの奉仕」の文を、およそ2日に1日から、週に1日に減らしました（出る曜日は人ごとにちがいます）。ほかの日は、いつものひと言だけです。']
+  ] },
   { v: '2026.13.198', items: [ // 起動時のお知らせには出さない（小さな変更・R A さんが決めた J6・2026-12-05）
     ['再', '再訪問の「メモ・記録」で、訪ねた時間を選べるようにしました。「訪ねた時間：いま」の［変える］で、きょう〜7日前の日と時間帯（朝・昼・午後・夕方・夜）を選んでから［会えた］［留守］を押します。あとから記録しても、訪ねた時間帯で数えられます。時間帯で入れた記録は、分を出さずに「12月5日（夕方）」のように出ます。'],
     ['再', '前の日の時間を選んで入れた再訪問の記録も、入れた日のうちは、自分で取り消せます（区域係でなくても）。'],
@@ -14377,23 +14380,27 @@ function helloPersonal(o) {
   if (featTime() && o.goals[ym] && monthMin(o, ym) >= o.goals[ym]) return '今月の目標、達成です。すばらしいですね！';
   return '';
 }
-/* 日替わりの種：その年の何日目（day）と、人の id のハッシュ（hsh）。ふだんの言葉（helloWord）と、みんなの奉仕の日（obi.js の helloText）で同じものを使う */
+/* 日替わりの種：1970年からの日数（day・端末の日付。helloRusuPeriod と同じ数え方。2026.13.199 まで「その年の何日目」だったが、年が変わると曜日がずれるので改めた）と、人の id のハッシュ（hsh）。ふだんの言葉（helloWord）と、みんなの奉仕の日（obi.js の helloText）で同じものを使う
+   ・obi：その日がみんなの奉仕の日か（人ごとに決まる曜日に、7日に1日。2026.13.199 まで 2日に1日だった。R A さん・2026-12-12）
+   ・i：ふだんの言葉・天気の言葉を選ぶ数。みんなの奉仕の日をとばして 0,1,2,… と続く（奉仕のない日に、どの言葉も順に全部出る。R9） */
 function helloSeed(now) {
+  const EVERY = 7; // みんなの奉仕は何日に1日か（試験 obi-logic はこの関数だけを取り出すので、数はこの中に置く）
   const t = now && typeof now.getTime === 'function' && !isNaN(now.getTime()) ? now : new Date();
-  const day = Math.floor((t - new Date(t.getFullYear(), 0, 0)) / DAY);
+  const day = Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / DAY);
   let hsh = 0; String(me().id).split('').forEach(c => { hsh = (hsh * 31 + c.charCodeAt(0)) >>> 0; });
-  return { day, hsh };
+  const d = day + hsh;
+  return { day, hsh, obi: d % EVERY === 0, i: d - Math.floor(d / EVERY) };
 }
 /* 順：① 奉仕時間の個人の言葉 → ② 留守の言葉（rusu・60日の区切りが来た日。2026-12-02） → ③ みんなの奉仕の文（ob・obi.js） → ④ 天気の言葉 → ⑤ ふだんの言葉（helloWordsList）
-   ・みんなの奉仕は (day + hsh) が偶数の日だけ。ふだんの言葉・天気の言葉は (day + hsh) を2で割った数で選ぶ
-     （偶奇で選ぶと、みんなの奉仕のない日はいつも奇数になり、半分の言葉が出なくなるため。R9）
+   ・みんなの奉仕は helloSeed の obi の日だけ（7日に1日）。ふだんの言葉・天気の言葉は helloSeed の i で選ぶ
+     （(day + hsh) をそのまま使うと、みんなの奉仕のない日に出ない言葉ができるため。R9）
    ・at：その日の時刻（showHello の now。省くと今） */
 function helloWord(o, ob, at, rusu) {
   const now = at || new Date();
   const p = helloPersonal(o); if (p) return p;
   if (rusu) return HELLO_RUSU.text;
   if (ob) return ob;
-  const sd = helloSeed(now), i = Math.floor((sd.day + sd.hsh) / 2);
+  const sd = helloSeed(now), i = sd.i;
   const wk = helloWxKind();
   if (wk) return HELLO_WX[wk][i % HELLO_WX[wk].length];
   const words = helloWordsList();

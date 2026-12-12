@@ -107,12 +107,12 @@
       let st = null;
       try { st = typeof D === 'function' ? (D() || {}).settings : null; } catch (e) { st = null; }
       if (st && Number(st.obiOn) === 0) return null;
-      // R7・R9：みんなの奉仕は、およそ2日に1日だけ。種は app.js の helloSeed（ふだんの言葉の helloWord と同じ。人ごと・日ごとに決まる）。
-      //   奉仕の日でなければ、何も読まず・書かず null。helloSeed が無い（古い app.js）ときも出さない
+      // R7・R9：みんなの奉仕は、7日に1日だけ（2026.13.199 まで およそ2日に1日）。日は app.js の helloSeed の obi（ふだんの言葉の helloWord と同じ種。人ごと・日ごとに決まる）。
+      //   奉仕の日でなければ、何も読まず・書かず null。helloSeed が無い・obi を返さない（古い app.js）ときも出さない
       if (typeof helloSeed !== 'function') return null;
       const t = today && typeof today.getTime === 'function' && !isNaN(today.getTime()) ? today : new Date();
       const sd = helloSeed(t);
-      if ((sd.day + sd.hsh) % 2 !== 0) return null;
+      if (!sd || sd.obi !== true) return null;
       let last = null;
       try { last = localStorage.getItem('kuiki_obi_last'); } catch (e) { last = null; }
       const obi = typeof OBI !== 'undefined' ? OBI : null; // app.js が控えている、サーバーから届いた最新の obi
