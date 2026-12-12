@@ -292,7 +292,7 @@
         b += `<div class="notice info"><b>最近会えた${what}です</b>${m ? `（${daysSince(m.at)}日前）` : ''}</div>`;
       }
       if (!blocked) {
-        if (st.step === 'result' || st.step === 'follow') { b += resultChoicesHtml('', st.ask); if (st.step === 'follow') b += followAskHtml(st.ask); } // 長押しのあとの質問（2026.13.200）
+        if (st.step === 'result' || st.step === 'follow') { b += resultChoicesHtml('', st.step === 'follow' ? st.ask : ''); if (st.step === 'follow') b += followAskHtml(st.ask); } // 長押しのあとの質問（2026.13.200）
         else if (st.step === 'memo') b += memoStepHtml(k);
         else if (st.step === 'dnc') b += refuseStepHtml(!!unit);
       }
@@ -304,7 +304,6 @@
       setSheet(b);
 
       const S2 = $('#sheet');
-      S2.classList.toggle('asking', st.step === 'follow');
       bindAskOutside(S2, st, paint);
       bindResultPress(S2, (r, long) => { // ふつうに押す＝記録だけ・長押し＝また訪ねるか（2026.13.200）
         const save = (res, ex) => saveVisit(hid, unit, res, ex);

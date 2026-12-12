@@ -63,6 +63,19 @@ function resultPress(st, k, res, long, save) {
    ・指が 12px 以上動いたら、スクロールが始まったら（pointercancel）取り消し
    ・キーボード：Enter／Space でふつうの記録、Shift＋Enter で長押しと同じ */
 const LONG_PRESS_MS = 600;
+/* 指を離したあとにブラウザが作る click を1回だけ捨てる（監査 C-2・C-3）。
+   ふつうに押すと画面が閉じ、その click が下の地図や一覧に届いて別の家や区域が開いてしまう。長押しのあとは描き直した画面の「再訪問する」などに届いてしまう */
+let swallowOff = null;
+function swallowNextClick(ms) { // ms：この時間がすぎたら、何も来なくても外す。返り値：すぐ外す関数
+  if (swallowOff) swallowOff();
+  let timer = null;
+  const stop = e => { e.stopPropagation(); e.preventDefault(); off(); };
+  const off = () => { clearTimeout(timer); document.removeEventListener('click', stop, true); if (swallowOff === off) swallowOff = null; };
+  document.addEventListener('click', stop, true);
+  timer = setTimeout(off, ms || 600);
+  swallowOff = off;
+  return off;
+}
 function bindResultPress(S, fn) {
   $$('[data-res]', S).forEach(x => {
     const res = x.dataset.res;
@@ -79,34 +92,45 @@ function bindResultPress(S, fn) {
         if (!down) return;
         fired = true; clear();
         try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) { /* 振動できない端末 */ }
+        { // 離したときの click を、描き直した画面に届かせない（監査 C-3）。画面を描き直すとこのボタンは消えるので、離したことは document で受け、少しして外す
+          const off = swallowNextClick(1500);
+          const onUp = () => { document.removeEventListener('pointerup', onUp, true); document.removeEventListener('pointercancel', onUp, true); setTimeout(off, 250); };
+          document.addEventListener('pointerup', onUp, true); document.addEventListener('pointercancel', onUp, true);
+        }
         fn(res, true);
       }, LONG_PRESS_MS);
     });
     x.addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - x0, e.clientY - y0) > 12) clear(); });
-    x.addEventListener('pointerup', () => { if (!down) return; clear(); if (!fired) fn(res, false); });
+    x.addEventListener('pointerup', () => { if (!down) return; clear(); swallowNextClick(400); fn(res, false); });
     x.addEventListener('pointercancel', clear);
+    x.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // 指を離したあとの click を作らせない（監査 C-2）
     x.addEventListener('contextmenu', e => e.preventDefault()); // 長押しで端末のメニューを出さない
     x.addEventListener('click', e => e.preventDefault()); // 押す／離すで決めているので、click では何もしない
-    x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(res, e.shiftKey); } });
+    x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) fn(res, e.shiftKey); } }); // 押しっぱなしで二重に記録しない（監査 I-2）
+    x.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); });
   });
 }
 /* 質問が出ている間：枠（.askbox）の外を押すと、記録せずに結果の選択へもどる。S（#sheet）の click と、画面の外（#backdrop）の sheetGuard で受ける */
 function bindAskOutside(S, st, paint) {
+  S.classList.toggle('asking', st.step === 'follow');
   if (st.step === 'follow') {
     const back = () => { st.step = 'result'; st.ask = null; paint(); };
     S.onclick = e => { if (!e.target.closest('.askbox')) back(); };
     sheetGuard = back;
-  } else S.onclick = null;
+    // 暗くした部分は、キーボード（Tab）でも行けないようにする（監査 I-2。inert が無い古い端末では CSS の pointer-events だけ）
+    const body = $('#sheetBody', S) || S;
+    [...body.children].forEach(el => { if (!el.classList.contains('askbox')) el.inert = true; });
+  } else { S.onclick = null; st.ask = null; }
 }
 /* 長押しのあと：また訪ねるか（res：met／away。枠の色はそれぞれの色） */
 const followAskHtml = res => `<div class="askbox ask-${res}"><p class="q"><i class="pin st-${res}">${ST_CHAR[res]}</i>「${RESULT_LABEL[res]}」の家を、また訪ねますか？</p>
     <button class="btn primary block" data-fol="1">再訪問する<small>メモを残して、再訪問のタブに入ります</small></button>
     <button class="btn block" data-fol="0">今回は記録だけ</button></div>`;
 /* 「留守」の長押し → 再訪問する：留守を記録して、自分の再訪問のリストに入れ、メモの画面を開く（今までの「再訪問に入れる」と同じ道） */
-function awayFollow(hid, unit, keepOpen) {
-  if (needTerrConfirm((houseById(hid) || {}).terrId, [K(hid, unit)])) { recGuard(hid, unit, () => awayFollow(hid, unit, keepOpen)); return; }
+function awayFollow(hid, unit, keepOpen, back) { // back：メモの画面を閉じたあとに開く画面（集合住宅：次の部屋。監査 I-1）
+  if (needTerrConfirm((houseById(hid) || {}).terrId, [K(hid, unit)])) { recGuard(hid, unit, () => awayFollow(hid, unit, keepOpen, back)); return; }
   saveVisit(hid, unit, 'away', {}, keepOpen);
-  addMyFollow(K(hid, unit));
+  addMyFollow(K(hid, unit), back);
 }
 /* 再訪問のメモ（このスマホの中だけ） */
 function memoStepHtml(k) {
@@ -3048,7 +3072,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
   { v: '2026.13.200', news: 1, items: [ // 起動時のお知らせは全員に出す（R A さん・2026-12-12）
-    ['記', '「会えた」「留守」を押すと、すぐ記録だけするようにしました。「また訪ねますか？」は、ボタンを長押し（少し長めに押す）したときだけ出ます。長押しのあいだはボタンに色がたまり、質問が出ると、ほかの部分は暗くなります。質問の枠の外を押すと、記録せずにもどります。'],
+    ['記', '「会えた」「留守」を押すと、すぐ記録だけするようにしました。「また訪ねますか？」は、ボタンを長押し（少し長めに押す）したときだけ出ます。長押しのあいだはボタンに色がたまり、質問が出ると、ほかの部分は暗くなります。質問の枠の外を押すと、記録せずにもどります。']
+  ] },
+  { v: '2026.13.200', news: 1, feat: 'follow', items: [ // 再訪問を使う人だけ（監査 M-5）
     ['記', '「留守」のボタンを長押しして「再訪問する」を選ぶと、留守を記録して、そのまま再訪問のリストに入れられます。「留守」を記録したあとのお知らせにあった「再訪問に入れる」のボタンはなくしました。']
   ] },
   { v: '2026.13.199', items: [ // 起動時のお知らせには出さない（出る回数を減らしただけ・R A さん・2026-12-12）
@@ -3727,6 +3753,7 @@ function setSheet(html) {
   flushSheetSave(true);
   sheetGuard = null;
   const s = $('#sheet');
+  s.classList.remove('asking'); s.onclick = null; // 長押しの質問（bindAskOutside）の暗さと「枠の外」の受け付けは、画面を入れかえるたびに外す（監査 C-1・2026.13.200）
   document.body.classList.add('sheet-open');
   // ただのお知らせ（取り消すボタンのないもの）は、画面の下のボタンを隠さないように消す
   const tt = $('#toast');
@@ -3759,6 +3786,7 @@ function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.h
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
+  { const s = $('#sheet'); s.classList.remove('asking'); s.onclick = null; } // 監査 C-1
   hideWheel();
   qrWatching = false;
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
@@ -5379,7 +5407,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     if (!blocked) {
       if (st.step === 'result' || st.step === 'follow') {
         b += recentOtherHtml(k);
-        b += `<p class="q">訪問の結果を選んでください</p>` + resultChoicesHtml('', st.ask);
+        b += `<p class="q">訪問の結果を選んでください</p>` + resultChoicesHtml('', st.step === 'follow' ? st.ask : '');
         if (st.step === 'follow') b += followAskHtml(st.ask); // 長押しのあとの質問（ほかは暗くする・2026.13.200）
       } else if (st.step === 'age') {
         b += ageChoicesHtml();
@@ -5435,7 +5463,6 @@ function openTarget(hid, unit, fromBuilding, review) {
     setSheet(b);
 
     const S = $('#sheet');
-    S.classList.toggle('asking', st.step === 'follow');
     bindAskOutside(S, st, paint);
     bindResultPress(S, (r, long) => {
       const save = (res, ex) => saveVisit(hid, unit, res, ex);
@@ -5585,10 +5612,10 @@ function canAddAwayFollow(k) {
   return !sum(k).met && visitsOf(k).some(v => v.by === me().id && v.result === 'away'); // 会えた家は「また訪ねますか？」から（監査 L4）
 }
 /* 自分の再訪問のリストに入れて、メモの画面を開く（メモは「あとで」で閉じられる） */
-function addMyFollow(k) {
-  if (!canFollow(k)) { toast('この家は、もう再訪問のリストに入っています'); return; }
+function addMyFollow(k, back) { // back：メモの画面を閉じたあとに開く画面（なければ閉じるだけ）
+  if (!canFollow(k)) { toast('この家は、もう再訪問のリストに入っています'); if (back) back(); return; }
   commitIn([], '再訪問のリストに入れました', () => startFollow(k, me().id));
-  setTimeout(() => { try { openMemo(k); } catch (e) { console.error(e); } }, 50);
+  setTimeout(() => { try { openMemo(k, back); } catch (e) { console.error(e); } }, 50);
 }
 
 /* ---------- 記録のあと：「取り消す」と「次のおすすめの家」 ----------
@@ -7403,7 +7430,6 @@ function openAptSeq(hid, startUnit) {
     seqShowRoom(S); // 部屋の一覧が長いときも、今の部屋の「会えた・留守」が見えるところまで動かす（点検④U2）
     if (!st.finished && window.bindFixLine) window.bindFixLine(S, () => openAptSeq(hid, h.units[idx])); // 不具合C：直したあとも同じ部屋にもどる
     $$('[data-jump]', S).forEach(x => x.onclick = () => go(Number(x.dataset.jump)));
-    S.classList.toggle('asking', !st.finished && st.step === 'follow');
     bindAskOutside(S, st, paint);
     bindResultPress(S, (r, long) => {
       if (r === 'refused') { st.step = 'dnc'; paint(); }
@@ -7419,7 +7445,7 @@ function openAptSeq(hid, startUnit) {
     $$('[data-fol]', S).forEach(x => x.onclick = () => {
       const r = st.ask || 'met';
       if (x.dataset.fol !== '1') save(r, {});
-      else if (r === 'away') { const i = idx, u2 = houseById(hid).units[i]; awayFollow(hid, u2, true); go(nextIdx(i + 1)); } // 留守を記録して再訪問に（メモの画面が開く）
+      else if (r === 'away') { const i = idx, u2 = houseById(hid).units[i]; awayFollow(hid, u2, true, () => openAptSeq(hid, houseById(hid).units[nextIdx(i + 1)])); } // 留守を記録して再訪問に。メモを閉じると次の部屋にもどる（監査 I-1）
       else { st.step = 'memo'; paint(); }
     });
     $$('[data-memosave]', S).forEach(x => x.onclick = () => {

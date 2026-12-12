@@ -401,7 +401,7 @@
         if (dncSkip(k)) b += skipNoteHtml('世帯', false);
         else if (!D().dnc[k] && langNo(k)) b += langNoteHtml('世帯', k);
         else if (D().dnc[k]) b += `<div class="notice refnote"><b>拒否の世帯です。</b>訪問しないでください。${h.units.length > 1 ? 'ほかの世帯は訪ねられます。' : ''}</div>`;
-        else b += st.step === 'result' ? resultChoicesHtml('') : seqStepsHtml(st, k);
+        else b += st.step === 'result' ? resultChoicesHtml('') : st.step === 'follow' ? resultChoicesHtml('', st.ask) + followAskHtml(st.ask) : seqStepsHtml(st, k); // follow：長押しの質問（監査 H-1・2026.13.200）
         b += '<button class="btn block" data-close>閉じる</button>';
       }
       b += navLink(h);
@@ -416,11 +416,10 @@
 
       const S = $('#sheet'), k = st.unit ? K(hid, st.unit) : null;
       $$('[data-du]', S).forEach(x => x.onclick = () => pick(x.dataset.du));
-      $$('[data-res]', S).forEach(x => x.onclick = () => {
-        const r = x.dataset.res;
-        if (r === 'met') { if (metNext(st, k, save)) paint(); }
-        else if (r === 'refused') { st.step = 'dnc'; paint(); }
-        else save('away', {});
+      bindAskOutside(S, st, paint); // 長押しの質問：ほかは暗く・枠の外でもどる（2026.13.200）
+      bindResultPress(S, (r, long) => { // ふつうに押す＝記録だけ・長押し＝また訪ねるか
+        if (r === 'refused') { st.step = 'dnc'; paint(); }
+        else if (resultPress(st, k, r, long, save)) paint();
       });
       $$('[data-age]', S).forEach(x => x.onclick = () => { st.age = x.dataset.age; if (metNext(st, k, save)) paint(); });
       $$('[data-int]', S).forEach(x => x.onclick = () => {
@@ -429,7 +428,12 @@
         else if (INTERESTED.has(it) && (typeof canFollow === 'function' ? canFollow(k) : !fol(k))) { st.interest = it; st.step = 'follow'; paint(); }
         else save('met', { age: st.age, interest: it });
       });
-      $$('[data-fol]', S).forEach(x => x.onclick = () => { if (x.dataset.fol === '1') { st.step = 'memo'; paint(); } else save('met', {}); });
+      $$('[data-fol]', S).forEach(x => x.onclick = () => {
+        const r = st.ask || 'met';
+        if (x.dataset.fol !== '1') save(r, {});
+        else if (r === 'away') { const u = st.unit; awayFollow(hid, u, true, () => openDuplex(hid, firstTodo())); } // 留守を記録して再訪問に。メモを閉じると次の世帯にもどる
+        else { st.step = 'memo'; paint(); }
+      });
       $$('[data-memosave]', S).forEach(x => x.onclick = () => {
         const u = st.unit, text = $('#stepMemo').value, nx = readNext('stepNext');
         recGuard(hid, u, () => { saveFollowVisit(hid, u, text, true, nx); pick(firstTodo()); }); // ほかの人の区域の確認（2026.13.196）

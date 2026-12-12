@@ -17,6 +17,10 @@
    KN-11 指が動いたら取り消し（押したまま 12px 以上動かして離す → 記録しない）
    KN-12 キーボード：Enter で記録
    KN-13 スペイン語：質問の文が訳される。1280 幅。画面のエラーなし
+   KN-14 （監査の直し）質問のあとに画面を閉じても、次に開く画面が暗くならない・枠の外の受け付けが残らない（C-1）
+   KN-15 （監査の直し）タッチ：ふつうに押したあとの click が下の地図に抜けない（C-2）。長押しのあと離したときの click で質問が消えたり「再訪問する」が勝手に押されたりしない（C-3・390／1280）
+   KN-16 （監査の直し）二世帯住宅：押すと記録だけ・長押しで質問・「再訪問する」（H-1）
+   KN-17 （監査の直し）集合住宅：「留守」長押し →「再訪問する」→ メモを閉じると次の部屋にもどる（I-1）。暗い部分は inert（I-2）
    ===================================================================== */
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -297,6 +301,122 @@ async function main() {
     await pg.click('[data-fol="1"]'); await pg.waitForTimeout(500);
     s = await state(pg, k1);
     ok(s.visits.join() === 'away' && s.fol === 'me', 'KN-10e 集合住宅：「留守」長押し →「再訪問する」→ 留守＋再訪問', s);
+    await pg.evaluate(() => closeSheet());
+
+    /* ---------- KN-14 閉じたあとに暗さが残らない（C-1） ---------- */
+    h = await setupHouse(pg, 12);
+    await pg.evaluate(hid => openTarget(hid, ''), h.hid);
+    await long(pg, '[data-res="met"]');
+    await pg.click('[data-fol="0"]'); await pg.waitForTimeout(300);
+    const h2 = await setupHouse(pg, 13);
+    await pg.evaluate(hid => openTarget(hid, ''), h2.hid);
+    const st14 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { asking: S.classList.contains('asking'), onclick: !!S.onclick, inert: !!S.querySelector('#sheetBody [inert]'), op: getComputedStyle(S.querySelector('.refbtn')).opacity }; });
+    ok(!st14.asking && !st14.onclick && !st14.inert && st14.op === '1', 'KN-14a 「今回は記録だけ」のあとに別の家を開く → 暗くない・枠の外の受け付けなし', st14);
+    await pg.evaluate(() => closeSheet());
+    h = await setupHouse(pg, 14);
+    await pg.evaluate(hid => openTarget(hid, ''), h.hid);
+    await long(pg, '[data-res="away"]');
+    await pg.click('[data-fol="1"]'); await pg.waitForTimeout(500);
+    const st14b = await pg.evaluate(() => { const S = document.getElementById('sheet'); const ta = S.querySelector('textarea'); return { open: !S.hidden, asking: S.classList.contains('asking'), ta: !!ta, pe: ta ? getComputedStyle(ta.closest('#sheetBody > *')).pointerEvents : '' }; });
+    ok(st14b.open && !st14b.asking && st14b.ta && st14b.pe !== 'none', 'KN-14b 「留守」→「再訪問する」のメモの画面が暗くない・書ける', st14b);
+    await pg.evaluate(() => closeSheet());
+
+    /* ---------- KN-15 タッチ（CDP の touch）---------- */
+    for (const w of [390, 1280]) {
+      const tctx = await browser.newContext({ viewport: { width: w, height: w > 800 ? 1180 : 844 }, hasTouch: true, isMobile: w < 800, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+      await tctx.route(/cyberjapandata|gsi\.go\.jp|fonts\.googleapis|fonts\.gstatic|script\.google|open-meteo/, r => r.abort());
+      const tp = await tctx.newPage();
+      tp.on('pageerror', e => errs.push(`touch/${w}: ${String(e && e.message || e).slice(0, 200)}`));
+      await tp.goto(`http://127.0.0.1:${portJa}/index.html`, { waitUntil: 'load' });
+      await tp.waitForFunction(() => typeof Store !== 'undefined' && Store.data && typeof bindResultPress === 'function', null, { timeout: 30000 });
+      await tp.waitForTimeout(1000);
+      await tp.evaluate(() => { document.querySelectorAll('.splash,#splash').forEach(e => e.remove()); const n = document.getElementById('news'); if (n) n.hidden = true; try { closeHello(true); } catch (e) {} try { closeSheet(); } catch (e) {} UI.mode = 'detail'; UI.fFollow = 'on'; UI.hello = 'off'; applyUi(); const hl = document.getElementById('hello'); if (hl) hl.remove(); });
+      const cdp = await tctx.newCDPSession(tp);
+      const touch = async (sel, ms) => {
+        const bb = await tp.locator(sel).first().boundingBox();
+        const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await tp.waitForTimeout(ms);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await tp.waitForTimeout(400);
+      };
+      // 地図を出して、家の画面を開く。下に地図がある状態でふつうに押す
+      const th = await setupHouse(tp, 0);
+      await tp.evaluate(hid => { try { showView('map'); } catch (e) {} openTarget(hid, ''); }, th.hid);
+      await tp.waitForTimeout(300);
+      await touch('[data-res="met"]', 80);
+      let ts = await state(tp, th.k);
+      const title15 = ts.title;
+      ok(!ts.open && ts.visits.join() === 'met', `KN-15a タッチ（${w}）：ふつうに押す → 記録だけ・画面が閉じる。下の地図に click が抜けて別の画面が開かない`, { ts, title15 });
+      // 長押し：離したあとの click で質問が消えたり「再訪問する」が押されたりしない
+      const th2 = await setupHouse(tp, 1);
+      await tp.evaluate(hid => openTarget(hid, ''), th2.hid);
+      await touch('[data-res="met"]', 900);
+      ts = await state(tp, th2.k);
+      ok(ts.open && ts.asking && ts.ask && !ts.memo && ts.visits.length === 0, `KN-15b タッチ（${w}）：長押しして離す → 質問が残る・勝手に進まない・記録しない`, ts);
+      // そのあと枠の中の「今回は記録だけ」はふつうに押せる
+      await touch('[data-fol="0"]', 80);
+      ts = await state(tp, th2.k);
+      ok(!ts.open && ts.visits.join() === 'met', `KN-15c タッチ（${w}）：質問のあと「今回は記録だけ」を押せる`, ts);
+      // 集合住宅でも長押しの質問が残る（C-3 で消えていた）
+      const ta = await setupApt(tp);
+      await tp.evaluate(({ hid, u }) => openAptSeq(hid, u), { hid: ta.hid, u: ta.units[0] });
+      await touch('#sheet [data-res="away"]', 900);
+      ts = await state(tp, `${ta.hid}|${ta.units[0]}`);
+      ok(ts.open && ts.asking && ts.ask && ts.visits.length === 0, `KN-15d タッチ（${w}）：集合住宅でも長押しの質問が残る`, ts);
+      await tctx.close();
+    }
+
+    /* ---------- KN-16 二世帯住宅（naoshi.js openDuplex） ---------- */
+    const du = await pg.evaluate(() => {
+      const my = me().id;
+      const h = D().houses.find(x => x.units && x.units.length >= 3 && x.terrId && terrById(x.terrId) && !x.prov && !x.units.some(u => D().dnc[K(x.id, u)]));
+      h.type = 'apt'; h.mu = 'ud'; h.units = ['上', '下']; delete h.ul; delete h.uk;
+      const t = terrById(h.terrId); t.holder = my; t.lentAt = new Date(Date.now() - 864e5).toISOString(); t.group = null; delete t.parts;
+      D().visits = D().visits.filter(v => v.houseId !== h.id);
+      h.units.forEach(u => delete D().follows[K(h.id, u)]);
+      if (typeof buildIndex === 'function') buildIndex(); renderAll();
+      return { hid: h.id, dup: isDuplex(h) };
+    });
+    ok(du.dup, 'KN-16a 二世帯住宅を用意', du);
+    await pg.evaluate(hid => openAptSeq(hid, '上'), du.hid);
+    const dupUi = await pg.evaluate(() => !!document.querySelector('#sheet .dupx') && !!document.querySelector('#sheet [data-res="met"]'));
+    ok(dupUi, 'KN-16b 二世帯住宅の画面に会えた・留守のボタン', dupUi);
+    await tap(pg, '#sheet [data-res="met"]');
+    s = await state(pg, `${du.hid}|上`);
+    const sel = await pg.evaluate(() => (document.querySelector('#sheet .du.sel b') || {}).textContent || '');
+    ok(s.open && s.visits.join() === 'met' && !s.fol && sel.startsWith('下'), 'KN-16c 二世帯：「会えた」を押す → 記録して次の世帯へ', { s, sel });
+    await long(pg, '#sheet [data-res="away"]');
+    s = await state(pg, `${du.hid}|下`);
+    ok(s.open && s.asking && s.askCls.includes('ask-away') && s.visits.length === 0, 'KN-16d 二世帯：長押し → 質問の枠', s);
+    {
+      const tb4 = await pg.locator('#sheetTitle').boundingBox();
+      await pg.mouse.click(tb4.x + 10, tb4.y + 10); await pg.waitForTimeout(250);
+      s = await state(pg, `${du.hid}|下`);
+      ok(s.open && !s.asking && s.visits.length === 0, 'KN-16e 二世帯：枠の外 → もどる', s);
+    }
+    await long(pg, '#sheet [data-res="met"]');
+    await pg.click('[data-fol="1"]'); await pg.waitForTimeout(250);
+    s = await state(pg, `${du.hid}|下`);
+    ok(s.memo && !s.asking, 'KN-16f 二世帯：「会えた」長押し →「再訪問する」→ メモの段', s);
+    await pg.click('[data-memosave]'); await pg.waitForTimeout(400);
+    s = await state(pg, `${du.hid}|下`);
+    ok(s.visits.join() === 'met' && s.fol === 'me', 'KN-16g 二世帯：記録する → 会えた＋再訪問', s);
+    await pg.evaluate(() => closeSheet());
+
+    /* ---------- KN-17 集合住宅：留守の再訪問のあと次の部屋へ（I-1）・inert（I-2） ---------- */
+    const a2 = await setupApt(pg);
+    await pg.evaluate(({ hid, u }) => openAptSeq(hid, u), { hid: a2.hid, u: a2.units[0] });
+    await long(pg, '#sheet [data-res="away"]');
+    const inert = await pg.evaluate(() => { const b = document.getElementById('sheetBody'); const ch = [...b.children]; return { dimmedInert: ch.filter(x => !x.classList.contains('askbox')).every(x => x.inert === true), askInert: ch.find(x => x.classList.contains('askbox')).inert === true }; });
+    ok(inert.dimmedInert && !inert.askInert, 'KN-17a 質問の間、暗い部分は inert（Tab で行けない）・枠は inert でない', inert);
+    await pg.click('[data-fol="1"]'); await pg.waitForTimeout(500);
+    s = await state(pg, `${a2.hid}|${a2.units[0]}`);
+    const memo17 = await pg.evaluate(() => !!document.querySelector('#sheet textarea#memoText'));
+    ok(s.visits.join() === 'away' && s.fol === 'me' && memo17, 'KN-17b 集合住宅：「留守」→「再訪問する」→ 留守＋再訪問＋メモの画面', { s, memo17 });
+    await pg.click('#memoBack'); await pg.waitForTimeout(400);
+    const after17 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { open: !S.hidden, room: (S.querySelector('.seqroom') || {}).textContent || '', asking: S.classList.contains('asking') }; });
+    ok(after17.open && after17.room && !after17.asking, 'KN-17c メモを閉じると、集合住宅の続けての入力（次の部屋）にもどる', after17);
     await pg.evaluate(() => closeSheet());
 
     /* ---------- KN-13 スペイン語・1280 ---------- */
