@@ -21,6 +21,7 @@
    KN-15 （監査の直し）タッチ：ふつうに押したあとの click が下の地図に抜けない（C-2）。長押しのあと離したときの click で質問が消えたり「再訪問する」が勝手に押されたりしない（C-3・390／1280）
    KN-16 （監査の直し）二世帯住宅：押すと記録だけ・長押しで質問・「再訪問する」（H-1）
    KN-17 （監査の直し）集合住宅：「留守」長押し →「再訪問する」→ メモを閉じると次の部屋にもどる（I-1）。暗い部分は inert（I-2）
+   KN-18 （再監査の直し）click だけの操作（読み上げなど）でも記録できる（I-A）。タッチで押した直後の「取り消す」が効く（I-B）。メモの × でも次の部屋にもどる（M-b）。最後の部屋の留守→再訪問のあとは「最後まで進みました」（M-a）
    ===================================================================== */
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -348,6 +349,22 @@ async function main() {
       let ts = await state(tp, th.k);
       const title15 = ts.title;
       ok(!ts.open && ts.visits.join() === 'met', `KN-15a タッチ（${w}）：ふつうに押す → 記録だけ・画面が閉じる。下の地図に click が抜けて別の画面が開かない`, { ts, title15 });
+      if (w === 390) { // I-B：押した直後（約200ms）に「取り消す」をタッチしても効く
+        const thb = await setupHouse(tp, 2);
+        await tp.evaluate(hid => openTarget(hid, ''), thb.hid);
+        const bbA = await tp.locator('[data-res="away"]').boundingBox();
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bbA.x + 30, y: bbA.y + 30 }] });
+        await tp.waitForTimeout(60);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await tp.waitForTimeout(200);
+        const ub = await tp.locator('#toast button.tact, #nextPanel #npUndo').first().boundingBox();
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: ub.x + ub.width / 2, y: ub.y + ub.height / 2 }] });
+        await tp.waitForTimeout(60);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await tp.waitForTimeout(400);
+        ts = await state(tp, thb.k);
+        ok(ts.visits.length === 0, 'KN-18b タッチ：押した直後の「取り消す」が効く（空振りしない）', ts);
+      }
       // 長押し：離したあとの click で質問が消えたり「再訪問する」が押されたりしない
       const th2 = await setupHouse(tp, 1);
       await tp.evaluate(hid => openTarget(hid, ''), th2.hid);
@@ -418,6 +435,31 @@ async function main() {
     const after17 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { open: !S.hidden, room: (S.querySelector('.seqroom') || {}).textContent || '', asking: S.classList.contains('asking') }; });
     ok(after17.open && after17.room && !after17.asking, 'KN-17c メモを閉じると、集合住宅の続けての入力（次の部屋）にもどる', after17);
     await pg.evaluate(() => closeSheet());
+
+    /* ---------- KN-18 再監査の直し ---------- */
+    h = await setupHouse(pg, 15);
+    await pg.evaluate(hid => openTarget(hid, ''), h.hid);
+    await pg.evaluate(() => document.querySelector('[data-res="met"]').click()); await pg.waitForTimeout(300);
+    s = await state(pg, h.k);
+    ok(!s.open && s.visits.join() === 'met', 'KN-18a click だけの操作（読み上げのダブルタップなど）でも記録できる', s);
+    {
+      const a3 = await setupApt(pg);
+      await pg.evaluate(({ hid, u }) => openAptSeq(hid, u), { hid: a3.hid, u: a3.units[0] });
+      await long(pg, '#sheet [data-res="away"]');
+      await pg.click('[data-fol="1"]'); await pg.waitForTimeout(500);
+      await pg.click('#sheet [data-close]'); await pg.waitForTimeout(400);
+      const r18 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { open: !S.hidden, room: (S.querySelector('.seqroom') || {}).textContent || '' }; });
+      ok(r18.open && r18.room, 'KN-18c メモの × で閉じても、続けての入力（次の部屋）にもどる', r18);
+      // 最後の部屋
+      const lastU = a3.units[a3.units.length - 1];
+      await pg.evaluate(({ hid, u }) => openAptSeq(hid, u), { hid: a3.hid, u: lastU });
+      await long(pg, '#sheet [data-res="away"]');
+      await pg.click('[data-fol="1"]'); await pg.waitForTimeout(500);
+      await pg.click('#memoBack'); await pg.waitForTimeout(400);
+      const r18b = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { open: !S.hidden, okmsg: (S.querySelector('.okmsg') || {}).textContent || '', room: !!S.querySelector('.seqroom') }; });
+      ok(r18b.open && /最後の部屋まで|すべての部屋/.test(r18b.okmsg) && !r18b.room, 'KN-18d 最後の部屋の留守→再訪問のあとは「最後の部屋まで進みました」の画面', r18b);
+      await pg.evaluate(() => closeSheet());
+    }
 
     /* ---------- KN-13 スペイン語・1280 ---------- */
     const es = await open(browser, portEs, 'es', errs, 1280);

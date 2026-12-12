@@ -214,9 +214,9 @@ details.all>summary,details.more>summary{min-height:52px;display:flex;align-item
 .c-met{border-color:var(--met)} .c-away{border-color:var(--away)}
 /* 会えた・留守のボタン：押すと沈む（下の縁の影が消えて下に動く）・長押しの間は下から色がたまる（.hold）・2026.13.200 */
 .c-met[data-res],.c-away[data-res]{position:relative;overflow:hidden;box-shadow:0 5px 0 var(--edge);transition:transform .08s,box-shadow .08s} /* 再訪問タブの「メモ・記録」（data-stamp）は今までどおり */
-.c-met[data-res]{--edge:#0E4A8A} .c-away[data-res]{--edge:#A67C00}
+.c-met[data-res]{--edge:#0E4A8A;--edge-soft:rgba(14,74,138,.22)} .c-away[data-res]{--edge:#A67C00;--edge-soft:rgba(166,124,0,.22)}
 .choice.down{transform:translateY(5px);box-shadow:0 0 0 var(--edge)}
-.choice .hold{position:absolute;left:0;right:0;bottom:0;height:0;background:color-mix(in srgb,var(--edge) 22%,transparent);pointer-events:none}
+.choice .hold{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--edge-soft);pointer-events:none} /* 古い端末でも出るように color-mix は使わない（再監査 M-d） */
 .choice.holding .hold{height:100%;transition:height .55s linear}
 .choice .pin,.choice small{position:relative} /* たまる色の上に出す */
 /* 長押しのあとの「また訪ねますか？」：枠だけ明るく、ほかは暗くして押せなくする。枠の色は 会えた＝青・留守＝黄 */

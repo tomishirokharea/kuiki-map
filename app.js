@@ -70,20 +70,25 @@ function swallowNextClick(ms) { // ms：この時間がすぎたら、何も来�
   if (swallowOff) swallowOff();
   let timer = null;
   const stop = e => { e.stopPropagation(); e.preventDefault(); off(); };
-  const off = () => { clearTimeout(timer); document.removeEventListener('click', stop, true); if (swallowOff === off) swallowOff = null; };
+  const off = () => { clearTimeout(timer); document.removeEventListener('click', stop, true); document.removeEventListener('pointerdown', off, true); if (swallowOff === off) swallowOff = null; };
   document.addEventListener('click', stop, true);
+  document.addEventListener('pointerdown', off, true); // 次の押し始めが来たら外す（タッチでは touchend で click が作られないので、次の正しいタップを食べないように。再監査 I-B）
   timer = setTimeout(off, ms || 600);
   swallowOff = off;
   return off;
 }
+let sheetScrollAt = 0; // 画面（#sheet）を最後にスクロールした時刻（惰性を止めるタップを記録にしないため。再監査 I-C）
 function bindResultPress(S, fn) {
+  if (!S.dataset.kscroll) { S.dataset.kscroll = '1'; S.addEventListener('scroll', () => { sheetScrollAt = Date.now(); }, { passive: true }); }
   $$('[data-res]', S).forEach(x => {
     const res = x.dataset.res;
     if (res !== 'met' && res !== 'away') { x.onclick = () => fn(res, false); return; }
-    let t = null, down = false, fired = false, x0 = 0, y0 = 0;
+    let t = null, down = false, fired = false, x0 = 0, y0 = 0, ptr = false;
     const clear = () => { clearTimeout(t); t = null; down = false; x.classList.remove('down', 'holding'); };
     x.addEventListener('pointerdown', e => {
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.pointerType === 'touch' && Date.now() - sheetScrollAt < 150) return; // スクロールの惰性を止めるタップ（再監査 I-C）
+      ptr = true; setTimeout(() => { ptr = false; }, 1000);
       down = true; fired = false; x0 = e.clientX; y0 = e.clientY;
       x.classList.add('down');
       requestAnimationFrame(() => { if (down) x.classList.add('holding'); });
@@ -105,7 +110,11 @@ function bindResultPress(S, fn) {
     x.addEventListener('pointercancel', clear);
     x.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // 指を離したあとの click を作らせない（監査 C-2）
     x.addEventListener('contextmenu', e => e.preventDefault()); // 長押しで端末のメニューを出さない
-    x.addEventListener('click', e => e.preventDefault()); // 押す／離すで決めているので、click では何もしない
+    x.addEventListener('click', e => { // 押す／離すで決めているので、ふつうは click では何もしない。pointer のイベントを出さない操作（読み上げのダブルタップ・音声操作など）の click だけは、ふつうの記録にする（再監査 I-A）
+      e.preventDefault();
+      if (!ptr) fn(res, false);
+      ptr = false;
+    });
     x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) fn(res, e.shiftKey); } }); // 押しっぱなしで二重に記録しない（監査 I-2）
     x.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); });
   });
@@ -120,10 +129,11 @@ function bindAskOutside(S, st, paint) {
     // 暗くした部分は、キーボード（Tab）でも行けないようにする（監査 I-2。inert が無い古い端末では CSS の pointer-events だけ）
     const body = $('#sheetBody', S) || S;
     [...body.children].forEach(el => { if (!el.classList.contains('askbox')) el.inert = true; });
+    const q = $('.askbox .q', S); if (q) { q.tabIndex = -1; try { q.focus({ preventScroll: true }); } catch (_) { q.focus(); } } // 読み上げに質問が伝わるように（再監査 M-c）
   } else { S.onclick = null; st.ask = null; }
 }
 /* 長押しのあと：また訪ねるか（res：met／away。枠の色はそれぞれの色） */
-const followAskHtml = res => `<div class="askbox ask-${res}"><p class="q"><i class="pin st-${res}">${ST_CHAR[res]}</i>「${RESULT_LABEL[res]}」の家を、また訪ねますか？</p>
+const followAskHtml = res => `<div class="askbox ask-${res}" role="group" aria-labelledby="askQ"><p class="q" id="askQ"><i class="pin st-${res}" aria-hidden="true">${ST_CHAR[res]}</i>「${RESULT_LABEL[res]}」の家を、また訪ねますか？</p>
     <button class="btn primary block" data-fol="1">再訪問する<small>メモを残して、再訪問のタブに入ります</small></button>
     <button class="btn block" data-fol="0">今回は記録だけ</button></div>`;
 /* 「留守」の長押し → 再訪問する：留守を記録して、自分の再訪問のリストに入れ、メモの画面を開く（今までの「再訪問に入れる」と同じ道） */
@@ -6557,6 +6567,7 @@ function openMemo(k, back) {
     done();
   };
   $('#memoBack').onclick = done;
+  if (back) { $$('#sheet [data-close]').forEach(b => { b.onclick = done; }); sheetGuard = done; } // × や画面の外で閉じても、もどる先（集合住宅の次の部屋など）へ（再監査 M-b）
 }
 
 /* ---------- メモを外に残す（Googleマップ・LINE・メモ帳など） ----------
@@ -7353,7 +7364,7 @@ function seqShowRoom(S) {
   const z = S.clientHeight ? sr.height / S.clientHeight : 1;
   S.scrollTop += Math.min(top - sr.top - 12, Math.max(0, bot - sr.bottom + 16)) / (z > 0 ? z : 1);
 }
-function openAptSeq(hid, startUnit) {
+function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋まで進んだ画面で開く（2026.13.200）
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
   const since = unitDoneSince(h0), inRound = since !== todayIso();
@@ -7367,6 +7378,7 @@ function openAptSeq(hid, startUnit) {
   })();
   const isMine = u => !mine || mine.has(u);
   let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
+  if (finished) idx = h0.units.length; // 「最後の部屋まで進みました」の画面
   if (idx < 0) idx = h0.units.length; // すべて入力済み
   const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length };
   const go = i => {
@@ -7445,7 +7457,7 @@ function openAptSeq(hid, startUnit) {
     $$('[data-fol]', S).forEach(x => x.onclick = () => {
       const r = st.ask || 'met';
       if (x.dataset.fol !== '1') save(r, {});
-      else if (r === 'away') { const i = idx, u2 = houseById(hid).units[i]; awayFollow(hid, u2, true, () => openAptSeq(hid, houseById(hid).units[nextIdx(i + 1)])); } // 留守を記録して再訪問に。メモを閉じると次の部屋にもどる（監査 I-1）
+      else if (r === 'away') { const i = idx, u2 = houseById(hid).units[i]; awayFollow(hid, u2, true, () => { const us = houseById(hid).units, j = nextIdx(i + 1); openAptSeq(hid, j < us.length ? us[j] : us[us.length - 1], j >= us.length); }); } // 留守を記録して再訪問に。メモを閉じると次の部屋にもどる（監査 I-1。最後の部屋なら「最後まで進みました」の画面・再監査 M-a）
       else { st.step = 'memo'; paint(); }
     });
     $$('[data-memosave]', S).forEach(x => x.onclick = () => {
