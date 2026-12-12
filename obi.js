@@ -115,9 +115,11 @@
       const t = today && typeof today.getTime === 'function' && !isNaN(today.getTime()) ? today : new Date();
       const sd = helloSeed(t);
       if (!sd || typeof sd.wk !== 'number' || !isFinite(sd.wk)) return null;
-      let wkShown = null;
-      try { wkShown = localStorage.getItem('kuiki_obi_wk'); } catch (e) { wkShown = null; }
-      if (wkShown === String(sd.wk)) return null;
+      //   端末に印を読み書きできないとき（localStorage が使えない・空きがない）は、曜日の日だけ出す（印が残らず毎回出るのを防ぐ。再監査 I-1）
+      let wkShown = null, lsOk = true;
+      try { wkShown = localStorage.getItem('kuiki_obi_wk'); if (wkShown === null) localStorage.removeItem('kuiki_obi_wk'); else localStorage.setItem('kuiki_obi_wk', wkShown); } catch (e) { lsOk = false; }
+      if (lsOk && wkShown === String(sd.wk)) return null;
+      if (!lsOk && sd.obi !== true) return null;
       let last = null;
       try { last = localStorage.getItem('kuiki_obi_last'); } catch (e) { last = null; }
       const obi = typeof OBI !== 'undefined' ? OBI : null; // app.js が控えている、サーバーから届いた最新の obi
