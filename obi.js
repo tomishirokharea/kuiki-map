@@ -6,6 +6,7 @@
    ・日付の合わない項目（きのうのまとめが前の日でない・先週のまとめが前の週でない）は選ばない。日付は端末の日付（日本で使う前提）。
    ・まとめを作った時刻（obi.at）が今日から48時間より前なら、obi 全体を使わない（端末に控えた古い obi を出しつづけないように。R10）。
    ・区域係が「使わない」（設定 obiOn＝0）にしたら、端末に控えた obi があっても出さない（R10）。
+   ・出るのは週に1日（人ごとに決まる曜日。その曜日に開かなければ、その週で次に開いた日。印は localStorage 'kuiki_obi_wk'。2026.13.199）。
    ・前の日と同じ種類は続けない（ほかに選べるものがなければ続ける）。S2 は2倍の重みで選ぶ。
    ・S5 は年に4回だけ（2026-12-04）：奉仕年度の3か月ごとの最後の月（11月・2月・5月・8月）に、端末ごと1回。
      その月のみんなの奉仕の日に、まだ出していなければ S5 を先に出し、その3か月の印を localStorage 'kuiki_obi_s5' に残す。
@@ -107,12 +108,16 @@
       let st = null;
       try { st = typeof D === 'function' ? (D() || {}).settings : null; } catch (e) { st = null; }
       if (st && Number(st.obiOn) === 0) return null;
-      // R7・R9：みんなの奉仕は、7日に1日だけ（2026.13.199 まで およそ2日に1日）。日は app.js の helloSeed の obi（ふだんの言葉の helloWord と同じ種。人ごと・日ごとに決まる）。
-      //   奉仕の日でなければ、何も読まず・書かず null。helloSeed が無い・obi を返さない（古い app.js）ときも出さない
+      // R7・R9：みんなの奉仕は、週に1日だけ（2026.13.199 まで およそ2日に1日）。週は app.js の helloSeed の wk（人ごとに決まる曜日から始まる。ふだんの言葉の helloWord と同じ種）。
+      //   その週にもう出していれば（localStorage 'kuiki_obi_wk' が同じ週）、何も読まず・書かず null。まだなら出す（その曜日に開かない人にも、その週で次に開いた日に出る。監査 I-5）。
+      //   出せなかった日（文がない・obi が古い）は週の印を残さず、次に開いた日にまた試す。helloSeed が無い・wk を返さない（古い app.js）ときは出さない
       if (typeof helloSeed !== 'function') return null;
       const t = today && typeof today.getTime === 'function' && !isNaN(today.getTime()) ? today : new Date();
       const sd = helloSeed(t);
-      if (!sd || sd.obi !== true) return null;
+      if (!sd || typeof sd.wk !== 'number' || !isFinite(sd.wk)) return null;
+      let wkShown = null;
+      try { wkShown = localStorage.getItem('kuiki_obi_wk'); } catch (e) { wkShown = null; }
+      if (wkShown === String(sd.wk)) return null;
       let last = null;
       try { last = localStorage.getItem('kuiki_obi_last'); } catch (e) { last = null; }
       const obi = typeof OBI !== 'undefined' ? OBI : null; // app.js が控えている、サーバーから届いた最新の obi
@@ -125,7 +130,7 @@
       if (!it) return null;
       const tx = text(it);
       if (!tx) return null;
-      try { localStorage.setItem('kuiki_obi_last', it.k); } catch (e) { /* 書けなくても出す */ }
+      try { localStorage.setItem('kuiki_obi_last', it.k); localStorage.setItem('kuiki_obi_wk', String(sd.wk)); } catch (e) { /* 書けなくても出す */ }
       if (it.k === 'S5') { try { localStorage.setItem('kuiki_obi_s5', q); } catch (e) { /* 書けなくても出す */ } }
       return { text: tx, k: it.k };
     } catch (e) { return null; }
