@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.199"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.200"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -212,10 +212,28 @@ details.all>summary,details.more>summary{min-height:52px;display:flex;align-item
 .choice.wide{grid-column:1/-1;min-height:64px}
 .choice.on{border-color:var(--brand-ink);background:var(--terr-soft)}
 .c-met{border-color:var(--met)} .c-away{border-color:var(--away)}
+/* 会えた・留守のボタン：押すと沈む（下の縁の影が消えて下に動く）・長押しの間は下から色がたまる（.hold）・2026.13.200 */
+.c-met[data-res],.c-away[data-res]{position:relative;overflow:hidden;box-shadow:0 5px 0 var(--edge);transition:transform .08s,box-shadow .08s} /* 再訪問タブの「メモ・記録」（data-stamp）は今までどおり */
+.c-met[data-res]{--edge:#0E4A8A;--edge-soft:rgba(14,74,138,.22)} .c-away[data-res]{--edge:#A67C00;--edge-soft:rgba(166,124,0,.22)}
+.choice.down{transform:translateY(5px);box-shadow:0 0 0 var(--edge)}
+.choice .hold{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--edge-soft);pointer-events:none} /* 古い端末でも出るように color-mix は使わない（再監査 M-d） */
+.choice.holding .hold{height:100%;transition:height .55s linear}
+.choice .pin,.choice small{position:relative} /* たまる色の上に出す */
+/* 長押しのあとの「また訪ねますか？」：枠だけ明るく、ほかは暗くして押せなくする。枠の色は 会えた＝青・留守＝黄 */
+#sheet.asking #sheetBody>*:not(.askbox){opacity:.28;filter:saturate(.3);pointer-events:none;transition:opacity .2s}
+#sheet.asking .choice.down{transition:none}
+.askbox{margin-top:12px;border:4px solid var(--c);border-radius:14px;padding:14px;background:#fff;box-shadow:0 0 0 4px #fff,0 0 0 7px var(--cs),0 8px 24px #0003;animation:askup .18s ease-out}
+@keyframes askup{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+.ask-met{--c:var(--met);--cs:#D6E4F7;--ct:#fff} .ask-away{--c:var(--away);--cs:#FFF0BF;--ct:#1F1A00}
+.askbox .q{margin:0 0 4px;font-size:21px;line-height:1.35}
+.askbox .q .pin{width:30px;height:30px;font-size:15px;vertical-align:-7px;margin-right:6px}
+.askbox .btn{min-height:64px;font-size:20px;flex-direction:column;line-height:1.25;border-color:var(--c);color:var(--ink)}
+.askbox .btn small{font-size:13px;font-weight:400}
+.askbox .btn.primary{background:var(--c);border-color:var(--c);color:var(--ct)} .askbox .btn.primary small{color:var(--ct);opacity:.85}
 .refbtn{width:100%;min-height:60px;margin-top:22px;flex-direction:row;gap:10px;border-color:var(--ref);color:var(--ref);background:var(--ref-bg)}
 .refhead{display:flex;align-items:center;gap:10px;background:var(--ref-bg);border:3px solid var(--ref);color:var(--ref);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:20px}
 .c-refx{border-color:var(--ref)}
-.choice:active,.unit:active{transform:scale(.98)}
+.choice:not([data-res]):active,.unit:active{transform:scale(.98)}
 .history{list-style:none;padding:0;margin:6px 0 0}
 .history li{padding:8px 0;border-bottom:1px solid var(--line);font-size:16px;display:flex;gap:10px;align-items:center}
 .history .pin{width:26px;height:26px;font-size:13px;border-width:2px;flex:none}

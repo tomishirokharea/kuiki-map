@@ -292,12 +292,11 @@
         b += `<div class="notice info"><b>最近会えた${what}です</b>${m ? `（${daysSince(m.at)}日前）` : ''}</div>`;
       }
       if (!blocked) {
-        if (st.step === 'result') b += resultChoicesHtml('');
-        else if (st.step === 'follow') b += followAskHtml();
+        if (st.step === 'result' || st.step === 'follow') { b += resultChoicesHtml('', st.step === 'follow' ? st.ask : ''); if (st.step === 'follow') b += followAskHtml(st.ask); } // 長押しのあとの質問（2026.13.200）
         else if (st.step === 'memo') b += memoStepHtml(k);
         else if (st.step === 'dnc') b += refuseStepHtml(!!unit);
       }
-      if (st.step === 'result') {
+      if (st.step === 'result' || st.step === 'follow') {
         const last = visitsOf(k)[0];
         if (last) { const d = new Date(last.at); b += `<p class="muted">前回：${d.getMonth() + 1}月${d.getDate()}日　${RESULT_LABEL[last.result]}</p>`; }
       }
@@ -305,14 +304,19 @@
       setSheet(b);
 
       const S2 = $('#sheet');
-      $$('[data-res]', S2).forEach(x => x.onclick = () => {
-        const r = x.dataset.res, save = (res, ex) => saveVisit(hid, unit, res, ex);
-        if (r === 'met') { if (metNext(st, k, save)) paint(); }
-        else if (r === 'refused') { st.step = 'dnc'; paint(); }
-        else saveVisit(hid, unit, 'away', {});
+      bindAskOutside(S2, st, paint);
+      bindResultPress(S2, (r, long) => { // ふつうに押す＝記録だけ・長押し＝また訪ねるか（2026.13.200）
+        const save = (res, ex) => saveVisit(hid, unit, res, ex);
+        if (r === 'refused') { st.step = 'dnc'; paint(); }
+        else if (resultPress(st, k, r, long, save)) paint();
       });
       $$('[data-int]', S2).forEach(x => x.onclick = () => { st.step = 'dnc'; paint(); }); // 「拒否」ボタン
-      $$('[data-fol]', S2).forEach(x => x.onclick = () => { if (x.dataset.fol === '1') { st.step = 'memo'; paint(); } else saveVisit(hid, unit, 'met', {}); });
+      $$('[data-fol]', S2).forEach(x => x.onclick = () => {
+        const r = st.ask || 'met';
+        if (x.dataset.fol !== '1') saveVisit(hid, unit, r, {});
+        else if (r === 'away') awayFollow(hid, unit);
+        else { st.step = 'memo'; paint(); }
+      });
       $$('[data-memosave]', S2).forEach(x => x.onclick = () => saveFollowVisit(hid, unit, $('#stepMemo').value, false, readNext('stepNext')));
       $$('[data-refok]', S2).forEach(x => x.onclick = () => saveVisit(hid, unit, 'refused', { dnc: true }));
       $$('[data-back]', S2).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });

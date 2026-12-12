@@ -136,6 +136,8 @@ window.KUIKI_I18N.es = {
 "メモを残して、再訪問のタブに入ります": "Guarde una nota; aparecerá en la pestaña «Revisitas»",
 "今回は記録だけ": "Solo anotar esta vez",
 "会えた方を、また訪ねますか？": "¿Volverá a visitar a esta persona?",
+"「会えた」の家を、また訪ねますか？": "«En casa»: ¿volverá a visitar esta casa?",
+"「留守」の家を、また訪ねますか？": "«Ausente»: ¿volverá a visitar esta casa?",
 "再訪問する": "Revisitar",
 "メモ": "Nota",
 "住んでいる人の名前・電話番号は書かないでください。{0}": "No escriba nombres ni teléfonos de los residentes.{0}",
@@ -1377,7 +1379,7 @@ window.KUIKI_I18N.es = {
 "今の時間帯に訪ねるとよい家の数": "Número de casas recomendadas para la hora actual",
 "今日の集まり・自分の予定・再訪問の約束・区域カード・今がチャンスの留守宅カードを、ホームのいちばん上にまとめます": "Reúne arriba en Inicio: reunión de hoy, su agenda, citas de revisitas, tarjetas de territorio y tarjetas de ausentes oportunas",
 "今日やること": "Para hoy",
-"会えたあとに「再訪問する」をえらぶと、メモを残して、下の「再訪問」タブで管理できます（メモは{0}）": "Si después de «En casa» elige «Revisitar», puede guardar una nota y verla en la pestaña «Revisitas» (la nota se guarda {0})",
+"「会えた」「留守」を長押しして「再訪問する」をえらぶと、メモを残して、下の「再訪問」タブで管理できます（メモは{0}）": "Si mantiene pulsado «En casa» o «Ausente» y elige «Revisitar», puede guardar una nota y verla en la pestaña «Revisitas» (la nota se guarda {0})",
 "使う機能": "Funciones que usa",
 "再訪問": "Revisitas",
 "区域カードに出すもの": "Qué mostrar en las tarjetas",
@@ -3427,6 +3429,9 @@ window.KUIKI_I18N.es = {
 "再訪問の「メモ・記録」で、訪ねた時間を選べるようにしました。「訪ねた時間：いま」の［変える］で、きょう〜7日前の日と時間帯（朝・昼・午後・夕方・夜）を選んでから［会えた］［留守］を押します。あとから記録しても、訪ねた時間帯で数えられます。時間帯で入れた記録は、分を出さずに「12月5日（夕方）」のように出ます。": "En «Nota y registro» de las revisitas ahora puede elegir la hora de la visita. Toque [Cambiar] en «Hora de la visita: ahora», elija el día (de hoy hasta hace 7 días) y la franja (mañana, mediodía, tarde, atardecer, noche) y luego toque [En casa] o [Ausente]. Aunque lo anote después, se cuenta en la franja de la visita. Los registros con franja se muestran sin minutos, por ejemplo «5/12 (atardecer)».",
 "前の日の時間を選んで入れた再訪問の記録も、入れた日のうちは、自分で取り消せます（区域係でなくても）。": "Un registro de revisita anotado con una hora de un día anterior también lo puede anular usted mismo durante el día en que lo anotó (aunque no sea encargado de territorios).",
 "ふり返り（おすすめのいちばん下）の表とひと言から、自分の再訪問の記録を外しました。新しく訪ねた家の傾向が見やすくなります（このスマホの中だけで数えます）。": "Sus registros de revisitas ya no se cuentan en la tabla y el comentario de «Repaso» (al final de Recomendadas). Así se ve mejor la tendencia de las casas nuevas (se cuenta solo en este teléfono).",
+/* 変更の一覧（2026.13.200） */
+"「会えた」「留守」を押すと、すぐ記録だけするようにしました。「また訪ねますか？」は、ボタンを長押し（少し長めに押す）したときだけ出ます。長押しのあいだはボタンに色がたまり、質問が出ると、ほかの部分は暗くなります。質問の枠の外を押すと、記録せずにもどります。": "Al pulsar «En casa» o «Ausente», ahora solo se registra el resultado. La pregunta «¿Volverá a visitar?» aparece solo si mantiene pulsado el botón un momento. Mientras lo mantiene, el botón se va llenando de color; cuando aparece la pregunta, el resto de la pantalla se oscurece. Si toca fuera del recuadro, vuelve atrás sin registrar.",
+"「留守」のボタンを長押しして「再訪問する」を選ぶと、留守を記録して、そのまま再訪問のリストに入れられます。「留守」を記録したあとのお知らせにあった「再訪問に入れる」のボタンはなくしました。": "Si mantiene pulsado «Ausente» y elige «Revisitar», se registra la ausencia y la casa pasa a su lista de revisitas. Se quitó el botón «Añadir a revisitas» del aviso que salía tras registrar «Ausente».",
 /* 変更の一覧（2026.13.199） */
 "毎日はじめのひと言に出る「みんなの奉仕」の文を、およそ2日に1日から、週に1日に減らしました。人ごとに決まった曜日に出ます（その曜日に開かなかったときは、その週で次に開いた日）。ほかの日は、いつものひと言だけです。": "La frase del «Servicio de todos» en la frase al empezar el día ahora sale un día por semana en vez de aproximadamente un día de cada dos. Sale un día fijo de la semana para cada persona (si no abre la app ese día, sale la próxima vez que la abra esa semana). Los demás días sale solo la frase de siempre.",
 };
