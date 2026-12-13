@@ -3450,4 +3450,8 @@ window.KUIKI_I18N.es = {
 "{0}階の部屋を消しました": "Se borraron los departamentos del piso {0}",
 "{0}階には記録のある部屋があります。記録のある部屋は、区域係だけが消せます": "El piso {0} tiene departamentos con registros. Solo el encargado puede eliminarlos.",
 "集合住宅の編集で、各階の「＋」のとなりに「−」を置きました。押すと、その階の部屋をぜんぶ消して、部屋のない階として残します（1階が駐車場や店の建物など）。部屋が3階までにある建物は、部屋のない階も1階から並べて出します。消したあとも「取り消す」でもどせます。記録のある部屋がある階は、区域係だけが消せます。": "Al editar un edificio, hay un botón «−» junto al «＋» de cada piso. Borra todos los departamentos de ese piso y lo deja como piso sin departamentos (por ejemplo, cuando la planta baja es estacionamiento o tienda). En los edificios con departamentos hasta el piso 3, los pisos sin departamentos también se muestran desde el piso 1. Se puede deshacer con «Deshacer». Si el piso tiene departamentos con registros, solo el encargado puede borrarlos.",
+/* 続けて入力：部屋のない階（2026.13.202） */
+"部屋なし": "Sin departamentos",
+"{0}〜{1}階": "Pisos {0} a {1}",
+"集合住宅の「続けて入力」で、部屋のない階（1階が駐車場や店の建物など）も「1階　部屋なし」のように出して、建物の階がわかるようにしました。": "En «Seguir anotando» de los edificios, los pisos sin departamentos (por ejemplo, cuando la planta baja es estacionamiento o tienda) también se muestran como «Piso 1 — Sin departamentos», para que se vean los pisos del edificio.",
 };
