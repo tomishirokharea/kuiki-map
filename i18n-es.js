@@ -3479,4 +3479,5 @@ window.KUIKI_I18N.es = {
 "階を減らす": "Quitar piso",
 "{0}階を減らしました": "Se quitó el piso {0}",
 "集合住宅の編集で、「＋ 上に階を足す」のとなりに「− 3階を減らす」のようなボタンを置きました。いちばん上の階を、部屋ごとなくします。消したあとも「取り消す」でもどせます。記録のある部屋がある階は、区域係だけが減らせます。": "Al editar un edificio, junto a «＋ Agregar piso arriba» hay un botón como «− Quitar piso 3». Quita el piso superior junto con sus departamentos. Se puede deshacer con «Deshacer». Si el piso tiene departamentos con registros, solo el encargado puede quitarlo.",
+"集合住宅で部屋の名前をちがう階の番号に直しても、部屋は元の階のままにしました。たとえば2階の部屋を「101」と呼ぶ建物で、201 を 101 に直しても、2階に出ます（前は1階に動いていました）。その階の「＋」で足す部屋も、その呼び方（104 など）になります。": "Al cambiar el nombre de un departamento al número de otro piso, ahora se queda en su piso original. Por ejemplo, en un edificio donde el piso 2 se numera «101», si cambia 201 a 101 se sigue mostrando en el piso 2 (antes pasaba al piso 1). Los departamentos que agrega con «＋» en ese piso siguen esa numeración (104, etc.).",
 };
