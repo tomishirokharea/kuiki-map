@@ -2252,7 +2252,8 @@ async function diagPost(list) {
 }
 /* 自動の送信。force：6時間に1回の決まりだけを外す（試験用） */
 async function diagMaybeSend(force) {
-  if (!LIVE || diagBusy || !diagOn() || navigator.onLine === false || Store.authLost || Store.inactive) return;
+  // ログインの前・承認待ち・起動の途中で合いことばがまだないときは送らない（送るとサーバーが auth を返し、このスマホの登録が消えるため・監査 2026-12-13）
+  if (!LIVE || diagBusy || !diagOn() || navigator.onLine === false || Store.authLost || Store.inactive || !Store.token || !Store.data) return;
   if (!force && Date.now() - Number(lsGet(DIAG_TRY_KEY) || 0) < DIAG_EVERY_MS) return;
   let ptr = lsGet(DIAG_SENT_KEY) || '';
   if (!ptr) { lsSet(DIAG_SENT_KEY, new Date().toISOString()); return; } // はじめから「送る」のスマホ：この版を開く前の記録は送らない（ここから数える）
@@ -2265,7 +2266,7 @@ async function diagMaybeSend(force) {
 }
 /* 記録の画面から、いまある記録を送る。送れたら 'ok'。だめなら、失敗の種類（unknown_action＝古いサーバー・many＝送りすぎ など） */
 async function diagSendAll() {
-  if (!LIVE) return 'off';
+  if (!LIVE || !Store.token) return 'off';
   if (diagBusy) return 'busy';
   diagBusy = true;
   try { return (await diagPost(errLogList())) ? 'ok' : 'empty'; } catch (e) { return String((e && e.code) || 'error'); } finally { diagBusy = false; }
