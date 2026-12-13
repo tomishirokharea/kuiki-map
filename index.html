@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.202"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.203"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -192,7 +192,10 @@ details.all>summary,details.more>summary{min-height:52px;display:flex;align-item
 .bact-t{margin:0 0 6px}
 .bact-b{display:flex;flex-wrap:wrap;gap:8px}
 .bact .inline input{min-height:48px;border-radius:10px;border:2px solid var(--ink2);padding:0 10px;font-size:18px;min-width:0}
+.bflrow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:6px 0 2px}
+.bflrow .btn.block.baddfl,.bflrow .btn.bdropfl{flex:1 1 9em;min-width:0;margin:0;white-space:normal} /* 文字を大きくしても重ならない（入らなければ2段に・監査 H-1） */
 .btn.block.baddfl{margin:6px 0 2px;border-style:dashed;border-color:var(--terr);color:var(--terr);min-height:48px}
+.btn.bdropfl{min-height:48px;border-style:dashed;border-color:var(--danger);color:var(--danger);background:transparent} /* 上の階を減らす・2026.13.203 */
 .btn.block.bback{margin:0 0 6px}
 .field.bname .inline input[type=text]{width:auto;min-width:0}
 
