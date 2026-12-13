@@ -276,7 +276,7 @@
         ${[['open', 'まだのもの'], ['closed', '済・見送り'], ['all', 'すべて']].map(f => `<button type="button" data-ikf="${f[0]}" aria-pressed="${filt === f[0]}">${f[1]}（${n(f[0])}）</button>`).join('')}</div>
       <div class="row" style="margin-bottom:8px"><button type="button" class="btn primary" id="ikCopy"${L.length || (diag && diag.length) ? '' : ' disabled'}>AIに渡す形でコピー（${L.length}件）</button>
         <button type="button" class="btn" id="ikReload">読み込み直す</button></div>
-      ${diag && diag.length ? `<p id="ikDiag" style="margin:0 0 8px;font-size:15px"><span>自動で届いた通信の失敗の記録：${diag.length}件（${new Set(diag.map(x => x.who)).size}人）。「AIに渡す形でコピー」に、名前を外して入ります</span> <button type="button" class="btn small" id="ikDiagSee">見る</button></p>` : ''}
+      ${diag && diag.length ? `<p id="ikDiag" style="margin:0 0 8px;font-size:15px"><span>自動で届いた通信の失敗・画面の不具合の記録：${diag.length}件（${new Set(diag.map(x => x.who)).size}人）。「AIに渡す形でコピー」に、名前を外して入ります</span> <button type="button" class="btn small" id="ikDiagSee">見る</button></p>` : ''}
       ${L.length ? L.map(x => `<div class="setrow" style="display:block">
           <p style="margin:0 0 4px"><b>${esc(KIND_NAME[x.kind] || x.kind)}</b>　<small class="hint">${esc(fmtAt(x.at))}・${esc(plain(x.who) || '（名前なし）')}（${esc(x.role)}）・${esc(ST_NAME[x.status] || x.status)}</small></p>
           <p style="margin:0 0 6px;white-space:pre-wrap;word-break:break-word">${esc(plain(x.text))}</p>
@@ -325,8 +325,9 @@
   function showDiag() {
     const D = diag || [];
     const txt = D.map(x => `${dAt(x.at)}　${plain(x.who) || '（名前なし）'}（${x.role}）　${DEV_NAME[x.dev] || '—'}　${dAct(x.action)}　${dCode(x.code)}（${x.code}）${Number(x.sec) ? '　' + x.sec + '秒' : ''}`
-      + (Number(x.n) > 1 ? `　続けて${x.n}回` : '') + (x.on === '0' ? '　スマホは圏外' : '') + (x.hid === '1' ? '　画面は裏' : '')).join('\n');
-    setSheet(`<h2>自動で届いた通信の失敗の記録（${D.length}件）</h2>
+      + (Number(x.n) > 1 ? `　続けて${x.n}回` : '') + (x.on === '0' ? '　スマホは圏外' : '') + (x.hid === '1' ? '　画面は裏' : '')
+      + (x.src || x.msg ? `\n　　${x.ver ? x.ver + '　' : ''}${x.src || ''}　${x.msg || ''}` : '')).join('\n');
+    setSheet(`<h2>自動で届いた通信の失敗・画面の不具合の記録（${D.length}件）</h2>
       <p class="hint">歯車の設定で「送る」をえらんだ人、または記録の画面で「送る」を押した人のスマホから届いたものです。新しい順。90日をすぎたものは消えます。</p>
       <pre class="loadlog">${esc(txt)}</pre>
       <div class="row"><button type="button" class="btn primary" data-close>閉じる</button></div>`);
@@ -348,10 +349,10 @@
 11. 原因の見当と、確かめる手順を書く（この記録だけで決められないことは、決めつけない）
 
 失敗の種類：timeout＝返事が来ない／network＝つながらなかった／nonjson＝Googleのエラー画面が返ってきた／busy＝サーバーが混んで順番待ちで入れなかった／server＝サーバーの中のエラー／http＋数字＝通信のエラー番号
-通信の種類：load＝最新の情報の受け取り／sync＝記録を送る／そのほかは、アプリの中の通信の名前
+通信の種類：load＝最新の情報の受け取り／sync＝記録を送る／js・js_promise＝画面のプログラムのエラー（種類は typeerror など。場所はファイル名:行:列）／そのほかは、アプリの中の通信の名前
 
-### データ（起きた日時（UTC）｜人｜端末｜版｜通信｜失敗の種類｜秒数｜スマホが圏外と言っていたか｜画面は裏だったか｜続けて起きた回数）
-` + D.map(x => `- ${String(x.at).slice(0, 16).replace('T', ' ')}｜${tag(x)}｜${DEV_NAME[x.dev] || '—'}｜${x.ver || '—'}｜${x.action}｜${x.code}｜${x.sec}｜${x.on === '0' ? '圏外' : '—'}｜${x.hid === '1' ? '裏' : '—'}｜${x.n || 1}`).join('\n') + '\n';
+### データ（起きた日時（UTC）｜人｜端末｜版｜通信｜失敗の種類｜秒数｜スマホが圏外と言っていたか｜画面は裏だったか｜続けて起きた回数｜画面の不具合の場所｜エラーの文）
+` + D.map(x => `- ${String(x.at).slice(0, 16).replace('T', ' ')}｜${tag(x)}｜${DEV_NAME[x.dev] || '—'}｜${x.ver || '—'}｜${x.action}｜${x.code}｜${x.sec}｜${x.on === '0' ? '圏外' : '—'}｜${x.hid === '1' ? '裏' : '—'}｜${x.n || 1}${x.src || x.msg ? `｜${x.src || '—'}｜${x.msg || '—'}` : ''}`).join('\n') + '\n';
   }
   function aiText(L, D) {
     const d = new Date();
