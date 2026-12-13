@@ -3146,6 +3146,7 @@ window.KUIKI_I18N.es = {
 "部屋がまだありません。": "Todavía no hay departamentos.",
 "部屋番号を入れる（階ごとにまとめて）": "Poner números de departamento (por piso)",
 "「＋」で次の番号の部屋を足します。部屋をタップすると、名前を直したり消したりできます。は記録のある部屋です。": "Con «＋» se agrega el siguiente número. Toque un departamento para cambiarle el nombre o eliminarlo. El punto indica que tiene registros.",
+"「＋」で次の番号の部屋を足します。「−」で、その階の部屋をぜんぶ消します（階は残ります）。部屋をタップすると、名前を直したり消したりできます。は記録のある部屋です。": "Con «＋» se agrega el siguiente número. Con «−» se borran todos los departamentos de ese piso (el piso queda). Toque un departamento para cambiarle el nombre o eliminarlo. El punto indica que tiene registros.",
 "名前で足す（例：管理人室　305）": "Agregar por nombre (ej.: Conserjería 305)",
 "足す": "Agregar",
 "名前を直す": "Cambiar nombre",
@@ -3434,4 +3435,19 @@ window.KUIKI_I18N.es = {
 "「留守」のボタンを長押しして「再訪問する」を選ぶと、留守を記録して、そのまま再訪問のリストに入れられます。「留守」を記録したあとのお知らせにあった「再訪問に入れる」のボタンはなくしました。": "Si mantiene pulsado «Ausente» y elige «Revisitar», se registra la ausencia y la casa pasa a su lista de revisitas. Se quitó el botón «Añadir a revisitas» del aviso que salía tras registrar «Ausente».",
 /* 変更の一覧（2026.13.199） */
 "毎日はじめのひと言に出る「みんなの奉仕」の文を、およそ2日に1日から、週に1日に減らしました。人ごとに決まった曜日に出ます（その曜日に開かなかったときは、その週で次に開いた日）。ほかの日は、いつものひと言だけです。": "La frase del «Servicio de todos» en la frase al empezar el día ahora sale un día por semana en vez de aproximadamente un día de cada dos. Sale un día fijo de la semana para cada persona (si no abre la app ese día, sale la próxima vez que la abra esa semana). Los demás días sale solo la frase de siempre.",
+/* 建物の編集：各階の「−」（2026.13.201） */
+"{0}階の部屋をぜんぶ消す（階は残す）": "Borrar todos los departamentos del piso {0} (el piso queda)",
+"{0}階の部屋をぜんぶ消しますか？": "¿Borrar todos los departamentos del piso {0}?",
+"{1}階の{3}部屋を消して、{1}階は部屋のない階にします。": "Se borrará(n) {3} departamento(s) del piso {1} y el piso quedará sin departamentos.",
+"{1}階の{3}部屋を消して、{1}階は部屋のない階にします。記録{2}件も見えなくなります。": "Se borrará(n) {3} departamento(s) del piso {1} y el piso quedará sin departamentos. Tampoco se verán {2} registro(s).",
+"{1}階の{3}部屋を消して、{1}階は部屋のない階にします。拒否は、場所だけの印として残します。": "Se borrará(n) {3} departamento(s) del piso {1} y el piso quedará sin departamentos. La marca «No visitar» se conservará como marca de lugar.",
+"{1}階の{3}部屋を消して、{1}階は部屋のない階にします。記録{2}件も見えなくなります。拒否は、場所だけの印として残します。": "Se borrará(n) {3} departamento(s) del piso {1} y el piso quedará sin departamentos. Tampoco se verán {2} registro(s). La marca «No visitar» se conservará como marca de lugar.",
+"{1}階の「部屋はまだ」の枠を消して、{1}階は部屋のない階にします。": "Se borrará el marco «sin departamentos aún» del piso {1} y el piso quedará sin departamentos.",
+"{1}階の「部屋はまだ」の枠を消して、{1}階は部屋のない階にします。記録{2}件も見えなくなります。": "Se borrará el marco «sin departamentos aún» del piso {1} y el piso quedará sin departamentos. Tampoco se verán {2} registro(s).",
+"{1}階の「部屋はまだ」の枠を消して、{1}階は部屋のない階にします。拒否は、場所だけの印として残します。": "Se borrará el marco «sin departamentos aún» del piso {1} y el piso quedará sin departamentos. La marca «No visitar» se conservará como marca de lugar.",
+"{1}階の「部屋はまだ」の枠を消して、{1}階は部屋のない階にします。記録{2}件も見えなくなります。拒否は、場所だけの印として残します。": "Se borrará el marco «sin departamentos aún» del piso {1} y el piso quedará sin departamentos. Tampoco se verán {2} registro(s). La marca «No visitar» se conservará como marca de lugar.",
+"部屋を消す": "Borrar departamentos",
+"{0}階の部屋を消しました": "Se borraron los departamentos del piso {0}",
+"{0}階には記録のある部屋があります。記録のある部屋は、区域係だけが消せます": "El piso {0} tiene departamentos con registros. Solo el encargado puede eliminarlos.",
+"集合住宅の編集で、各階の「＋」のとなりに「−」を置きました。押すと、その階の部屋をぜんぶ消して、部屋のない階として残します（1階が駐車場や店の建物など）。部屋が3階までにある建物は、部屋のない階も1階から並べて出します。消したあとも「取り消す」でもどせます。記録のある部屋がある階は、区域係だけが消せます。": "Al editar un edificio, hay un botón «−» junto al «＋» de cada piso. Borra todos los departamentos de ese piso y lo deja como piso sin departamentos (por ejemplo, cuando la planta baja es estacionamiento o tienda). En los edificios con departamentos hasta el piso 3, los pisos sin departamentos también se muestran desde el piso 1. Se puede deshacer con «Deshacer». Si el piso tiene departamentos con registros, solo el encargado puede borrarlos.",
 };
