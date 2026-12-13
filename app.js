@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.204';
+var APP_JS_VER = '2026.13.205';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1515,20 +1515,94 @@ function errLogAdd(action, e, T) {
 }
 const ERRLOG_CODE = { timeout: '時間切れ（返事が来ない）', network: 'つながらなかった', nonjson: 'Googleのエラー画面が返ってきた', busy: '混み合い（順番待ちで入れなかった）',
   server: 'サーバーの中のエラー', slow: '回数の制限', badreply: '返事の形がちがう' };
-const ERRLOG_ACT = { load: '受け取り', sync: '記録を送る', devices: 'スマホの申し込みの確認', memo_sync: '再訪問メモ', memo_key: '再訪問メモ' };
+const ERRLOG_ACT = { load: '受け取り', sync: '記録を送る', devices: 'スマホの申し込みの確認', memo_sync: '再訪問メモ', memo_key: '再訪問メモ',
+  js: '画面の不具合', js_promise: '画面の不具合' };
+/* ---------- 画面の不具合（プログラムのエラー）の記録（2026.13.205） ----------
+   ・app-head.js がためたエラーと、そのあとに起きたエラーを、上の「通信の失敗の記録」と同じ所に入れる（action は js／js_promise）
+   ・残すのは、時刻・エラーの種類（typeerror など）・場所（自分のサイトのファイル名:行:列）・エラーの文・起きたときの版だけ。
+     エラーの文は、日本語などの文字（名前や住所が入りうる）・"…" の中・区切った数字と4けた以上の数字・URL・メールを伏せ、英数字と記号だけの120字にする
+   ・通信の失敗（api が投げたもの）は、もう通信の記録に入っているので数えない。版の取りこみでわざと止めたもの・中身の分からないほかのサイトのものも数えない
+   ・同じエラー（種類・場所・文が同じ）は1件にまとめて回数を数える。新しい件は、開いてから10件まで（くり返しで記録があふれないように）
+   ・送るかどうかは、今までの設定（歯車の「不具合の記録を送る」）のまま。はじめは「送る」 */
+const JSERR_NEW_MAX = 10, JSERR_CALL_MAX = 300;
+let jsErrNew = 0, jsErrCalls = 0;
+function jsErrClean(s) {
+  return String(s == null ? '' : s).slice(0, 400)
+    .replace(/^Uncaught\s+(\(in promise\)\s*)?/, '')
+    .replace(/(https?:|blob:|file:|data:)[^\s'"()]*/g, 'URL')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, 'MAIL')
+    .replace(/"[\s\S]*"/, '"_"') // JSON などの読もうとした中身（最初の " から最後の " まで）は伏せる（監査 I-3）
+    .replace(/\d+(?:[-‐ー－−–—―.,\/\s]\d+)+/g, '#') // 区切った数字（電話番号・番地）
+    .replace(/\d{4,}/g, '#')
+    .replace(/[^A-Za-z0-9 _.,:;()'"\[\]{}<>=!?\/#+*&%$|~^`-]+/g, '?')
+    .replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+function jsErrOwn(u) {
+  try { const x = new URL(String(u), location.href); return x.origin === location.origin ? x.pathname.split('/').pop() : ''; } catch (e) { return ''; }
+}
+function jsErrSameSite(u) {
+  try { return new URL(String(u), location.href).origin === location.origin; } catch (e) { return false; }
+}
+function jsErrSrc(file, line, col, stack) {
+  let f = file ? jsErrOwn(file) : '', l = Number(line) || 0, c = Number(col) || 0;
+  if ((!f || !l) && stack) {
+    const re = /((?:https?:)?\/\/[^\s()@]+?\.js)(?:\?[^\s():]*)?:(\d+):(\d+)/g;
+    let m;
+    while ((m = re.exec(String(stack)))) { const g = jsErrOwn(m[1]); if (g) { f = g; l = Number(m[2]); c = Number(m[3]); break; } }
+  }
+  if (!/^[A-Za-z0-9_.-]{1,40}\.js$/.test(f) || !(l > 0)) return '';
+  return `${f}:${Math.floor(l)}` + (c > 0 ? `:${Math.floor(c)}` : '');
+}
+function jsErrAdd(kind, d, t) {
+  try {
+    if (++jsErrCalls > JSERR_CALL_MAX) return;
+    d = d || {};
+    const err = d.err;
+    // 通信の失敗（api が投げる。code が文字）は通信の記録に入っているので数えない。IndexedDB などの DOMException（code は数字）は数える（監査 I-1）
+    if (kind === 'js_promise' && err && typeof err === 'object' && (typeof err.code === 'string' || err.name === 'AbortError')) return;
+    let raw = d.m != null && d.m !== '' ? String(d.m) : '', name = '';
+    if (err && typeof err === 'object') { name = String(err.name || ''); if (!raw) raw = String(err.message || ''); }
+    else if (kind === 'js_promise') raw = typeof err === 'string' ? err : 'non-error ' + typeof err;
+    if (/新しい版を読み込み直します/.test(raw)) return;
+    if (/^Script error\.?$/.test(raw.trim()) && !d.f) return;
+    if (/ResizeObserver loop/.test(raw)) return; // ブラウザの決まった警告（不具合ではない）
+    if (d.f && !jsErrSameSite(d.f)) return; // ほかのサイト・ブラウザの拡張のファイルで起きたもの（監査 M-7）
+    if (!raw && !name) return;
+    const nm = name || ((/^(?:Uncaught\s+)?([A-Z][A-Za-z]*Error)\b/.exec(raw) || [])[1]) || (kind === 'js_promise' ? 'reject' : 'error');
+    const code = nm.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 30) || 'error';
+    const at = new Date(t || Date.now()).toISOString();
+    const x = { at, action: kind, code, sec: 0, on: navigator.onLine !== false, hid: !!document.hidden,
+      src: jsErrSrc(d.f, d.l, d.c, err && err.stack), msg: jsErrClean(raw),
+      ver: (document.querySelector('meta[name="app-version"]') || {}).content || '' };
+    const list = errLogList();
+    let p = null;
+    for (let i = list.length - 1; i >= 0; i--) { const y = list[i]; if (y && y.action === x.action && y.code === x.code && (y.src || '') === x.src && (y.msg || '') === x.msg) { p = y; break; } }
+    if (p) { p.n = (p.n || 1) + 1; p.last = at; p.on = x.on; p.hid = x.hid; }
+    else { if (jsErrNew >= JSERR_NEW_MAX) return; jsErrNew++; list.push(x); }
+    lsSet(ERRLOG_KEY, JSON.stringify(list.slice(-ERRLOG_MAX)));
+  } catch (e) { /* 記録できなくても、画面は止めない */ }
+}
+(function () {
+  const q = window.__kuikiJsErr || [];
+  window.__kuikiJsErrHook = jsErrAdd;
+  q.splice(0).forEach(a => jsErrAdd(a[0], a[1], a[2]));
+  // 開いてから45秒後に一度、送るかを確かめる（起動の途中で止まって、定期の処理（again）が動かないときも届くように・監査 I-2）
+  setTimeout(() => { try { diagMaybeSend().catch(() => {}); } catch (e) { /* 何もしない */ } }, 45000);
+})();
 function errLogText(list) {
   const p2 = n => String(n).padStart(2, '0');
   const when = t => { const d = new Date(t); return isNaN(d) ? String(t) : `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
-  return [`通信の失敗の記録（${list.length}件・${APP_VERSION}・${deviceLabel()}）`, '時刻　何の通信　失敗の種類　かかった時間',
+  return [`通信の失敗・画面の不具合の記録（${list.length}件・${APP_VERSION}・${deviceLabel()}）`, '時刻　何の通信　失敗の種類　かかった時間',
     ...list.slice().reverse().map(x => `${when(x.at)}　${ERRLOG_ACT[x.action] ? ERRLOG_ACT[x.action] + '（' + x.action + '）' : x.action}　${/^http\d+$/.test(x.code) ? '通信のエラー番号' : (ERRLOG_CODE[x.code] || 'そのほか')}（${x.code}）${x.sec ? '　' + x.sec + '秒' : ''}`
       + (x.n > 1 ? `　続けて${x.n}回（最後 ${when(x.last)}）` : '')
-      + (x.on === false ? '　スマホは圏外' : '') + (x.hid ? '　画面は裏' : '') + (x.sample ? `\n　　${x.sample}` : ''))].join('\n');
+      + (x.on === false ? '　スマホは圏外' : '') + (x.hid ? '　画面は裏' : '') + (x.sample ? `\n　　${x.sample}` : '')
+      + (x.src || x.msg ? `\n　　${x.src || ''}${x.src && x.msg ? '　' : ''}${x.msg || ''}` : ''))].join('\n');
 }
 function openErrLog() {
   const list = errLogList();
-  if (!list.length) { toast('まだ記録がありません（通信が失敗したときに残ります）'); return; }
+  if (!list.length) { toast('まだ記録がありません（通信や画面がうまく動かなかったときに残ります）'); return; }
   const txt = errLogText(list);
-  setSheet(headHtml(null, '通信の失敗の記録', 'このスマホで、通信がうまくいかなかったときの記録') + `
+  setSheet(headHtml(null, 'うまく動かなかったときの記録', 'このスマホで、通信や画面がうまく動かなかったときの記録') + `
     <pre class="loadlog">${esc(txt)}</pre>
     ${LIVE ? '<button type="button" class="btn primary block" id="elSend">この記録を区域係に送る</button>' : ''}
     <button type="button" class="btn block" id="elCopy">コピーする</button>
@@ -2163,6 +2237,7 @@ function diagPick(list) {
   return list.filter(x => x && !/^diag_/.test(String(x.action || ''))).slice(-30).map(x => {
     const o = { at: x.at, action: x.action, code: x.code, sec: x.sec, on: x.on !== false, hid: !!x.hid };
     if (x.n > 1) { o.n = x.n; o.last = x.last; }
+    if (/^js/.test(String(x.action || ''))) { if (x.src) o.src = x.src; if (x.msg) o.msg = x.msg; if (x.ver) o.ver = x.ver; } // 画面の不具合だけ（2026.13.205）
     return o;
   });
 }
@@ -2177,19 +2252,21 @@ async function diagPost(list) {
 }
 /* 自動の送信。force：6時間に1回の決まりだけを外す（試験用） */
 async function diagMaybeSend(force) {
-  if (!LIVE || diagBusy || !diagOn() || navigator.onLine === false || Store.authLost || Store.inactive) return;
+  // ログインの前・承認待ち・起動の途中で合いことばがまだないときは送らない（送るとサーバーが auth を返し、このスマホの登録が消えるため・監査 2026-12-13）
+  if (!LIVE || diagBusy || !diagOn() || navigator.onLine === false || Store.authLost || Store.inactive || !Store.token || !Store.data) return;
   if (!force && Date.now() - Number(lsGet(DIAG_TRY_KEY) || 0) < DIAG_EVERY_MS) return;
   let ptr = lsGet(DIAG_SENT_KEY) || '';
   if (!ptr) { lsSet(DIAG_SENT_KEY, new Date().toISOString()); return; } // はじめから「送る」のスマホ：この版を開く前の記録は送らない（ここから数える）
   const L = errLogList().filter(x => !/^diag_/.test(String(x.action || '')) && diagStamp(x) > ptr);
   if (!L.length) return;
-  if (L.some(x => Date.now() - Date.parse(diagStamp(x)) < DIAG_QUIET_MS)) return;
+  // 失敗の直後（2分以内）は送らない。通信の失敗だけに使う（画面の不具合がくり返すと、いつまでも送れないため・監査 I-2）
+  if (L.some(x => !/^js/.test(String(x.action || '')) && Date.now() - Date.parse(diagStamp(x)) < DIAG_QUIET_MS)) return;
   diagBusy = true; lsSet(DIAG_TRY_KEY, String(Date.now()));
   try { await diagPost(L); } catch (e) { /* 次の機会に */ } finally { diagBusy = false; }
 }
 /* 記録の画面から、いまある記録を送る。送れたら 'ok'。だめなら、失敗の種類（unknown_action＝古いサーバー・many＝送りすぎ など） */
 async function diagSendAll() {
-  if (!LIVE) return 'off';
+  if (!LIVE || !Store.token) return 'off';
   if (diagBusy) return 'busy';
   diagBusy = true;
   try { return (await diagPost(errLogList())) ? 'ok' : 'empty'; } catch (e) { return String((e && e.code) || 'error'); } finally { diagBusy = false; }
@@ -2199,9 +2276,9 @@ function diagSetHtml() {
   if (!LIVE) return '';
   const on = diagOn();
   return `<div class="diagset"><h3 class="sub">不具合の記録を送る</h3>
-    <p class="q">通信がうまくいかなかったときの記録を、区域係に送る</p>
-    <div class="seg uiseg" role="group" aria-label="通信がうまくいかなかったときの記録を、区域係に送る"><button type="button" data-diag="off" aria-pressed="${!on}">送らない</button><button type="button" data-diag="on" aria-pressed="${on}">送る</button></div>
-    <p class="diagnote">はじめは「送る」になっています。「送る」のとき、このスマホで通信がうまくいかなかったときの記録が、自動で区域係に届きます。不具合を早く見つけて直すためだけに使います。届くのは、起きた時刻・通信の種類・失敗の種類・かかった秒数・電波の状態・アプリの版・スマホの種類（iPhone など）と、あなたの名前・役割です。住所・訪問の記録・メモは送りません。届いた記録は、90日をすぎたら消します（区域係が取る全体の控えには、そのあともしばらく残ります）。いつでも「送らない」にもどせます。</p>
+    <p class="q">通信や画面がうまく動かなかったときの記録を、区域係に送る</p>
+    <div class="seg uiseg" role="group" aria-label="通信や画面がうまく動かなかったときの記録を、区域係に送る"><button type="button" data-diag="off" aria-pressed="${!on}">送らない</button><button type="button" data-diag="on" aria-pressed="${on}">送る</button></div>
+    <p class="diagnote">はじめは「送る」になっています。「送る」のとき、このスマホで通信や画面がうまく動かなかったときの記録が、自動で区域係に届きます。不具合を早く見つけて直すためだけに使います。届くのは、起きた時刻・通信の種類・失敗の種類・かかった秒数・電波の状態・アプリの版・スマホの種類（iPhone など）・画面の不具合のときはプログラムの場所とエラーの文（英数字だけ。日本語の文字や長い数字は伏せます）と、あなたの名前・役割です。住所・訪問の記録・メモは送りません。届いた記録は、90日をすぎたら消します（区域係が取る全体の控えには、そのあともしばらく残ります）。いつでも「送らない」にもどせます。</p>
     <div class="row"><button type="button" class="btn small" id="diagSee">このスマホの記録を見る</button></div></div>`;
 }
 /* 最新の変更を取りに行く */
@@ -3081,6 +3158,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.205', items: [ // 起動時のお知らせには出さない（見た目も使い方も変わらない。不具合を早く直すための内部の改善）
+    ['設', '画面がうまく動かなかったとき（プログラムのエラー）の記録も、通信の失敗と同じように、区域係に自動で届くようにしました。届くのは、エラーの種類・プログラムの場所・英数字だけのエラーの文などです（日本語の文字や長い数字は伏せます。住所・訪問の記録・メモは送りません）。歯車の設定の「不具合の記録を送る」で「送らない」にすれば、今までどおり送りません。']
+  ] },
   { v: '2026.13.204', items: [ // 起動時のお知らせには出さない（不具合の直し）
     ['集', '集合住宅で部屋の名前をちがう階の番号に直しても、部屋は元の階のままにしました。たとえば2階の部屋を「101」と呼ぶ建物で、201 を 101 に直しても、2階に出ます（前は1階に動いていました）。その階の「＋」で足す部屋も、その呼び方（104 など）になります。']
   ] },
@@ -17997,11 +18077,12 @@ async function init() {
     // ほかの人の記録を取りに行く間隔：一緒に回っている間は約7秒、区域カード・地図を見ている間は約20秒、そのほかは約45秒
     const again = () => {
       if (document.hidden || Store.inactive || checkExpiry() || Store.authLost) return;
+      // 通信の失敗・画面の不具合の記録を送る（「送る」のスマホだけ・6時間に1回まで）。ほかの処理が止まっても送れるように、いちばん先に（2026.13.205・監査 I-2）
+      if (Date.now() - diagCheckAt > 60000) { diagCheckAt = Date.now(); diagMaybeSend().catch(() => {}); }
       fetchDevices(false); // 区域係のとき、スマホの申し込みを確かめる（間隔は devFast のところ）
       updateSyncAge();
       if (Store.queue.length) { if (!flushing) flush(); return; }
       MemoSync.tick(); // 再訪問メモを、同じ人のほかの端末と合わせる（送っていない変更を送り終えてから）
-      if (Date.now() - diagCheckAt > 60000) { diagCheckAt = Date.now(); diagMaybeSend(); } // 通信の失敗の記録を送る（「送る」をえらんだスマホだけ・6時間に1回まで）
       if (Date.now() >= nextPollAt) {
         schedulePoll(); // 返事を待つ間に、もう一度取りに行かないように先に次の時刻を決める
         refresh(true).then(() => { pollFail = 0; }).catch(() => { pollFail = Math.min(3, pollFail + 1); }).then(schedulePoll);
