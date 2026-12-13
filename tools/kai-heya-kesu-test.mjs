@@ -130,6 +130,48 @@ const btns = (pg) => pg.$$eval('[data-bclr]', xs => xs.map(x => x.dataset.bclr +
   const s15 = await pg.evaluate(() => JSON.stringify(seqFloorGroups({ id: 'x', units: ['201', '601'] }).map(([g, us]) => g + ':' + us.length)));
   ok(s15 === '["6階:1","3〜5階:0","2階:1","1階:0"]', 'KK-30 部屋のない階が続くときはまとめる：' + s15);
   if (SHOT) { await seqOf(['201', '202', '203', '301', '302', '303']); await pg.screenshot({ path: SHOT + '-seq.png' }); }
+  // KK-31〜：「− N階を減らす」（2026.13.203）
+  const hd = await mk(pg, ['101', '102', '201', '202', '301', '302']);
+  await pg.evaluate(h => openBuilding(h), hd); await pg.waitForTimeout(300);
+  const dbt = await pg.$$eval('[data-bdropfl]', xs => xs.map(x => x.textContent));
+  ok(dbt.join() === '− 3階を減らす', 'KK-31 「− 3階を減らす」が出る ' + JSON.stringify(dbt));
+  if (SHOT) await pg.screenshot({ path: SHOT + '-genzou.png' });
+  await pg.evaluate(() => { window.__askAns = false; }); await pg.click('[data-bdropfl]'); await pg.waitForTimeout(300);
+  ok((await U(pg, hd)).length === 6, 'KK-32 やめるなら何も変わらない');
+  const ad = await pg.evaluate(() => window.__asks.slice(-1)[0]);
+  ok(ad.title === '3階を減らしますか？' && ad.body === '3階と、その階の2部屋を消して、2階建てにします。' && ad.ok === '階を減らす', 'KK-33 確認の文 ' + JSON.stringify(ad));
+  await pg.evaluate(() => { window.__askAns = true; }); await pg.click('[data-bdropfl]'); await pg.waitForTimeout(400);
+  const ud = await U(pg, hd), rd = await pg.$$eval('.brow .bfl', xs => xs.map(x => x.textContent));
+  ok(!ud.includes('301') && !ud.includes('302') && ud.length === 4 && rd.join() === '2階,1階', 'KK-34 3階が部屋ごとなくなる ' + JSON.stringify({ ud, rd }));
+  ok((await pg.evaluate(() => window.__toasts.slice(-1)[0])) === '3階を減らしました', 'KK-35 お知らせ');
+  ok(/2階建て/.test(await pg.$eval('#sheet', x => x.textContent)), 'KK-36 見出しが2階建て');
+  await pg.evaluate(() => window.__undo()); await pg.waitForTimeout(400);
+  ok((await U(pg, hd)).length === 6, 'KK-37 取り消すでもどる');
+  // 1つの階しかない建物・下が部屋のない階だけの建物には出さない
+  const h1 = await mk(pg, ['201', '202']);
+  await pg.evaluate(h => openBuilding(h), h1); await pg.waitForTimeout(300);
+  ok((await pg.$$('[data-bdropfl]')).length === 0, 'KK-38 下に部屋のある階がない建物には出さない（1階は部屋なし）');
+  // 下に部屋のない階をはさむとき：3階を減らすと1階建て（2階の部屋なしも消える）と確認に出す
+  const hg = await mk(pg, ['101', '301']);
+  await pg.evaluate(h => openBuilding(h), hg); await pg.waitForTimeout(300);
+  await pg.click('[data-bdropfl]'); await pg.waitForTimeout(400);
+  const ag = await pg.evaluate(() => window.__asks.slice(-1)[0]);
+  ok(/1階建てにします/.test(ag.body) && JSON.stringify(await U(pg, hg)) === '["101"]', 'KK-39 部屋のない階をはさむとき ' + ag.body);
+  // 記録のある部屋の階：ふつうの人は減らせない
+  const hr = await mk(pg, ['101', '201']);
+  await pg.evaluate(h => saveVisit(h, '201', 'away', {}, true), hr); await pg.waitForTimeout(200);
+  const rl = await pg.evaluate(() => { const m = me(); const r = { role: m.role, mgr: m.mgr }; m.role = 'user'; m.mgr = false; return r; });
+  await pg.evaluate(h => openBuilding(h), hr); await pg.waitForTimeout(300);
+  await pg.click('[data-bdropfl]'); await pg.waitForTimeout(300);
+  ok((await U(pg, hr)).includes('201') && /区域係だけ/.test(await pg.evaluate(() => window.__toasts.slice(-1)[0])), 'KK-40 記録のある階はふつうの人は減らせない');
+  await pg.evaluate(r => { const m = me(); m.role = r.role; m.mgr = r.mgr; }, rl);
+  // KK-41：棟が分かれている建物では「N階建て」を確認に出さない（監査 I-1）
+  const hab = await mk(pg, ['A101', 'A201', 'A301', 'B101', 'B201']);
+  await pg.evaluate(h => openBuilding(h), hab); await pg.waitForTimeout(300);
+  await pg.evaluate(() => { window.__askAns = false; }); await pg.click('[data-bdropfl="B|2"]'); await pg.waitForTimeout(300);
+  const ab = await pg.evaluate(() => window.__asks.slice(-1)[0]);
+  ok(ab.body === '2階と、その階の1部屋を消します。', 'KK-41 棟のある建物の確認 ' + ab.body);
+  await pg.evaluate(() => { window.__askAns = true; });
   ok(!errs.length, 'KK-15 エラーなし ' + errs.slice(0, 2).join(' | '));
   await ctx.close();
 }

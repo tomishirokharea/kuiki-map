@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.202';
+var APP_JS_VER = '2026.13.203';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3081,6 +3081,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.203', items: [ // 起動時のお知らせには出さない（建物の編集にボタンを1つ足しただけ）
+    ['集', '集合住宅の編集で、「＋ 上に階を足す」のとなりに「− 3階を減らす」のようなボタンを置きました。いちばん上の階を、部屋ごとなくします。消したあとも「取り消す」でもどせます。記録のある部屋がある階は、区域係だけが減らせます。']
+  ] },
   { v: '2026.13.202', items: [ // 起動時のお知らせには出さない（小さな直し）
     ['集', '集合住宅の「続けて入力」で、部屋のない階（1階が駐車場や店の建物など）も「1階　部屋なし」のように出して、建物の階がわかるようにしました。']
   ] },
@@ -7183,7 +7186,9 @@ function openBuilding(hid, startSel) {
     let grid = '';
     lay.groups.forEach(g => {
       if (lay.groups.length > 1 || g.pre) grid += `<p class="ugrp">${esc(g.pre || '棟の名前なし')}</p>`;
-      grid += `<button type="button" class="btn block baddfl" data-bfl="${esc(g.pre)}">＋ 上に階を足す（${g.rows[0].fl + 1}階）</button>`;
+      // 「上に階を足す」のとなりに「上の階を減らす」。下に部屋のある階が残るときだけ出す（R A さん・2026-12-13・2026.13.203）
+      const canDrop = g.rows.slice(1).some(r => r.units.length);
+      grid += `<div class="bflrow"><button type="button" class="btn block baddfl" data-bfl="${esc(g.pre)}">＋ 上に階を足す（${g.rows[0].fl + 1}階）</button>${canDrop ? `<button type="button" class="btn bdropfl" data-bdropfl="${esc(g.pre)}|${g.rows[0].fl}">− ${g.rows[0].fl}階を減らす</button>` : ''}</div>`;
       grid += g.rows.map(r => rowHtml(g, r)).join('');
     });
     if (lay.other.length) {
@@ -7196,7 +7201,7 @@ function openBuilding(hid, startSel) {
       ${h.units.length ? '<button class="btn block bback" id="seqStart">← 続けて入力にもどる</button>' : ''}
       ${frames || !h.units.length ? `<button class="btn primary block" data-aptedit="${esc(h.id)}">部屋番号を入れる（階ごとにまとめて）</button>` : ''}
       <div class="bgrid">${grid || '<p class="muted">部屋がまだありません。</p>'}</div>
-      <p class="hint">「＋」で次の番号の部屋を足します。「−」で、その階の部屋をぜんぶ消します（階は残ります）。部屋をタップすると、名前を直したり消したりできます。<span class="recdot" aria-hidden="true"></span>は記録のある部屋です。</p>
+      <p class="hint">「＋」で次の番号の部屋を足します。「−」で、その階の部屋をぜんぶ消します（階は残ります）。階そのものは「− N階を減らす」で減らせます。部屋をタップすると、名前を直したり消したりできます。<span class="recdot" aria-hidden="true"></span>は記録のある部屋です。</p>
       <div class="aw-add"><input type="text" id="bAdd" placeholder="名前で足す（例：管理人室　305）" aria-label="名前で部屋を足す"><button class="btn small" id="bAddOk">足す</button></div>
 
       <p class="q">建物のこと</p>
@@ -7239,22 +7244,39 @@ function openBuilding(hid, startSel) {
       });
     });
     // 「−」：その階の部屋をぜんぶ消して、部屋のない階にする（R A さん・2026-12-13・2026.13.201）
-    $$('[data-bclr]', S).forEach(x => x.onclick = async () => {
+    // 「− N階を減らす」：いちばん上の階を、部屋ごとなくす（2026.13.203）。記録・権限・確認・取り消すは「−」と同じ
+    const floorDel = async (pre, fl, whole) => {
       if (simpleBlock('部屋を削除')) return;
       const h2 = houseById(hid); if (!h2) return;
-      const [pre, f] = x.dataset.bclr.split('|'), fl = +f, l2 = bldLayout(h2);
+      const l2 = bldLayout(h2);
       const g = l2.groups.find(y => y.pre === pre), row = g && g.rows.find(r => r.fl === fl);
-      const us = g && row ? rowRooms(g, row) : [];
+      if (whole && (!g || g.rows[0].fl !== fl || !g.rows.slice(1).some(r => r.units.length))) return;
+      const us = !g || !row ? [] : whole ? row.units.slice() : rowRooms(g, row);
       if (!us.length) return;
       const recs = us.filter(u => unitHasRec(hid, u));
       if (recs.length && !isMgr()) { toast(`${fl}階には記録のある部屋があります。記録のある部屋は、区域係だけが消せます`); return; }
       if (isMgr() && !isAdmin() && us.some(u => dncSkip(K(hid, u)))) { toast('訪問しない印のある部屋は、区域係だけが消せます'); return; }
       const n = us.reduce((a, u) => a + visitsOf(K(hid, u)).length, 0), dn = us.some(u => D().dnc[K(hid, u)] && !dncSkip(K(hid, u)));
       const nr = us.filter(u => !B_FRAME.test(u)).length; // 部屋の名前は画面に見えているので、数だけ出す（訳しやすいように）
-      const body = `${fl}階の${nr ? `${nr}部屋` : '「部屋はまだ」の枠'}を消して、${fl}階は部屋のない階にします。${n ? `記録${n}件も見えなくなります。` : ''}${dn ? '拒否は、場所だけの印として残します。' : ''}`;
-      if (!await ask(body, { title: `${fl}階の部屋をぜんぶ消しますか？`, body, ok: '部屋を消す', danger: true })) return;
+      const tail = `${n ? `記録${n}件も見えなくなります。` : ''}${dn ? '拒否は、場所だけの印として残します。' : ''}`;
+      if (whole) {
+        // 下の部屋のない階も、上の階としてはなくなる（例：3階を減らすと、部屋のない2階も消えて1階建てになる）
+        const nt = Math.max(...g.rows.filter(r => r.fl !== fl && r.units.length).map(r => r.fl));
+        // 棟が分かれている建物では「N階建て」は建物ぜんたいと合わないので出さない（監査 I-1）
+        const what = `${fl}階と、その階の${nr ? `${nr}部屋` : '「部屋はまだ」の枠'}を消`;
+        const body = l2.groups.length > 1 || g.pre ? `${what}します。${tail}` : `${what}して、${nt}階建てにします。${tail}`;
+        if (!await ask(body, { title: `${fl}階を減らしますか？`, body, ok: '階を減らす', danger: true })) return;
+      } else {
+        const body = `${fl}階の${nr ? `${nr}部屋` : '「部屋はまだ」の枠'}を消して、${fl}階は部屋のない階にします。${tail}`;
+        if (!await ask(body, { title: `${fl}階の部屋をぜんぶ消しますか？`, body, ok: '部屋を消す', danger: true })) return;
+      }
       st.sel = null;
-      save(`${fl}階の部屋を消しました`, h => dropUnitData(h, us.filter(u => h.units.includes(u)))); // いつも最新の家で消す
+      save(whole ? `${fl}階を減らしました` : `${fl}階の部屋を消しました`, h => dropUnitData(h, us.filter(u => h.units.includes(u)))); // いつも最新の家で消す
+    };
+    $$('[data-bclr]', S).forEach(x => x.onclick = () => { const [pre, f] = x.dataset.bclr.split('|'); floorDel(pre, +f, false); });
+    $$('[data-bdropfl]', S).forEach(x => x.onclick = () => {
+      const h2 = houseById(hid); if (!h2) return;
+      const [pre, f] = x.dataset.bdropfl.split('|'); floorDel(pre, +f, true); // 押したときの階で（そのあいだに上に階が足されていたら何もしない・監査 M-1）
     });
     $$('[data-bfl]', S).forEach(x => x.onclick = () => {
       if (simpleBlock('部屋を追加')) return;
