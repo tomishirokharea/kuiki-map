@@ -172,6 +172,46 @@ const btns = (pg) => pg.$$eval('[data-bclr]', xs => xs.map(x => x.dataset.bclr +
   const ab = await pg.evaluate(() => window.__asks.slice(-1)[0]);
   ok(ab.body === '2階と、その階の1部屋を消します。', 'KK-41 棟のある建物の確認 ' + ab.body);
   await pg.evaluate(() => { window.__askAns = true; });
+  // KK-42〜：R A さんの手順（2026-12-13）：1階の部屋を「−」で消す → 2階の 201〜203 を 101〜103 に名前を直す → 2階のまま
+  const hn = await mk(pg, ['101', '102', '103', '201', '202', '203']);
+  await pg.evaluate(h => openBuilding(h), hn); await pg.waitForTimeout(300);
+  await pg.click('[data-bclr="|1"]'); await pg.waitForTimeout(400);
+  for (const [from, to] of [['201', '101'], ['202', '102'], ['203', '103']]) {
+    await pg.click(`[data-bt="${from}"]`); await pg.waitForTimeout(200);
+    await pg.click('#bRenGo'); await pg.waitForTimeout(200);
+    await pg.fill('#bRen', to); await pg.click('#bRenOk'); await pg.waitForTimeout(400);
+  }
+  const rowsN = await pg.$$eval('.brow', xs => xs.map(x => x.querySelector('.bfl').textContent + ':' + [...x.querySelectorAll('[data-bt]')].map(b => b.textContent).join('/')));
+  ok(rowsN.join(' ') === '2階:101/102/103 1階:', 'KK-42 名前を 101〜103 に直しても2階のまま、1階は部屋なし ' + JSON.stringify(rowsN));
+  ok(/2階建て/.test(await pg.$eval('#sheet', x => x.textContent)), 'KK-43 2階建てのまま');
+  // 2階の「＋」は 104（データの番号は 204）
+  await pg.click('[data-badd="|2"]'); await pg.waitForTimeout(400);
+  const ul = await pg.evaluate(h => ({ units: houseById(h).units, ul: houseById(h).ul }), hn);
+  ok(ul.units.includes('204') && ul.ul['204'] === '104', 'KK-44 2階の「＋」は「104」（2階に出る） ' + JSON.stringify(ul));
+  // 上に階を足す：3階は 201〜204 と呼ぶ
+  await pg.click('[data-bfl=""]'); await pg.waitForTimeout(400);
+  const rows3 = await pg.$$eval('.brow', xs => xs.map(x => x.querySelector('.bfl').textContent + ':' + [...x.querySelectorAll('[data-bt]')].map(b => b.textContent).join('/')));
+  ok(rows3[0] === '3階:301/302/303/304' && rows3[1] === '2階:101/102/103/104', 'KK-45 上に階を足す：201 はほかの部屋の元の番号なので 301〜（2階はそのまま） ' + JSON.stringify(rows3));
+  // 続けて入力でも2階の見出しの下に 101〜
+  await pg.evaluate(h => openAptSeq(h), hn); await pg.waitForTimeout(300);
+  const sq = await pg.$$eval('#sheet .ustrips > *', xs => xs.map(x => x.textContent.replace(/\s+/g, '')).join(' '));
+  ok(/^3階 301302303304 2階 101102103104 1階 部屋なし$/.test(sq), 'KK-46 続けて入力：' + sq);
+  // KK-47：同じ階の中での呼び方の変更（東-201・2A）は今までどおり、名前の形で足す（監査 I-1）
+  const fmtCase = async (units, ul, row) => { const hx = await mk(pg, units, { ul }); return pg.evaluate(([h, row]) => { const hh = houseById(h), g = bldLayout(hh).groups[0], r = g.rows.find(x => x.fl === row);
+    return { pre: g.pre, next: nextUnitName(hh, g, r), up: nextFloorUnits(hh, g) }; }, [hx, row]); };
+  const e1 = await fmtCase(['201', '202'], { 201: '東-201', 202: '東-202' }, 2);
+  ok(e1.next.name === '東-203' && e1.next.key === '東-203' && e1.up.map(x => x.name).join() === '東-301,東-302', 'KK-47a 東-201 の呼び方 ' + JSON.stringify(e1));
+  const e2 = await fmtCase(['201', '202'], { 201: '2A', 202: '2B' }, 2);
+  ok(e2.next.name === '2C' && e2.up.map(x => x.name).join() === '3A,3B', 'KK-47b 2A の呼び方 ' + JSON.stringify(e2));
+  await mk(pg, ['101', '102'], { ul: { 101: 'A-1', 102: 'A-2' } });
+  const e3o = await pg.evaluate(() => { const h = D().houses[D().houses.length - 1]; return bldLayout(h).other.length; });
+  ok(e3o === 2, 'KK-47d A-1 は「そのほか」 ' + e3o);
+  // KK-48：101・102 を 201・202 と呼ぶ建物でも「上に階を足す」で足せる（再監査 I-1）
+  const e4 = await fmtCase(['101', '102'], { 101: '201', 102: '202' }, 1);
+  ok(e4.up.length === 2 && e4.up.every(x => !['101', '102', '201', '202'].includes(x.key)), 'KK-48 上に階を足す ' + JSON.stringify(e4.up));
+  // KK-49：1部屋だけ別の階の番号に直した階の「上に階を足す」は、元の番号で（再監査 M-1）
+  const e5 = await fmtCase(['201', '202', '203'], { 201: '105' }, 2);
+  ok(e5.up.map(x => x.name).join() === '301,302,303', 'KK-49 ' + JSON.stringify(e5.up));
   ok(!errs.length, 'KK-15 エラーなし ' + errs.slice(0, 2).join(' | '));
   await ctx.close();
 }
