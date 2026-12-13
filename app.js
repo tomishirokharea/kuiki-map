@@ -1531,12 +1531,17 @@ function jsErrClean(s) {
     .replace(/^Uncaught\s+(\(in promise\)\s*)?/, '')
     .replace(/(https?:|blob:|file:|data:)[^\s'"()]*/g, 'URL')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, 'MAIL')
+    .replace(/"[^"]*"/g, '"_"') // JSON などの読もうとした中身（"…" の中）は伏せる（監査 I-3）
+    .replace(/\d+(?:[-‐ー－−.\s]\d+)+/g, '#') // 区切った数字（電話番号・番地）
+    .replace(/\d{4,}/g, '#')
     .replace(/[^A-Za-z0-9 _.,:;()'"\[\]{}<>=!?\/#+*&%$|~^`-]+/g, '?')
-    .replace(/\d{5,}/g, '#')
     .replace(/\s+/g, ' ').trim().slice(0, 120);
 }
 function jsErrOwn(u) {
   try { const x = new URL(String(u), location.href); return x.origin === location.origin ? x.pathname.split('/').pop() : ''; } catch (e) { return ''; }
+}
+function jsErrSameSite(u) {
+  try { return new URL(String(u), location.href).origin === location.origin; } catch (e) { return false; }
 }
 function jsErrSrc(file, line, col, stack) {
   let f = file ? jsErrOwn(file) : '', l = Number(line) || 0, c = Number(col) || 0;
@@ -1553,12 +1558,15 @@ function jsErrAdd(kind, d, t) {
     if (++jsErrCalls > JSERR_CALL_MAX) return;
     d = d || {};
     const err = d.err;
-    if (kind === 'js_promise' && err && typeof err === 'object' && (err.code || err.name === 'AbortError')) return;
+    // 通信の失敗（api が投げる。code が文字）は通信の記録に入っているので数えない。IndexedDB などの DOMException（code は数字）は数える（監査 I-1）
+    if (kind === 'js_promise' && err && typeof err === 'object' && (typeof err.code === 'string' || err.name === 'AbortError')) return;
     let raw = d.m != null && d.m !== '' ? String(d.m) : '', name = '';
     if (err && typeof err === 'object') { name = String(err.name || ''); if (!raw) raw = String(err.message || ''); }
     else if (kind === 'js_promise') raw = typeof err === 'string' ? err : 'non-error ' + typeof err;
     if (/新しい版を読み込み直します/.test(raw)) return;
     if (/^Script error\.?$/.test(raw.trim()) && !d.f) return;
+    if (/ResizeObserver loop/.test(raw)) return; // ブラウザの決まった警告（不具合ではない）
+    if (d.f && !jsErrSameSite(d.f)) return; // ほかのサイト・ブラウザの拡張のファイルで起きたもの（監査 M-7）
     if (!raw && !name) return;
     const nm = name || ((/^(?:Uncaught\s+)?([A-Z][A-Za-z]*Error)\b/.exec(raw) || [])[1]) || (kind === 'js_promise' ? 'reject' : 'error');
     const code = nm.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 30) || 'error';
@@ -2248,7 +2256,8 @@ async function diagMaybeSend(force) {
   if (!ptr) { lsSet(DIAG_SENT_KEY, new Date().toISOString()); return; } // はじめから「送る」のスマホ：この版を開く前の記録は送らない（ここから数える）
   const L = errLogList().filter(x => !/^diag_/.test(String(x.action || '')) && diagStamp(x) > ptr);
   if (!L.length) return;
-  if (L.some(x => Date.now() - Date.parse(diagStamp(x)) < DIAG_QUIET_MS)) return;
+  // 失敗の直後（2分以内）は送らない。通信の失敗だけに使う（画面の不具合がくり返すと、いつまでも送れないため・監査 I-2）
+  if (L.some(x => !/^js/.test(String(x.action || '')) && Date.now() - Date.parse(diagStamp(x)) < DIAG_QUIET_MS)) return;
   diagBusy = true; lsSet(DIAG_TRY_KEY, String(Date.now()));
   try { await diagPost(L); } catch (e) { /* 次の機会に */ } finally { diagBusy = false; }
 }
@@ -18065,11 +18074,12 @@ async function init() {
     // ほかの人の記録を取りに行く間隔：一緒に回っている間は約7秒、区域カード・地図を見ている間は約20秒、そのほかは約45秒
     const again = () => {
       if (document.hidden || Store.inactive || checkExpiry() || Store.authLost) return;
+      // 通信の失敗・画面の不具合の記録を送る（「送る」のスマホだけ・6時間に1回まで）。ほかの処理が止まっても送れるように、いちばん先に（2026.13.205・監査 I-2）
+      if (Date.now() - diagCheckAt > 60000) { diagCheckAt = Date.now(); diagMaybeSend().catch(() => {}); }
       fetchDevices(false); // 区域係のとき、スマホの申し込みを確かめる（間隔は devFast のところ）
       updateSyncAge();
       if (Store.queue.length) { if (!flushing) flush(); return; }
       MemoSync.tick(); // 再訪問メモを、同じ人のほかの端末と合わせる（送っていない変更を送り終えてから）
-      if (Date.now() - diagCheckAt > 60000) { diagCheckAt = Date.now(); diagMaybeSend(); } // 通信の失敗の記録を送る（「送る」をえらんだスマホだけ・6時間に1回まで）
       if (Date.now() >= nextPollAt) {
         schedulePoll(); // 返事を待つ間に、もう一度取りに行かないように先に次の時刻を決める
         refresh(true).then(() => { pollFail = 0; }).catch(() => { pollFail = Math.min(3, pollFail + 1); }).then(schedulePoll);
