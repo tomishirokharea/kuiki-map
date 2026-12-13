@@ -114,6 +114,22 @@ const btns = (pg) => pg.$$eval('[data-bclr]', xs => xs.map(x => x.dataset.bclr +
     const got = JSON.stringify((await btns(pg)).map(x => x.split('|').slice(0, 2).join('|')));
     ok(got === want, 'KK-24 ' + us.join(',') + ' の「−」：' + got);
   }
+  // KK-25：続けて入力でも、部屋のない1階を「部屋なし」で出す（2026.13.202）
+  const seqOf = async (us) => { const hx = await mk(pg, us); await pg.evaluate(h => openAptSeq(h), hx); await pg.waitForTimeout(300);
+    return pg.$$eval('#sheet .ustrips > *', xs => xs.map(x => x.classList.contains('ugrp') ? x.textContent : x.classList.contains('ufnone') ? '[' + x.textContent + ']' : '(' + x.children.length + ')').join(' ')); };
+  const s16 = await seqOf(['201', '202', '203', '204', '301', '302', '303', '304', '401', '402', '403', '404', '501', '502', '503', '504']);
+  ok(s16 === '5階 (4) 4階 (4) 3階 (4) 2階 (4) 1階 [部屋なし]', 'KK-25 16部屋・2階からの建物：' + s16);
+  const s4 = await seqOf(['201', '202', '301', '302']);
+  ok(s4 === '3階 (2) 2階 (2) 1階 [部屋なし]', 'KK-26 部屋が少なくても部屋のない階があれば階ごとに：' + s4);
+  const s3 = await seqOf(['101', '102', '201']);
+  ok(s3 === '', 'KK-27 部屋のない階がない小さな建物は今までどおり分けない：' + JSON.stringify(s3));
+  const s12 = await seqOf(['1201', '1202', '1301']);
+  ok(s12 === '', 'KK-28 12階からの建物は空の階を足さない：' + JSON.stringify(s12));
+  const s0 = await pg.evaluate(() => JSON.stringify(seqFloorGroups({ id: 'x', units: ['001', '301'] })));
+  ok(s0 === '[]', 'KK-29 0階の部屋（001）がある建物は今までどおり（部屋が消えない）：' + s0);
+  const s15 = await pg.evaluate(() => JSON.stringify(seqFloorGroups({ id: 'x', units: ['201', '601'] }).map(([g, us]) => g + ':' + us.length)));
+  ok(s15 === '["6階:1","3〜5階:0","2階:1","1階:0"]', 'KK-30 部屋のない階が続くときはまとめる：' + s15);
+  if (SHOT) { await seqOf(['201', '202', '203', '301', '302', '303']); await pg.screenshot({ path: SHOT + '-seq.png' }); }
   ok(!errs.length, 'KK-15 エラーなし ' + errs.slice(0, 2).join(' | '));
   await ctx.close();
 }

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.201';
+var APP_JS_VER = '2026.13.202';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3081,6 +3081,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.202', items: [ // 起動時のお知らせには出さない（小さな直し）
+    ['集', '集合住宅の「続けて入力」で、部屋のない階（1階が駐車場や店の建物など）も「1階　部屋なし」のように出して、建物の階がわかるようにしました。']
+  ] },
   { v: '2026.13.201', items: [ // 起動時のお知らせには出さない（建物の編集にボタンを1つ足しただけ）
     ['集', '集合住宅の編集で、各階の「＋」のとなりに「−」を置きました。押すと、その階の部屋をぜんぶ消して、部屋のない階として残します（1階が駐車場や店の建物など）。部屋が3階までにある建物は、部屋のない階も1階から並べて出します。消したあとも「取り消す」でもどせます。記録のある部屋がある階は、区域係だけが消せます。']
   ] },
@@ -7444,10 +7447,11 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !inRound || visitedSince(K(hid, u), since) ? (s0 === 'away' && metFrom(K(hid, u), inRound ? since : periodStart(h)) ? 'met' : s0) : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u), g = UST_GLYPH[s];
       return `<button class="uchip st-${s}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}</button>`;
     };
-    const groups = h.units.length > 10 ? unitGroups(h) : [];
+    // 部屋のない階（1階が駐車場など）も「部屋なし」として出す。建物の編集と同じく、部屋が3階までにあれば1階から（2026.13.202）
+    const groups = seqFloorGroups(h);
     if (mine) b += `<div class="notice minepart"><b>あなたの範囲：${esc(roomsText(h, h.units.filter(isMine)))}</b><br><span class="mk"></span>緑のわくの部屋を回ります。うすい部屋は、ほかの人の範囲です。</div>`;
     b += groups.length > 1
-      ? `<div class="ustrips">${groups.map(([g, us]) => `<p class="ugrp">${esc(g || 'そのほか')}</p><div class="unitstrip">${us.map(chip).join('')}</div>`).join('')}</div>`
+      ? `<div class="ustrips">${groups.map(([g, us]) => `<p class="ugrp">${esc(g || 'そのほか')}</p>${us.length ? `<div class="unitstrip">${us.map(chip).join('')}</div>` : '<p class="muted ufnone">部屋なし</p>'}`).join('')}</div>`
       : `<div class="unitstrip">${h.units.map(chip).join('')}</div>`;
     b += banNotice(h) + bldMemoHtml(h);
     if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx]); // 注意（！）
@@ -7636,6 +7640,21 @@ function bindNaming(f, repaint) {
 }
 
 /* ---------- 部屋の名前を直す（記録はそのまま） ---------- */
+/* 続けて入力の部屋の並び：部屋が多い建物（10部屋より多い）は階・棟ごとに分ける。
+   階で分けられる建物に部屋のない階があれば、その階も [「N階」, []] で入れて、部屋が少なくても階ごとに分ける
+   （1階が駐車場の建物など。建物の編集の bldLayout と同じく、部屋のいちばん下が3階までなら1階から・2026.13.202） */
+function seqFloorGroups(h) {
+  const list = unitGroups(h);
+  const fls = list.every(([k]) => /^\d+階$/.test(k)) ? list.map(([k]) => parseInt(k, 10)) : [];
+  if (!fls.length || fls.includes(0)) return h.units.length > 10 ? list : []; // 「001」など0階の部屋がある建物は今までどおり（監査 I-1）
+  const mn = Math.min(...fls), hi = Math.max(...fls), lo = mn <= 3 ? 1 : mn, have = new Set(fls), out = [];
+  for (let f = hi; f >= lo; f--) {
+    if (have.has(f)) { out.push(list.find(([k]) => parseInt(k, 10) === f)); continue; }
+    const last = out[out.length - 1]; // 部屋のない階が続くときは「2〜5階」とまとめる（長く並ばないように・監査 M-3）
+    if (last && !last[1].length) last[0] = `${f}〜${parseInt(last[0].split('〜').pop(), 10)}階`; else out.push([`${f}階`, []]);
+  }
+  return h.units.length > 10 || out.length > list.length ? (out.length > 1 ? out : []) : [];
+}
 function unitGroups(h) {
   const g = new Map();
   h.units.forEach(u => {
