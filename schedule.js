@@ -1449,6 +1449,12 @@ button.ktag{cursor:pointer}
     // 3 家の削除の申請（記録も消えるので、ここでは決めない）
     const dn = delReqs().length;
     if (dn && typeof delReqHtml === 'function') row('#B3261E', `家の削除の申請　${dn}件`, '申請した人に確認してから、「削除する」か「見送る」を選びます', check('del'), { key: 'del', html: delReqHtml() });
+    // 3b 拒否の申し出（2026-12-15）：だれが・どの家かを出す。申し出た人に確かめてから、拒否にする／しないを決める
+    const an = typeof dncAsks === 'function' ? dncAsks().length : 0;
+    if (an && typeof dncAskHtml === 'function') { // 見出しの下に、はじめの2件の「だれが・どの区域か」（監査 M3）
+      const top = dncAsks().sort((a, b) => (a.at < b.at ? -1 : 1)).slice(0, 2).map(r => { const h = houseById(r.houseId), t = terrById(h ? h.terrId : r.terrId); return `${esc(uname(r.by))}さん（${t ? `区域${esc(t.no)}` : '区域なし'}）`; });
+      row('#C62828', `拒否の申し出　${an}件`, `${top.join('、')}${an > 2 ? `　ほか${an - 2}件` : ''}。申し出た人に確かめてから、「拒否にする」か「拒否にしない」を選びます`, check('dncask'), { key: 'dncask', html: dncAskHtml() });
+    }
     // 4 自分で受け取られた区域（その場で確認できる）
     D().territories.filter(t => t.holder && t.selfTakenAt && t.selfSeen === false).forEach(t => {
       row('#00796B', `${esc(uname(t.holder))}さんが、区域${esc(t.no)}を自分で受け取りました`, `${fmtDay(t.selfTakenAt)}に受け取り（今 ${heldCount(t.holder)}枚）`,
@@ -2812,6 +2818,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       if (!r.decidedBy || r.decidedBy === mine || !(Date.parse(r.decidedAt) > since)) return;
       const t = r.terrId ? terrById(r.terrId) : null;
       const what = r.type === 'delHouse' ? `家の削除の申請を${r.status === 'approved' ? '受け付けました' : '見送りました'}`
+        : r.type === 'dnc' ? `${esc(uname(r.by))}さんの拒否の申し出を${r.status === 'approved' ? '拒否にしました' : r.status === 'closed' ? '閉じました' : '拒否にしないことにしました'}`
         : r.status === 'approved' ? `${esc(uname(r.by))}さんに${t ? `区域${esc(t.no)}を` : '区域を'}貸し出しました` : `${esc(uname(r.by))}さんの申し込みを見送りました`;
       list.push({ at: r.decidedAt, html: `${esc(uname(r.decidedBy))}さんが、${what}` });
     });
@@ -2843,6 +2850,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       await fn(r);
     } finally { decideBusy = false; }
   }
+  window.decideReq = decide; // 拒否の申し出（app.js の decideDncAsk）も、同じ確かめで決める（2026-12-15）
   window.approveReq = function (id, tid0) {
     const sel = document.querySelector(`[data-treq="${CSS.escape(String(id))}"]`);
     const tid = tid0 || (sel ? sel.value : '');

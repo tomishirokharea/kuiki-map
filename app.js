@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.205';
+var APP_JS_VER = '2026.13.206';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -202,9 +202,19 @@ function interestChoicesHtml() {
 }
 /* 拒否の確認：まちがえて押しても戻れるようにする */
 function refuseStepHtml(isUnit) {
+  if (dncAskOn()) return refuseAskStepHtml(isUnit);
   return `<div class="refhead"><i class="pin st-dnc">拒</i><b>拒否として記録します</b></div>
     <p>地図のこの${isUnit ? '部屋' : '家'}に赤い「拒」のマークが付き、次からおすすめやカードに出なくなります。</p>
     <button class="btn block refok" data-refok>拒否として記録する</button>
+    <button class="btn block" data-back="${recIntOn() ? 'interest' : 'result'}">← まちがえた（前の選択にもどる）</button>`;
+}
+/* 拒否の申し出（2026-12-15）：係以外が押したとき。すぐに拒否にしないで、区域係に知らせる（訪問は「会えた」で記録する） */
+function refuseAskStepHtml(isUnit) {
+  const w = isUnit ? '部屋' : '家';
+  return `<div class="refhead"><i class="pin st-dnc">拒</i><b>拒否の申し出として、区域係に知らせます</b></div>
+    <p>区域係があなたに確かめてから、この${w}を拒否にするか決めます。決まるまでは、地図に「拒」は出ません（訪問は「会えた」で記録します）。</p>
+    <p class="hint">区域係の画面に、あなたの名前とこの${w}が出ます。区域係から確認の連絡が来ることがあります。</p>
+    <button class="btn block refok" data-refok>区域係に知らせる</button>
     <button class="btn block" data-back="${recIntOn() ? 'interest' : 'result'}">← まちがえた（前の選択にもどる）</button>`;
 }
 const BANDS = ['朝', '昼', '午後', '夕方', '夜'];
@@ -2184,11 +2194,15 @@ async function flush(force) {
   if (rejected) {
     const NAME = { requests: '区域カードの申し込み', territories: '区域', houses: '家', visits: '訪問の記録', follows: '再訪問の家', awayCards: '留守宅カード', settings: '設定',
       returns: '返却の記録', dnc: '拒否の印', caution: '注意の印', released: '再訪問の引き継ぎ', schedules: '集まりの予定', s13: '区域割り当ての記録（S-13）', agedata: '年齢のデータ', users: '使う人', holds: 'おすすめの押さえ' }; // 名前のない種類も英語のまま出さない（点検②V2）
-    const kinds = [...new Set(rejectedList.map(r => NAME[r.c] || 'ほかの変更'))];
+    const kinds = [...new Set(rejectedList.map(r => (r.c === 'requests' && (D().requests.find(x => x.id === String(r.id)) || {}).type === 'dnc') ? '拒否の申し出' : NAME[r.c] || 'ほかの変更'))]; // 拒否の申し出（2026-12-15・監査 M1）
     // 留守宅カードが「区域ごとに1枚」で断られただけのとき（ほぼ同時にほかの端末が先に受け取った・2026.13.189）は、わけの分かる文にする。だれが受け取ったかは出さない
     const busyNos = rejectedList.every(r => r.c === 'awayCards' && r.why === 'terr_busy')
       ? [...new Set(rejectedList.map(r => { const c = D().awayCards.find(x => x.id === String(r.id)), t = c && terrById(c.terrId); return t ? t.no : ''; }))] : [];
-    if (fixed && busyNos.length === 1 && busyNos[0]) toast(`区域${busyNos[0]}の留守宅カードは、先に受け取られていました。元の状態にもどしました`);
+    const askOnly = rejectedList.every(r => r.c === 'dnc' && r.why === 'ask'); // すぐ拒否にできる設定が外れていたとき（2026-12-15・再監査 M-b）
+    const decided = rejectedList.every(r => r.c === 'dnc' && (r.why === 'ask' || r.why === 'decided'));
+    if (askOnly) toast('拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）');
+    else if (decided) toast('この拒否の申し出は、取り消されたか、ほかの区域係が先に決めていました。最新の状態にもどしました'); // 監査3 L3
+    else if (fixed && busyNos.length === 1 && busyNos[0]) toast(`区域${busyNos[0]}の留守宅カードは、先に受け取られていました。元の状態にもどしました`);
     else toast(fixed ? `${kinds.join('・')}は受け付けられませんでした。元の状態にもどしました`
       : `${kinds.join('・')}は受け付けられませんでした。最新の情報に更新します`);
     if (!fixed) Store.needFull = true;
@@ -3158,6 +3172,12 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.206', items: [ // 起動時のお知らせには出さない（2026-12-15 R A さんの決め）
+    ['拒', '「拒否」を押しても、すぐには拒否の印が付かず、区域係に「拒否の申し出」として知らせるようになりました。区域係が確かめてから、拒否にするか決めます。それまでは「会えた」の記録として残ります。拒否にしないことになったときは、区域カードの画面に知らせが出ます。']
+  ] },
+  { v: '2026.13.206', role: 'admin', items: [ // 係だけ
+    ['係', '区域係：「今日」に「拒否の申し出」が出ます（だれが・どの区域のどの家か）。申し出た人に確かめてから「拒否にする」か「拒否にしない」を選びます。係の画面「人」で「拒否をすぐ登録できる」を付けた人と、家と拒否の管理ができる人は、今までどおりすぐ拒否になります。']
+  ] },
   { v: '2026.13.205', items: [ // 起動時のお知らせには出さない（見た目も使い方も変わらない。不具合を早く直すための内部の改善）
     ['設', '画面がうまく動かなかったとき（プログラムのエラー）の記録も、通信の失敗と同じように、区域係に自動で届くようにしました。届くのは、エラーの種類・プログラムの場所・英数字だけのエラーの文などです（日本語の文字や長い数字は伏せます。住所・訪問の記録・メモは送りません）。歯車の設定の「不具合の記録を送る」で「送らない」にすれば、今までどおり送りません。']
   ] },
@@ -5498,6 +5518,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     const blocked = dnc && !isAdmin();
     let b = headHtml(t, title, sub);
     if (fromBuilding) b += `<button class="btn small" id="backBld">← 建物の編集にもどる</button>`;
+    if (!dnc) b += dncAskNote(k); // 拒否の申し出（2026-12-15）
     if (dnc && dnc.lg) b += langNoteHtml(unit ? '部屋' : '家', k);
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
     else if (dnc) b += `<div class="notice refnote"><b>拒否の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">拒否マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
@@ -5629,7 +5650,7 @@ function openTarget(hid, unit, fromBuilding, review) {
         window.chuiMark.keep(st.mk);
         const mk = st.mk;
         if (!window.chuiMark.changed(k, mk)) { toast('変わったところはありません'); return; }
-        commitIn([hid], window.chuiMark.msg(mk), () => { const h2 = houseById(hid); if (h2) window.chuiMark.apply(h2, unit, mk); });
+        commitIn([hid], window.chuiMark.msg(mk, k), () => { const h2 = houseById(hid); if (h2) window.chuiMark.apply(h2, unit, mk); });
         st.mk = {}; paint();
       });
     }
@@ -5876,6 +5897,8 @@ function deleteVisit(v, after) {
   if (after) after();
 }
 function saveVisit(hid, unit, result, extra, keepOpen, onUndo) {
+  // 拒否の申し出（2026-12-15）：係以外の「拒否」は、訪問を「会えた」で記録し、区域係に知らせる（拒否の印は付けない）
+  if (extra && extra.dnc && dncAskOn()) { extra = Object.assign({}, extra, { dnc: false, ask: true }); result = 'met'; }
   // ほかの人の区域・だれも受け取っていない区域なら、記録する前に1回だけ確かめる（やめたら、記録の画面はそのまま・2026.13.196）
   if (needTerrConfirm((houseById(hid) || {}).terrId, [K(hid, unit)])) { recGuard(hid, unit, () => saveVisit(hid, unit, result, extra, keepOpen, onUndo)); return; }
   const k = K(hid, unit), cur = fol(k);
@@ -5887,8 +5910,9 @@ function saveVisit(hid, unit, result, extra, keepOpen, onUndo) {
   if (follow && cur && !canFollow(k)) { follow = false; if (cur.by !== me().id) msg += '（この家は、すでにほかの人が再訪問しています）'; }
   else if (follow) msg += '。再訪問のタブに入れました';
   if (extra.dnc && cur) msg += '。再訪問も解除しました';
+  if (extra.ask) msg += dncAskMine(k) ? '（拒否の申し出は、もう区域係に届いています）' : '。拒否の申し出を区域係に知らせました';
   // ふつうの記録（会えた・留守）は、すぐ画面に出して、うしろで送る
-  if (!follow && !extra.dnc && !(cur && cur.by === me().id)) { quickVisit(hid, unit, result, extra, msg, onUndo, keepOpen); return; }
+  if (!follow && !extra.dnc && !extra.ask && !(cur && cur.by === me().id)) { quickVisit(hid, unit, result, extra, msg, onUndo, keepOpen); return; }
   const w = extra.when || null;
   if (w) msg = msg.replace('で記録しました', `で記録しました（${hjLine(w.at, w.b, '').replace(/　$/, '')}）`);
   commit(msg, () => {
@@ -5910,6 +5934,7 @@ function saveVisit(hid, unit, result, extra, keepOpen, onUndo) {
     if (f && f.by === me().id) f.touchedAt = now; // 本人の記録で期限を延ばす
     if (follow) startFollow(k, me().id);
     if (extra.dnc) { D().dnc[k] = D().dnc[k] && !isSkipV(D().dnc[k]) ? D().dnc[k] : true; delete D().follows[k]; delete D().released[k]; } // 係が入れた住所は残す。訪問しないの家で「拒否」と記録したら拒否にする
+    if (extra.ask) dncAskPush(hid, unit); // 拒否の申し出（2026-12-15）
     const hp = houseById(hid); if (hp && hp.prov) delete hp.prov; // 拒否・再訪問つきの記録でも、仮の家は「ある家」になる（H8。会えた・留守と同じ）
   }, onUndo);
 }
@@ -5935,6 +5960,86 @@ function deleteHouseData(hid) {
 /* ---------- 家の削除の申請（伝道者 → 区域係が確認して消す） ---------- */
 const delReqs = () => D().requests.filter(r => r.type === 'delHouse' && r.status === 'pending');
 const delReqOf = hid => D().requests.find(r => r.type === 'delHouse' && r.houseId === hid && r.status === 'pending');
+/* ---------- 拒否の申し出（2026-12-15） ----------
+   ・すぐ拒否にできる人（区域係・家と拒否の管理・「拒否の登録」が付いた人）のほかが「拒否」を押したときは、拒否の印（D().dnc）を付けないで、区域係に知らせる。
+     訪問は「会えた」で記録する。区域係は「今日」の［拒否の申し出］で、申し出た人に確かめてから「拒否にする」か「拒否にしない」を決める
+   ・D().requests に { id, by, type: 'dnc', houseId, unit, terrId, label, at, status: 'pending' }。決めたら approved／declined（本人に結果が出る）
+   ・新しいサーバー（設定に capDncAsk:1）のときだけ。古いサーバーでは今までどおり、すぐ拒否にする
+   ・サーバーも、係以外が送った新しい拒否の印は、申し出にする（古い画面から届いたとき・Code.gs の dncToAsk_） */
+const capDncAsk = () => !!(D().settings && Number(D().settings.capDncAsk) === 1);
+const dncDirect = () => isMgr() || me().dncOk === true; // すぐ拒否にできる人：区域係・家と拒否の管理・「拒否の登録」が付いた人（係の画面「人」で付ける）
+const dncAskOn = () => !dncDirect() && (!LIVE || capDncAsk());
+const dncAsks = () => D().requests.filter(r => r.type === 'dnc' && r.status === 'pending');
+const dncAskOf = k => D().requests.find(r => r.type === 'dnc' && r.status === 'pending' && K(r.houseId, r.unit || '') === k);
+const dncAskMine = k => D().requests.find(r => r.type === 'dnc' && r.status === 'pending' && r.by === me().id && K(r.houseId, r.unit || '') === k); // 同じ家に、ほかの人の申し出があってもよい（区域係にはそれぞれ出す）
+function dncAskLabel(h, unit) {
+  if (!h) return '家';
+  if (h.type === 'apt') return `${h.label || '集合住宅'} ${unitTitle(h, unit)}`;
+  return `${h.label || '家'}${unit ? `（${unit}）` : ''}`;
+}
+/* commit の中で呼ぶ。もう申し出ている・もう拒否の家なら作らない（false） */
+function dncAskPush(hid, unit) {
+  const k = K(hid, unit || ''), h = houseById(hid);
+  if (!h || dncAskMine(k) || (D().dnc[k] && !isSkipV(D().dnc[k]))) return false;
+  D().requests.push({ id: 'r' + uid(), by: me().id, type: 'dnc', houseId: hid, unit: unit || '', terrId: h.terrId || null,
+    label: (h.label || '').slice(0, 40), at: new Date().toISOString(), status: 'pending' });
+  return true;
+}
+/* 家・部屋の画面のお知らせ：申し出た本人には「知らせています」、区域係には「申し出があります」 */
+function dncAskNote(k) {
+  if (D().dnc[k]) return '';
+  const mine = dncAskMine(k);
+  if (mine) return `<div class="notice info"><b>拒否の申し出を、区域係に知らせています。</b>区域係が確かめてから、拒否にするか決めます。<span class="actions"><button type="button" class="btn small" data-dncwd="${esc(mine.id)}">申し出を取り消す</button></span></div>`;
+  if (!isAdmin()) return '';
+  const all = dncAsks().filter(r => K(r.houseId, r.unit || '') === k);
+  if (!all.length) return '';
+  return `<div class="notice info"><b>${all.map(r => `${esc(uname(r.by))}さん`).join('・')}から、拒否の申し出があります（${fmtDate(all[0].at)}）。</b>係の画面の「今日」の［拒否の申し出］で決めてください。</div>`;
+}
+/* 申し出た本人が取り消す（区域係が決める前だけ・監査 M2）。「取り消す」でもどせる */
+function withdrawDncAsk(id) {
+  const r = D().requests.find(x => x.id === id && x.type === 'dnc' && x.status === 'pending' && x.by === me().id);
+  if (!r) { toast('この申し出は、もう区域係が決めました'); return; }
+  closeSheet();
+  commitIn([], '拒否の申し出を取り消しました', () => { D().requests = D().requests.filter(x => x.id !== id); });
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dncwd]'); if (b) withdrawDncAsk(b.dataset.dncwd); });
+/* 区域係の「今日」の［拒否の申し出 ▼］の中身（見出しなし）。拒否にする／拒否にしないは adminClick が受ける */
+function dncAskHtml() {
+  const list = dncAsks().sort((a, b) => (a.at < b.at ? -1 : 1));
+  if (!list.length) return '';
+  return '<p class="hint">申し出た人に確かめてから、「拒否にする」か「拒否にしない」を選んでください。どちらも、あとから家の画面で直せます。</p>' + list.map(r => {
+    const h = houseById(r.houseId), t = terrById(h ? h.terrId : r.terrId), k = K(r.houseId, r.unit || '');
+    const gone = !h || (r.unit && !(h.units || []).includes(r.unit));
+    const done = !gone && !!D().dnc[k] && !isSkipV(D().dnc[k]);
+    const name = esc(gone ? (r.label || '家') : dncAskLabel(h, r.unit || ''));
+    return `<article class="ritem k-new dncask"><div>
+        <p class="who">${esc(uname(r.by))}さん</p>
+        <p class="rt"><span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span> 区域${t ? esc(t.no) : '-'}　${name}</p>
+        <p class="muted">${fmtDate(r.at)}に申し出</p>
+        ${gone ? '<p class="tag-warn">この家（部屋）は、すでにありません</p>' : done ? '<p class="tag-warn">この家（部屋）は、もう拒否になっています</p>' : ''}
+      </div>${gone ? '<span></span>' : `<button class="btn small" data-go="${esc(h.id)}" data-unit="${esc(r.unit || '')}">地図で見る</button>`}
+      <div class="actions span">${gone || done ? `<button class="btn small" data-dnccl="${esc(r.id)}">閉じる</button>`
+        : `<button class="btn small danger" data-dncok="${esc(r.id)}">拒否にする</button><button class="btn small" data-dncno="${esc(r.id)}">拒否にしない</button>`}</div></article>`;
+  }).join('');
+}
+function decideDncAsk(id, ok, close) {
+  // ほかの区域係と同じ申し出を二重に決めないよう、決める前に最新にする（区域カードの申し込みと同じ decide・再監査 I-2）
+  if (typeof window.decideReq === 'function') return window.decideReq(id, () => decideDncAskNow(id, ok, close));
+  return decideDncAskNow(id, ok, close);
+}
+function decideDncAskNow(id, ok, close) {
+  const r = D().requests.find(x => x.id === id); if (!r || r.status !== 'pending') { toast('この申し出は、もう決まっています'); renderAll(); return; }
+  const h = houseById(r.houseId), k = K(r.houseId, r.unit || ''), who = uname(r.by);
+  // 拒否にするときは、同じ家（部屋）へのほかの人の申し出も一緒に「拒否にした」にする（それぞれの人に結果が出る）
+  const same = ok && !close ? dncAsks().filter(x => K(x.houseId, x.unit || '') === k) : [r];
+  const msg = close ? '申し出を閉じました' : ok ? `拒否にしました（${same.map(x => uname(x.by) + 'さん').join('・')}の申し出）` : `拒否にしないことにしました（${who}さんの申し出）`;
+  commitIn(h ? [h.id] : [], msg, () => {
+    if (ok && h) { if (!D().dnc[k] || isSkipV(D().dnc[k])) D().dnc[k] = true; delete D().follows[k]; delete D().released[k]; }
+    const at = new Date().toISOString();
+    // seen はいつも true（古い画面がまちがったお知らせを出さないように）。本人へのお知らせは「拒否にしない」ときだけ ack:false。拒否にした・閉じたときは出さない（2026-12-15 R A さんの決め）
+    same.forEach(x => Object.assign(x, { status: close ? 'closed' : ok ? 'approved' : 'declined', decidedAt: at, decidedBy: me().id, seen: true, ack: !!close || !!ok }));
+  });
+}
 function openDelRequest(h) {
   if (simpleBlock('家を消すことは')) return;
   if (delReqOf(h.id)) { toast('この家は、すでに削除を申請しています'); return; }
@@ -7602,7 +7707,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       if (dncSkip(k)) b += skipNoteHtml('部屋', false).replace('ほかは訪ねられます。', '次の部屋へ進んでください。');
       else if (!D().dnc[k] && langNo(k)) b += langNoteHtml('部屋', k).replace('</div>', '次の部屋へ進んでください。</div>');
       else if (D().dnc[k]) b += `<div class="notice refnote"><b>拒否の部屋です。</b>訪問しないで、次の部屋へ進んでください。</div>`;
-      else b += seqStepsHtml(st, k);
+      else b += dncAskNote(k) + seqStepsHtml(st, k); // 拒否の申し出（2026-12-15）
       b += `<div class="seqnav">
           <button class="btn" id="seqPrev"${idx === 0 ? ' disabled' : ''}>← 前の部屋</button>
           <button class="btn" id="seqNext">とばして次へ →</button></div>
@@ -9766,9 +9871,13 @@ function renderRequestArea() {
     const boxes = ps.filter(p => !p.forGroup).map(boxOf).join('');
     $('#reqArea').innerHTML = boxes + addBtnHtml(false);
   }
-  const done = D().requests.filter(r => r.by === me().id && (r.status === 'approved' || r.status === 'declined') && !r.seen);
+  const done = D().requests.filter(r => r.by === me().id && (r.status === 'approved' || r.status === 'declined') && (r.type === 'dnc' ? r.status === 'declined' && r.ack === false : !r.seen)); // 拒否の申し出は「拒否にしない」で ack:false のときだけ（拒否にしたときは知らせない・2026-12-15）
   $('#reqNotice').innerHTML = done.map(r => {
     const t = terrById(r.terrId);
+    if (r.type === 'dnc') { // 拒否の申し出の結果（2026-12-15）
+      const h = houseById(r.houseId), nm = esc(h ? dncAskLabel(h, r.unit || '') : (r.label || '家'));
+      return `<div class="notice info"><b>「${nm}」は、区域係が確かめて、拒否にしないことになりました。</b>くわしくは区域係に確認してください。<span class="actions"><button class="btn small" data-reqseen="${esc(r.id)}">わかりました</button></span></div>`;
+    }
     if (r.type === 'delHouse') return r.status === 'approved'
       ? `<div class="notice info"><b>「${esc(r.label || '家')}」の削除が承認されました。</b>地図から消えています。<span class="actions"><button class="btn small" data-reqseen="${esc(r.id)}">わかりました</button></span></div>`
       : `<div class="notice warn"><b>「${esc(r.label || '家')}」の削除の申請は、見送りになりました。</b>くわしくは区域係に確認してください。<span class="actions"><button class="btn small" data-reqseen="${esc(r.id)}">わかりました</button></span></div>`;
@@ -9852,7 +9961,7 @@ async function takeTerr(id) {
     t.holder = me().id; t.lentAt = now; t.selfTakenAt = now; t.selfSeen = false; t.helpers = []; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow; delete t.recLess; t.awayPoolAt = null; t.poolRetId = null;
     t.group = reqForGroup && canGroupTerr() ? myGroup() : null;
     if (t.group && reqUse === 'all') t.use = 'all'; else delete t.use;
-    D().requests = D().requests.filter(r => !(r.status === 'pending' && r.by === me().id && r.terrId === id));
+    D().requests = D().requests.filter(r => !(!r.type && r.status === 'pending' && r.by === me().id && r.terrId === id)); // 区域カードの申し込みだけ（拒否の申し出・家の削除の申請は残す・再監査 I-1）
   }, null, NO_UNDO);
 }
 function askTerr(id) {
@@ -15580,10 +15689,11 @@ function openSchedForm(s, date, back, draft) {
 /* ---- 人とグループ（区域係は変更できる。監督は自分のグループの人を見るだけ） ---- */
 /* 保存中の変更（id → 変えた値）。返事を待つあいだに同期で名簿が届いても、画面が元にもどって見えないように上から重ねる */
 var USER_PENDING = new Map(); // var：同期の受け取り（上のほうで定義）から、読み込みの順に関係なく見られるように
-const userPatchOf = (group, overseer, leader, role, active, yomi, mgr, name) => {
+const userPatchOf = (group, overseer, leader, role, active, yomi, mgr, name, dncOk) => {
   const p = { group: group || undefined, overseer: !!overseer || undefined, leader: !!leader || undefined };
   if (name) p.name = name; // 名前は、直したときだけ（ほかの保存では今のまま・2026.13.164）
   if (typeof mgr === 'boolean') p.mgr = mgr || undefined; // 家と拒否の管理（送らないときは、今のまま）
+  if (typeof dncOk === 'boolean') p.dncOk = dncOk || undefined; // 拒否の登録（すぐ拒否にできる・2026-12-15）
   if (role) p.role = role;
   if (yomi !== undefined) p.yomi = yomi || undefined; // よみは、直したときだけ（ほかの保存では今のまま）
   if (active === false) p.inactive = true;
@@ -15593,18 +15703,19 @@ function applyUserPending() {
   USER_PENDING.forEach((p, id) => { const u = userById(id); if (u) Object.assign(u, p); });
 }
 const USER_SAVING = new Map(); // id → 送っている保存（同じ人の保存は、順番に1つずつ送る。あとの変更が先に届いて古い値に戻らないように）
-function setUserGroup(u, group, overseer, leader, role, active, yomi, mgr, newName) {
-  const patch = userPatchOf(group, overseer, leader, role, active, yomi, mgr, newName);
+function setUserGroup(u, group, overseer, leader, role, active, yomi, mgr, newName, dncOk) {
+  const patch = userPatchOf(group, overseer, leader, role, active, yomi, mgr, newName, dncOk);
   if (!LIVE) {
     Object.assign(u, patch);
     Store.save(); toast(`${u.name}さんの設定を保存しました`);
     renderAll(); return Promise.resolve();
   }
   const id = u.id, name = u.name;
-  const before = { group: u.group, overseer: u.overseer, leader: u.leader, role: u.role, inactive: u.inactive, yomi: u.yomi, mgr: u.mgr, name: u.name };
+  const before = { group: u.group, overseer: u.overseer, leader: u.leader, role: u.role, inactive: u.inactive, yomi: u.yomi, mgr: u.mgr, dncOk: u.dncOk, name: u.name };
   const body = { id, group, overseer, leader };
   if (newName) body.name = newName; // 送ったときだけサーバーが書く（古いサーバーは使わずに捨てる）
   if (typeof mgr === 'boolean') body.mgr = mgr;
+  if (typeof dncOk === 'boolean') body.dncOk = dncOk;
   if (role) body.role = role;
   if (yomi !== undefined) body.yomi = yomi; // 送ったときだけサーバーが書く（古いサーバーは使わずに捨てる）
   if (active === false) body.active = false;
@@ -15646,11 +15757,21 @@ async function saveUserNow(id, name, body, patch, before) {
     const u = userById(id); if (u) { if (before.yomi) u.yomi = before.yomi; else delete u.yomi; }
     toast(j && j.yomi_col ? `${name}さんのよみは保存できませんでした（ほかの設定は保存しました）。スプレッドシートの users の11列目が、ほかに使われています`
       : `${name}さんのよみは保存できませんでした（ほかの設定は保存しました）。サーバーの更新を待って、もう一度入れてください`);
-  } else if ('mgr' in body && !(j && j.mgr)) {
+  }
+  // 拒否の登録を送ったのに受け取りの印がない：サーバーが古い版か、13列目がほかに使われている（2026-12-15）。よみ・mgr の結果とは別に元にもどす（監査 L2）
+  const dncFail = 'dncOk' in body && !(j && j.dncOk);
+  if (dncFail) {
+    delete patch.dncOk;
+    const u = userById(id); if (u) { if (before.dncOk) u.dncOk = before.dncOk; else delete u.dncOk; }
+  }
+  if ('yomi' in body && !(j && j.yomi)) { /* 上で知らせた */ }
+  else if ('mgr' in body && !(j && j.mgr)) {
     // 家と拒否の管理を送ったのに受け取りの印がない：サーバーが古い版か、12列目がほかに使われている。mgr だけ元にもどして知らせる
     delete patch.mgr;
     const u = userById(id); if (u) { if (before.mgr) u.mgr = before.mgr; else delete u.mgr; }
     toast(`${name}さんの家と拒否の管理は保存できませんでした（ほかの設定は保存しました）。サーバーの更新を待って、もう一度入れてください`);
+  } else if (dncFail) {
+    toast(`${name}さんの拒否の登録は保存できませんでした（ほかの設定は保存しました）。スプレッドシートの users の13列目がほかに使われているか、サーバーの更新を待っています`);
   } else toast(`${patch.name || name}さんの設定を保存しました`);
   if (USER_PENDING.get(id) === patch) { // このあとに、もう変更がないとき
     try { await refresh(true); } catch (e) { /* 次の同期で取り直す */ }
@@ -15959,7 +16080,7 @@ function renderPeople() {
       ${admin ? '<p class="hint">人の行を押すと、グループ・役割を直せます。</p>' : ''}</div>
     <div class="uplist">${users.map(u => {
       const who = `<span class="stamp sm" style="font-size:16px">${esc(u.group || '—')}</span>
-        <span class="tl-n"><b>${esc(u.name)}${u.role === 'admin' ? '（区域係）' : ''}${u.overseer ? ' <span class="gbadge">監督</span>' : ''}${u.leader ? ' <span class="gbadge">司会者</span>' : ''}${admin && u.mgr && u.role !== 'admin' ? ' <span class="gbadge">家の管理</span>' : ''}</b></span>`;
+        <span class="tl-n"><b>${esc(u.name)}${u.role === 'admin' ? '（区域係）' : ''}${u.overseer ? ' <span class="gbadge">監督</span>' : ''}${u.leader ? ' <span class="gbadge">司会者</span>' : ''}${admin && u.mgr && u.role !== 'admin' ? ' <span class="gbadge">家の管理</span>' : ''}${admin && u.dncOk && !u.mgr && u.role !== 'admin' ? ' <span class="gbadge">拒否の登録</span>' : ''}</b></span>`;
       const ux = useOf[u.id], ut = userUseText(ux);
       const at = `data-name="${esc(u.name)}"${yomiAttr(u)} data-grp="${esc(u.group || '')}"${ux ? ` data-use="${ux.k}"` : ''}`;
       // 区域係：1人1行。押すと下から出る画面で直す（改善案A5。押しまちがいでグループや役割が変わらないように）
@@ -16002,7 +16123,7 @@ function openEditUser(id) {
   const u0 = userById(id); if (!u0 || !isAdmin()) return;
   const groups = groupsAll();
   const roleOf = u => (u.role === 'admin' ? 'admin' : 'pub');
-  const f = { role: roleOf(u0), group: u0.group || '', overseer: !!u0.overseer, leader: !!u0.leader, yomi: u0.yomi || '', mgr: !!u0.mgr, name: u0.name || '' };
+  const f = { role: roleOf(u0), group: u0.group || '', overseer: !!u0.overseer, leader: !!u0.leader, yomi: u0.yomi || '', mgr: !!u0.mgr, dncOk: !!u0.dncOk, name: u0.name || '' };
   const paint = () => {
     const u = userById(id); if (!u) { closeSheet(); return; }
     const ux = userUse(u);
@@ -16023,13 +16144,15 @@ function openEditUser(id) {
       <label class="check"><input type="checkbox" id="euLead"${f.leader ? ' checked' : ''}>司会者</label>
       <p class="hint">監督と司会者は、グループ奉仕の区域を受け取り、その日回る人をえらべます。グループの集まりの予定を入れられるのは監督だけです。全体の集まりの予定は、監督と司会者が入れられます。</p>
       ${f.role === 'admin' ? '' : `<label class="check"><input type="checkbox" id="euMgr"${f.mgr ? ' checked' : ''}>家と拒否の管理ができる</label>
-      <p class="hint">家の削除・拒否の削除・家の編集ができます。記録のある家や拒否も消せます。信頼できる人にだけ任せてください。</p>`}
+      <p class="hint">家の削除・拒否の削除・家の編集ができます。記録のある家や拒否も消せます。信頼できる人にだけ任せてください。</p>
+      <label class="check"><input type="checkbox" id="euDncOk"${f.dncOk ? ' checked' : ''}>拒否をすぐ登録できる</label>
+      <p class="hint">チェックのない人が「拒否」を押すと、すぐには拒否にならず、区域係の「今日」に申し出として届きます。チェックのある人は、今までどおりすぐ拒否になります（家と拒否の管理ができる人も、すぐ拒否になります）。</p>`}
       <button class="btn primary block" id="euSave">保存する</button>
       <button class="btn block" id="euLink">リンク・QR</button>
       <div id="euDevs" data-uid="${esc(id)}">${euDevHtml(id)}</div>
       ${u.id === me().id ? '' : '<div class="kops"><details><summary>この人が使うのをやめる</summary><p class="hint">この人のスマホでは、次に開いたときに区域の情報が消えます。</p><button class="btn block danger" id="euOff">使うのをやめる</button></details></div>'}
       <button class="btn block" data-close>やめる</button>`);
-    const keep = () => { if ($('#euName')) f.name = $('#euName').value; f.group = $('#euGroup').value; f.overseer = $('#euOver').checked; f.leader = $('#euLead').checked; if ($('#euYomi')) f.yomi = $('#euYomi').value; if ($('#euMgr')) f.mgr = $('#euMgr').checked; };
+    const keep = () => { if ($('#euName')) f.name = $('#euName').value; f.group = $('#euGroup').value; f.overseer = $('#euOver').checked; f.leader = $('#euLead').checked; if ($('#euYomi')) f.yomi = $('#euYomi').value; if ($('#euMgr')) f.mgr = $('#euMgr').checked; if ($('#euDncOk')) f.dncOk = $('#euDncOk').checked; };
     $$('[data-eurole]', $('#sheet')).forEach(x => x.onclick = () => { keep(); f.role = x.dataset.eurole; sheetKeep = true; paint(); });
     $('#euGroup').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#euSave').click(); } };
     $('#euSave').onclick = async () => {
@@ -16044,14 +16167,15 @@ function openEditUser(id) {
       if (yomiBad(f.yomi)) { toast('よみは、ひらがなで入れてください'); $('#euYomi').focus(); return; }
       const y = $('#euYomi') ? normYomi(f.yomi) : undefined, yomiCh = y !== undefined && y !== (u.yomi || '');
       const mgrNow = f.role === 'admin' ? false : f.mgr, mgrCh = f.role !== 'admin' && !!u.mgr !== mgrNow; // 区域係には付けない
-      if (!nameCh && !roleCh && !yomiCh && !mgrCh && (u.group || '') === g && !!u.overseer === f.overseer && !!u.leader === f.leader) { closeSheet(); toast('変わったところはありません'); return; }
+      const dncNow = f.role === 'admin' ? false : f.dncOk, dncCh = f.role !== 'admin' && !!u.dncOk !== dncNow; // 拒否の登録（2026-12-15）。区域係には付けない
+      if (!nameCh && !roleCh && !yomiCh && !mgrCh && !dncCh && (u.group || '') === g && !!u.overseer === f.overseer && !!u.leader === f.leader) { closeSheet(); toast('変わったところはありません'); return; }
       if (nameCh && !await ask('', { title: `名前を「${nm}」に直しますか？`, body: `今の名前：${u.name}\n名前のまちがいを直すための画面です。今までの記録・再訪問・スマホの登録は、そのまま使えます。\n別の人に入れかえるときは、使わないでください（奉仕報告の送り先と、紙のS-13の記録は、名前で見分けています）。`, ok: '直す', cancel: 'やめる', danger: false })) return;
       if (roleCh && !await ask(`${u.name}さんを「${f.role === 'admin' ? '区域係' : '伝道者'}」にします。よろしいですか？`)) return;
       if (mgrCh && !await ask('', mgrNow
         ? { title: `${u.name}さんに家と拒否の管理を任せますか？`, body: 'この人は、家の削除・拒否の削除・家の編集ができるようになります。', ok: '任せる', cancel: 'やめる', danger: false }
         : { title: `${u.name}さんの家と拒否の管理をやめますか？`, body: 'この人は、家と拒否の管理ができなくなります。', ok: 'やめる', cancel: 'このまま', danger: true })) return;
       closeSheet();
-      setUserGroup(u, g, f.overseer, f.leader, roleCh ? f.role : undefined, undefined, yomiCh ? y : undefined, mgrCh ? mgrNow : undefined, nameCh ? nm : undefined);
+      setUserGroup(u, g, f.overseer, f.leader, roleCh ? f.role : undefined, undefined, yomiCh ? y : undefined, mgrCh ? mgrNow : undefined, nameCh ? nm : undefined, dncCh ? dncNow : undefined);
     };
     $('#euLink').onclick = () => { const u = userById(id); if (u) openUserLink(u, false); };
     // 一覧がまだ届いていないとき：読み込みが終わったら、この部分だけ描き直す（入力中の欄には手をふれない）。
@@ -17575,7 +17699,7 @@ function renderAll(skipIndex) {
 /* 人を待たせているもの（区域カードの申し込み・家の削除の申請・自分で受け取られた区域の確認・スマホの登録の申し込み）の数。
    下のタブ「係の画面」の数字と、中の「今日」の数字は、どちらもこれにそろえる（改善案A8。期限の近い区域などは数に入れず、「今日の対応」の中だけに出す） */
 function waitCount() {
-  return D().requests.filter(r => r.status === 'pending' && (!r.type || r.type === 'delHouse')).length +
+  return D().requests.filter(r => r.status === 'pending' && (!r.type || r.type === 'delHouse' || r.type === 'dnc')).length + // dnc＝拒否の申し出（2026-12-15）
     D().territories.filter(t => t.holder && t.selfTakenAt && t.selfSeen === false).length +
     devPending().length;
 }
@@ -17660,7 +17784,7 @@ function bindStatic() {
     }
     else if ((x = q('[data-reqseen]'))) {
       const r = D().requests.find(r => r.id === x.dataset.reqseen);
-      if (r) { r.seen = true; Store.save(); renderAll(); }
+      if (r) { r.seen = true; if (r.type === 'dnc') r.ack = true; Store.save(); renderAll(); } // 拒否の申し出は ack（サーバーが seen をいつも true にする・2026-12-15）
     }
     else if ((x = q('[data-return]'))) openReturnSheet(x.dataset.return);
     else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers);
@@ -17890,6 +18014,9 @@ function bindStatic() {
     }
     else if ((x = q('[data-extstop]'))) toggleExtStop(x.dataset.extstop);
     else if ((x = q('[data-delok]'))) approveDel(x.dataset.delok);
+    else if ((x = q('[data-dncok]'))) decideDncAsk(x.dataset.dncok, true); // 拒否の申し出（2026-12-15）
+    else if ((x = q('[data-dncno]'))) decideDncAsk(x.dataset.dncno, false);
+    else if ((x = q('[data-dnccl]'))) decideDncAsk(x.dataset.dnccl, false, true);
     else if ((x = q('[data-delno]'))) { const r = D().requests.find(y => y.id === x.dataset.delno); if (r && !houseById(r.houseId)) approveDel(r.id); else declineDel(x.dataset.delno); }
     else if ((x = q('[data-takemax]'))) {
       const st = D().settings;
