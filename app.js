@@ -3172,8 +3172,8 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.206', items: [ // 起動時のお知らせ：R A さんの決めを待っている（news: 1 を付けるか）
-    ['拒', '「拒否」を押しても、すぐには拒否の印が付かず、区域係に「拒否の申し出」として知らせるようになりました。区域係が確かめてから、拒否にするか決めます。それまでは「会えた」の記録として残ります。決まると、区域カードの画面に結果が出ます。']
+  { v: '2026.13.206', items: [ // 起動時のお知らせには出さない（2026-12-15 R A さんの決め）
+    ['拒', '「拒否」を押しても、すぐには拒否の印が付かず、区域係に「拒否の申し出」として知らせるようになりました。区域係が確かめてから、拒否にするか決めます。それまでは「会えた」の記録として残ります。拒否にしないことになったときは、区域カードの画面に知らせが出ます。']
   ] },
   { v: '2026.13.206', role: 'admin', items: [ // 係だけ
     ['係', '区域係：「今日」に「拒否の申し出」が出ます（だれが・どの区域のどの家か）。申し出た人に確かめてから「拒否にする」か「拒否にしない」を選びます。係の画面「人」で「拒否をすぐ登録できる」を付けた人と、家と拒否の管理ができる人は、今までどおりすぐ拒否になります。']
@@ -6036,8 +6036,8 @@ function decideDncAskNow(id, ok, close) {
   commitIn(h ? [h.id] : [], msg, () => {
     if (ok && h) { if (!D().dnc[k] || isSkipV(D().dnc[k])) D().dnc[k] = true; delete D().follows[k]; delete D().released[k]; }
     const at = new Date().toISOString();
-    // seen はいつも true（古い画面がまちがったお知らせを出さないように）。本人へのお知らせは ack:false。閉じた（家がない・もう拒否）ときは出さない（closed）
-    same.forEach(x => Object.assign(x, { status: close ? 'closed' : ok ? 'approved' : 'declined', decidedAt: at, decidedBy: me().id, seen: true, ack: !!close }));
+    // seen はいつも true（古い画面がまちがったお知らせを出さないように）。本人へのお知らせは「拒否にしない」ときだけ ack:false。拒否にした・閉じたときは出さない（2026-12-15 R A さんの決め）
+    same.forEach(x => Object.assign(x, { status: close ? 'closed' : ok ? 'approved' : 'declined', decidedAt: at, decidedBy: me().id, seen: true, ack: !!close || !!ok }));
   });
 }
 function openDelRequest(h) {
@@ -9871,14 +9871,12 @@ function renderRequestArea() {
     const boxes = ps.filter(p => !p.forGroup).map(boxOf).join('');
     $('#reqArea').innerHTML = boxes + addBtnHtml(false);
   }
-  const done = D().requests.filter(r => r.by === me().id && (r.status === 'approved' || r.status === 'declined') && (r.type === 'dnc' ? r.ack === false : !r.seen)); // 拒否の申し出は ack:false のとき（2026-12-15）
+  const done = D().requests.filter(r => r.by === me().id && (r.status === 'approved' || r.status === 'declined') && (r.type === 'dnc' ? r.status === 'declined' && r.ack === false : !r.seen)); // 拒否の申し出は「拒否にしない」で ack:false のときだけ（拒否にしたときは知らせない・2026-12-15）
   $('#reqNotice').innerHTML = done.map(r => {
     const t = terrById(r.terrId);
     if (r.type === 'dnc') { // 拒否の申し出の結果（2026-12-15）
       const h = houseById(r.houseId), nm = esc(h ? dncAskLabel(h, r.unit || '') : (r.label || '家'));
-      return r.status === 'approved'
-        ? `<div class="notice info"><b>「${nm}」は、区域係が拒否にしました。</b>地図に「拒」が出ています。<span class="actions"><button class="btn small" data-reqseen="${esc(r.id)}">わかりました</button></span></div>`
-        : `<div class="notice info"><b>「${nm}」は、区域係が確かめて、拒否にしないことになりました。</b>くわしくは区域係に確認してください。<span class="actions"><button class="btn small" data-reqseen="${esc(r.id)}">わかりました</button></span></div>`;
+      return `<div class="notice info"><b>「${nm}」は、区域係が確かめて、拒否にしないことになりました。</b>くわしくは区域係に確認してください。<span class="actions"><button class="btn small" data-reqseen="${esc(r.id)}">わかりました</button></span></div>`;
     }
     if (r.type === 'delHouse') return r.status === 'approved'
       ? `<div class="notice info"><b>「${esc(r.label || '家')}」の削除が承認されました。</b>地図から消えています。<span class="actions"><button class="btn small" data-reqseen="${esc(r.id)}">わかりました</button></span></div>`
