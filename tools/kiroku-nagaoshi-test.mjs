@@ -10,7 +10,7 @@
    KN-4  長押し「会えた」→「再訪問する」→ メモ → 記録する：会えた＋自分の再訪問
    KN-5  長押し「留守」→「再訪問する」：留守の記録＋自分の再訪問（メモの画面が開く）
    KN-6  長押し →「今回は記録だけ」：記録だけ
-   KN-7  再訪問を使わない設定：「会えた」の長押しは「「会えた」で記録する／拒否」の枠（2026.13.208）→ 記録する で記録だけ
+   KN-7  再訪問を使わない設定：「会えた」の長押しは「「会えた」で記録する／拒否」の枠（2026.13.209）→ 記録する で記録だけ
    KN-8  自分の再訪問の家：「会えた」はメモの画面へ（今までどおり）
    KN-9  かんたんモード：押すと記録だけ・長押しで質問・枠の外でもどる
    KN-10 集合住宅の続けて入力：押すと記録して次の部屋へ・長押しで質問・「再訪問する」で留守＋再訪問
@@ -159,7 +159,7 @@ async function main() {
     s = await state(pg, h.k);
     ok(s.open && s.asking && s.ask && s.askCls.includes('ask-met') && s.visits.length === 0 && s.down.join() === 'met', 'KN-3b 長押し → 質問の枠（青）・ほかは暗い・まだ記録しない・押したボタンは沈んだまま', s);
     const dimmed = await pg.evaluate(() => { const S = document.getElementById('sheet'); const r = getComputedStyle((S.querySelector('.recmorebar') || S.querySelector('.history') || S.querySelector('.choice.c-away'))); const a = getComputedStyle(S.querySelector('.askbox')); return { ref: r.opacity, refPe: r.pointerEvents, ask: a.opacity }; });
-    ok(Number(dimmed.ref) < 0.5 && dimmed.refPe === 'none' && Number(dimmed.ask) === 1, 'KN-3c 枠の外（2026.13.208 からは下のバー）は暗く押せない・枠は明るい', dimmed);
+    ok(Number(dimmed.ref) < 0.5 && dimmed.refPe === 'none' && Number(dimmed.ask) === 1, 'KN-3c 枠の外（2026.13.209 からは下のバー）は暗く押せない・枠は明るい', dimmed);
     // 枠の外（家の名前のあたり）を押す
     const tb = await pg.locator('#sheetTitle').boundingBox();
     await pg.mouse.click(tb.x + 10, tb.y + 10); await pg.waitForTimeout(250);
@@ -218,7 +218,7 @@ async function main() {
     await pg.evaluate(hid => openTarget(hid, ''), h.hid);
     await long(pg, '[data-res="met"]');
     s = await state(pg, h.k);
-    ok(s.open && s.ask && s.visits.length === 0, 'KN-7a 再訪問を使わない設定：「会えた」の長押し →「「会えた」で記録する／拒否」の枠（2026.13.208）', s);
+    ok(s.open && s.ask && s.visits.length === 0, 'KN-7a 再訪問を使わない設定：「会えた」の長押し →「「会えた」で記録する／拒否」の枠（2026.13.209）', s);
     await tap(pg, '#sheet .askbox [data-fol="m"]');
     s = await state(pg, h.k);
     ok(!s.open && s.visits.join() === 'met' && !s.fol, 'KN-7b 「「会えた」で記録する」→ 記録だけ', s);
@@ -235,7 +235,7 @@ async function main() {
     await pg.evaluate(hid => openTarget(hid, ''), h.hid);
     await long(pg, '[data-res="met"]');
     s = await state(pg, h.k);
-    ok(s.open && s.ask && /「会えた」で記録しますか/.test(s.askText) && s.visits.length === 0, 'KN-8b 自分の再訪問の家：長押し →「「会えた」で記録する／拒否」の枠（再訪問の質問は出ない・2026.13.208）', s);
+    ok(s.open && s.ask && /「会えた」で記録しますか/.test(s.askText) && s.visits.length === 0, 'KN-8b 自分の再訪問の家：長押し →「「会えた」で記録する／拒否」の枠（再訪問の質問は出ない・2026.13.209）', s);
     await tap(pg, '#sheet .askbox [data-fol="m"]');
     s = await state(pg, h.k);
     ok(s.open && s.memo && !s.ask, 'KN-8c 「「会えた」で記録する」→ ふつうに押したときと同じメモの画面', s);

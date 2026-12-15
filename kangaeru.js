@@ -550,7 +550,7 @@
     const st = D().settings;
     const tsig = D().territories.map(t => t.id + ':' + (t.holder || '') + ':' + (t.awayPoolAt || '') + ':' + (t.completedAt || '') + ':' + (t.recLess ? 1 : 0) + ':' + (t.paperLentAt || '') + ':' + (t.dummy ? 1 : 0) + ':' + (t.extStop ? 1 : 0) + ':' + (t.lend || '') + ':' + (Array.isArray(t.focus) ? t.focus.length : 0)).join(',');
     const csig = activeCards().map(c => c.id).join(',');
-    const ssig = [st.recoLock, st.recoLeft, st.skipDays, st.skipDone, st.awayRecentDays, st.awayNoRepeat, st.awayScope, st.awayCap, st.donePct].join('|');
+    const ssig = [st.recoLock, st.recoLeft, st.skipDays, st.skipDone, st.awayRecentDays, st.awayNoRepeat, st.awayScope, st.awayCap, st.donePct, st.bizOut].join('|');
     // 今の時間帯を見ているときは、今の曜日・時刻で「同じ時間」に留守だった家を外す（2026.13.197・曜日ごと）。ほかの時間帯は、その時間帯のどの曜日でも留守だった家だけを外す
     const atD = slot === curSlot() && isNowView() ? new Date() : null;
     return memo(['kga', slot, atD ? atD.getDay() + ':' + Math.floor((atD.getHours() * 60 + atD.getMinutes()) / 5) : '', vl(), D().houses.length, D().awayCards.length, Object.keys(D().dnc).length, Object.keys(D().follows).length + ':' + Object.values(D().follows).filter(f => f && f.by === me().id).length, (D().returns || []).length, tsig, csig, ssig, me().id].join('|'), () => {
