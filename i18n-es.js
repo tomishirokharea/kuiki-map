@@ -3484,8 +3484,6 @@ window.KUIKI_I18N.es = {
 // 拒否の申し出（2026-12-15・2026.13.206）
 "拒否の申し出として、区域係に知らせます": "Se avisará al encargado como solicitud de «No visitar»",
 "区域係があなたに確かめてから、この{0}を拒否にするか決めます。決まるまでは、地図に「拒」は出ません（訪問は「会えた」で記録します）。": "El encargado lo confirmará con usted y decidirá si este lugar ({0}) queda como «No visitar». Mientras tanto, el mapa no muestra «拒» (la visita se anota como «En casa»).",
-"区域係の画面に、": "En la pantalla del encargado aparecerán ",
-"とこの{0}が出ます。区域係から確認の連絡が来ることがあります。": " y este lugar ({0}). Es posible que el encargado se comunique con usted para confirmarlo.",
 "区域係に知らせる": "Avisar al encargado",
 "区域係に知らせます": "Se avisará al encargado",
 "区域係が確かめてから、拒否にするか決めます": "El encargado lo confirmará y decidirá si queda como «No visitar»",
@@ -3533,5 +3531,7 @@ window.KUIKI_I18N.es = {
 "拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）": "Se avisó al encargado como solicitud de «No visitar» (él lo confirmará y decidirá)",
 "（拒否の申し出も取り消しました）": " (también se canceló la solicitud de «No visitar»)",
 "「{0}」に直しました（拒否の申し出も取り消しました）": "Cambiado a «{0}» (también se canceló la solicitud de «No visitar»)",
-"記録を取り消しました（拒否の申し出も取り消しました）": "Se canceló el registro (también la solicitud de «No visitar»)"
+"記録を取り消しました（拒否の申し出も取り消しました）": "Se canceló el registro (también la solicitud de «No visitar»)",
+"区域係の画面に、あなたの名前とこの{0}が出ます。区域係から確認の連絡が来ることがあります。": "En la pantalla del encargado aparecerán su nombre y este lugar ({0}). Es posible que el encargado se comunique con usted para confirmarlo.",
+"この拒否の申し出は、取り消されたか、ほかの区域係が先に決めていました。最新の状態にもどしました": "Esta solicitud de «No visitar» fue cancelada o ya la decidió otro encargado. Se actualizó al estado más reciente"
 };

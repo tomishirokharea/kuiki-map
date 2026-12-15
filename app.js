@@ -213,7 +213,7 @@ function refuseAskStepHtml(isUnit) {
   const w = isUnit ? '部屋' : '家';
   return `<div class="refhead"><i class="pin st-dnc">拒</i><b>拒否の申し出として、区域係に知らせます</b></div>
     <p>区域係があなたに確かめてから、この${w}を拒否にするか決めます。決まるまでは、地図に「拒」は出ません（訪問は「会えた」で記録します）。</p>
-    <p class="hint">区域係の画面に、<b>あなたの名前</b>とこの${w}が出ます。区域係から確認の連絡が来ることがあります。</p>
+    <p class="hint">区域係の画面に、あなたの名前とこの${w}が出ます。区域係から確認の連絡が来ることがあります。</p>
     <button class="btn block refok" data-refok>区域係に知らせる</button>
     <button class="btn block" data-back="${recIntOn() ? 'interest' : 'result'}">← まちがえた（前の選択にもどる）</button>`;
 }
@@ -2198,7 +2198,10 @@ async function flush(force) {
     // 留守宅カードが「区域ごとに1枚」で断られただけのとき（ほぼ同時にほかの端末が先に受け取った・2026.13.189）は、わけの分かる文にする。だれが受け取ったかは出さない
     const busyNos = rejectedList.every(r => r.c === 'awayCards' && r.why === 'terr_busy')
       ? [...new Set(rejectedList.map(r => { const c = D().awayCards.find(x => x.id === String(r.id)), t = c && terrById(c.terrId); return t ? t.no : ''; }))] : [];
-    if (rejectedList.every(r => r.c === 'dnc' && r.why === 'ask')) toast('拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）'); // すぐ拒否にできる設定が外れていたとき（2026-12-15・再監査 M-b）
+    const askOnly = rejectedList.every(r => r.c === 'dnc' && r.why === 'ask'); // すぐ拒否にできる設定が外れていたとき（2026-12-15・再監査 M-b）
+    const decided = rejectedList.every(r => r.c === 'dnc' && (r.why === 'ask' || r.why === 'decided'));
+    if (askOnly) toast('拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）');
+    else if (decided) toast('この拒否の申し出は、取り消されたか、ほかの区域係が先に決めていました。最新の状態にもどしました'); // 監査3 L3
     else if (fixed && busyNos.length === 1 && busyNos[0]) toast(`区域${busyNos[0]}の留守宅カードは、先に受け取られていました。元の状態にもどしました`);
     else toast(fixed ? `${kinds.join('・')}は受け付けられませんでした。元の状態にもどしました`
       : `${kinds.join('・')}は受け付けられませんでした。最新の情報に更新します`);
