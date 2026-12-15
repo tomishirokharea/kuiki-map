@@ -3518,7 +3518,7 @@ window.KUIKI_I18N.es = {
 "拒否の申し出は、もう区域係に届いています": "La solicitud de «No visitar» ya le llegó al encargado",
 "拒否の申し出": "Solicitud de «No visitar»",
 "拒否をすぐ登録できる": "Puede marcar «No visitar» de inmediato",
-"チェックのない人が「拒否」を押すと、すぐには拒否にならず、区域係の「今日」に申し出として届きます。チェックのある人は、今までどおりすぐ拒否になります（家と拒否の管理ができる人も、すぐ拒否になります）。": "Si una persona sin esta casilla toca «No visitar», no se marca de inmediato: llega como solicitud a «Hoy» del encargado. Con la casilla, se marca de inmediato como hasta ahora (también para quien puede gestionar casas y «No visitar»).",
+"チェックのない人が「拒否」を押すと、すぐには拒否にならず、区域係の「今日」に申し出として届きます。チェックのある人は、今までどおりすぐ拒否になります（監督・司会者・家と拒否の管理ができる人は、チェックがなくてもすぐ拒否になります）。": "Si una persona sin esta casilla toca «No visitar», no se marca de inmediato: llega como solicitud a «Hoy» del encargado. Con la casilla, se marca de inmediato como hasta ahora (los superintendentes, los conductores y quienes pueden gestionar casas y «No visitar» también lo marcan de inmediato, aunque no tengan la casilla).",
 "拒否の登録": "Marca No visitar",
 "{0}さんの拒否の登録は保存できませんでした（ほかの設定は保存しました）。スプレッドシートの users の13列目がほかに使われているか、サーバーの更新を待っています": "No se pudo guardar «Puede marcar No visitar» de {0} (lo demás sí se guardó). La columna 13 de la hoja users se usa para otra cosa, o falta actualizar el servidor",
 "{0}さんの拒否の申し出を拒否にしました": "marcó como «No visitar» la solicitud de {0}",
@@ -3531,5 +3531,6 @@ window.KUIKI_I18N.es = {
 "「{0}」に直しました（拒否の申し出も取り消しました）": "Cambiado a «{0}» (también se canceló la solicitud de «No visitar»)",
 "記録を取り消しました（拒否の申し出も取り消しました）": "Se canceló el registro (también la solicitud de «No visitar»)",
 "区域係の画面に、あなたの名前とこの{0}が出ます。区域係から確認の連絡が来ることがあります。": "En la pantalla del encargado aparecerán su nombre y este lugar ({0}). Es posible que el encargado se comunique con usted para confirmarlo.",
-"この拒否の申し出は、取り消されたか、ほかの区域係が先に決めていました。最新の状態にもどしました": "Esta solicitud de «No visitar» fue cancelada o ya la decidió otro encargado. Se actualizó al estado más reciente"
+"この拒否の申し出は、取り消されたか、ほかの区域係が先に決めていました。最新の状態にもどしました": "Esta solicitud de «No visitar» fue cancelada o ya la decidió otro encargado. Se actualizó al estado más reciente",
+"監督と司会者も、チェックがなくても拒否をすぐ登録できるようにしました（ほかの人は、区域係への拒否の申し出になります）。": "Los superintendentes y los conductores también pueden marcar «No visitar» de inmediato, aunque no tengan la casilla (los demás envían una solicitud al encargado).",
 };
