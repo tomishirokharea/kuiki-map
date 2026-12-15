@@ -3046,8 +3046,11 @@ const unitsIn = (h, t) => (isSpecial(t) ? specialTargets(h, t) : targets(h).filt
 /* 住居以外の家・部屋（会社・店舗など。種別が「住居」でない）を、ふつうの区域の回った割合（％）に入れないか（係の設定 bizOut・2026-12-15）。
    ・特別区域は、えらんだ種別の家を集めた区域なので、いつも割合に入れる（その特別区域の割合に数える）
    ・割合（完了の目安）に入れないだけで、地図・訪ねる家・留守宅カードからは外さない。サーバーの rateOut_ と同じ決まり
-   ・外国語の家は種別が住居のまま（D().langs）なので、入れる */
-const rateOut = (t, h, u) => Number(D().settings.bizOut) === 1 && !isSpecial(t) && (h.type === 'apt' ? unitKind(h, u) : kindOf(h)) !== 'home';
+   ・外国語の家は種別が住居のまま（D().langs）なので、入れる
+   ・集合住宅は部屋ごとの種別で決める（建物ぜんたいの種別は見ない。特別区域の spMatch と同じ）
+   ・設定を保存できる新しいサーバー（capBizOut）のときだけ（古いサーバーでは設定が残らず、端末ごとに数え方がずれるため・監査 I-1） */
+const capBizOut = () => !LIVE || Number(D().settings.capBizOut) === 1;
+const rateOut = (t, h, u) => Number(D().settings.bizOut) === 1 && capBizOut() && !isSpecial(t) && (h.type === 'apt' ? unitKind(h, u) : kindOf(h)) !== 'home';
 const houseInTerr = (h, tid) => { const t = terrById(tid); return isSpecial(t) ? inSpecial(h, t) : h.terrId === tid; };
 const specialKindsText = t => {
   if (!isSpecial(t)) return '';
@@ -3178,7 +3181,7 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
   { v: '2026.13.208', role: 'admin', items: [ // 係だけ・起動時のお知らせには出さない（係の設定を1つ足しただけ。はじめは今までどおり）
-    ['設', '区域係：区域の返し方の設定に「住居以外の家（店・会社など）を、回り終えた割合（％）に入れる」を足しました。「入れない」にすると、ふつうの区域の割合を住居だけで数えます。特別区域で集めた店などは、その特別区域の割合に入れます。店などの家は、地図や訪ねる家から外しません。はじめは「入れる」（今までどおり）です。']
+    ['設', '区域係：「区域カードの貸し出しと返却」の設定に「住居以外の家（店・会社など）を、回り終えた割合（％）に入れる」を足しました。「入れない」にすると、ふつうの区域の割合を住居だけで数えます。特別区域で集めた店などは、その特別区域の割合に入れます。店などの家は、地図や訪ねる家から外しません。はじめは「入れる」（今までどおり）です。']
   ] },
   { v: '2026.13.207', items: [ // 起動時のお知らせには出さない
     ['拒', '監督と司会者も、チェックがなくても拒否をすぐ登録できるようにしました（ほかの人は、区域係への拒否の申し出になります）。']
@@ -4759,7 +4762,7 @@ function renderLegend() {
   const helpers = helpersOf(r.t).length;
   const mp2 = myPart(r.t), ps2 = partsOf(r.t);
   box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + 1}人で回る）` : ''}<br>
-      <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.done} / ${total}</b>（${pct}%）</span>${n.out ? `<br><small class="muted">割合（%）には、住居以外（店・会社など）の${n.out}軒を入れていません</small>` : ''}</p>
+      <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.out ? r.rc.done : n.done} / ${n.out ? r.rc.todo + r.rc.done + r.rc.recent : total}</b>（${pct}%）</span>${n.out ? `<br><small class="muted">住居以外（店・会社など）の${n.out}軒は、割合に入れていません</small>` : ''}</p>
     <div class="progress big" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${pct}%"></i></div>
     ${mp2 ? `<p class="okmsg"><b>今日のあなたの範囲</b>　${esc(partMates(mp2).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と回ります（${mp2.ro ? esc(partRoomsNote(mp2)) : '緑の線の中'}）</p>
       <div class="row"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${center(mp2.poly)[0].toFixed(6)},${center(mp2.poly)[1].toFixed(6)}" target="_blank" rel="noopener">Googleマップでこの範囲へ</a></div>` : ''}
@@ -10076,8 +10079,8 @@ function renderInbox() {
       <div class="seg" role="group" aria-label="完了の数に入れる">
         <button type="button" data-sset="skipDone" data-v="1" aria-pressed="${st.skipDone !== 0}">入れる</button>
         <button type="button" data-sset="skipDone" data-v="0" aria-pressed="${st.skipDone === 0}">入れない</button></div></div>`,
-    bizOut: `<div class="setrow">
-      <span>住居以外の家（店・会社など）を、回り終えた割合（％）に入れる<br><small class="hint">入れないと、区域の割合は住居だけで数えます。特別区域で集めた店などは、その特別区域の割合に入れます。地図や訪ねる家からは外しません</small></span>
+    bizOut: !capBizOut() ? '' : `<div class="setrow">
+      <span>住居以外の家（店・会社など）を、回り終えた割合（％）に入れる<br><small class="hint">入れないと、区域の割合は住居だけで数えます。特別区域で集めた店などは、その特別区域の割合に入れます。地図や訪ねる家からは外しません。集合住宅は部屋ごとの種別で決まります</small></span>
       <div class="seg" role="group" aria-label="住居以外を割合に入れる">
         <button type="button" data-sset="bizOut" data-v="0" aria-pressed="${Number(st.bizOut) !== 1}">入れる</button>
         <button type="button" data-sset="bizOut" data-v="1" aria-pressed="${Number(st.bizOut) === 1}">入れない</button></div></div>`,
