@@ -155,6 +155,8 @@ window.KUIKI_I18N.es = {
 "未": "·",
 "留": "A",
 "もう来ないでほしいと言われた": "Pidió que no volvamos",
+"拒否・これまでの記録など": "No visitar · registros",
+"拒否・前回の記録": "No visitar y última visita",
 "留守{0}": "Ausente{0}",
 "だいたいで大丈夫です。子どもだけが出たときは、記録せずに「留守」にしてください。": "Basta con algo aproximado. Si solo salió un niño, no anote nada y márquelo «Ausente».",
 "会えた方は、どちらに近いですか？": "¿A qué edad se acerca la persona?",
@@ -3533,4 +3535,5 @@ window.KUIKI_I18N.es = {
 "区域係の画面に、あなたの名前とこの{0}が出ます。区域係から確認の連絡が来ることがあります。": "En la pantalla del encargado aparecerán su nombre y este lugar ({0}). Es posible que el encargado se comunique con usted para confirmarlo.",
 "この拒否の申し出は、取り消されたか、ほかの区域係が先に決めていました。最新の状態にもどしました": "Esta solicitud de «No visitar» fue cancelada o ya la decidió otro encargado. Se actualizó al estado más reciente",
 "監督と司会者も、チェックがなくても拒否をすぐ登録できるようにしました（ほかの人は、区域係への拒否の申し出になります）。": "Los superintendentes y los conductores también pueden marcar «No visitar» de inmediato, aunque no tengan la casilla (los demás envían una solicitud al encargado).",
+"家をタップしたときの記録の画面で、「会えた」「留守」のボタンを画面の下（片手で押しやすいところ）に置きました。たまにしか使わない「拒否」と、これまでの記録・道順などは、画面を上にスワイプするか、ボタンの下の「拒否・これまでの記録など」を押すと出ます（集合住宅の「続けて入力」は今までどおりです）。": "En la pantalla para anotar una casa, los botones «En casa» y «Ausente» ahora están abajo, donde se tocan fácilmente con una mano. «No visitar», los registros anteriores y la ruta aparecen al deslizar la pantalla hacia arriba o al tocar «No visitar · registros» debajo de los botones (la entrada seguida de edificios no cambia)."
 };

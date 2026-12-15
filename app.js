@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.207';
+var APP_JS_VER = '2026.13.208';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -179,12 +179,33 @@ const skipNoteHtml = (what, admin) => `<div class="notice skipnote"><b>この${w
 /* 外国語の家で、係の設定により区域カードでは訪問しない言語のとき（2026-11-08）。言語の名前は区域係にだけ出す */
 const langNoteHtml = (what, k) => { const v = langV(k), nm = isAdmin() && v && v.l ? langName(v.l) : ''; return `<div class="notice skipnote"><b>外国語の${what}です${nm ? `（${esc(nm)}）` : ''}。</b>区域係の設定で、この言語の${what}は区域カードでは訪問しません。</div>`; };
 const refuseBtnHtml = () => `<button class="choice refbtn" data-int="拒否"><i class="pin st-dnc">拒</i>拒否<small>もう来ないでほしいと言われた</small></button>`;
-function resultChoicesHtml(awaySub, picked) { // picked：長押しした結果（質問が出ている間、沈んだままにする）
+function resultChoicesHtml(awaySub, picked, noRef) { // picked：長押しした結果（質問が出ている間、沈んだままにする）。noRef：拒否は下のかくした部分に置く（recMoreHtml）
   const dn = r => (picked === r ? ' down' : '');
   return `<div class="choices two">
       <button class="choice c-met${dn('met')}" data-res="met"><span class="hold"></span><i class="pin st-met">会</i>会えた</button>
       <button class="choice c-away${dn('away')}" data-res="away"><span class="hold"></span><i class="pin st-away">留</i>留守${awaySub ? `<small>${awaySub}</small>` : ''}</button>
-    </div>` + (recIntOn() ? '' : refuseBtnHtml());
+    </div>` + (recIntOn() || noRef ? '' : refuseBtnHtml());
+}
+/* 家の記録の画面（2026-12-15）：はじめは「会えた・留守」までだけを出して、ボタンを画面の下（片手で押しやすいところ）に置く。
+   拒否・これまでの記録などは、たまにしか使わないので、画面を上にスワイプするか、下のバーを押すと出る。
+   使い方：b += recMoreHtml(label, html) で「バー＋かくした部分」を作り、setSheet のあとで bindPeek(S, st) を呼ぶ。
+   st.more が true（一度出した）のときは、描き直しても出したまま */
+function recMoreHtml(label, html) {
+  return `<button type="button" class="recmorebar" data-recmore aria-expanded="false" aria-controls="recMore"><span class="chev" aria-hidden="true"></span>${label}</button>`
+    + `<div class="recmore" id="recMore">${html}</div>`;
+}
+let peekOpen = null; // 今の画面の「かくした部分を出す」。setSheet・closeSheet で消す
+function bindPeek(S, st) {
+  const on = !st.more && !!S.querySelector('.recmore');
+  S.classList.toggle('peek', on);
+  if (!on) return;
+  peekOpen = focus => {
+    peekOpen = null; st.more = true;
+    S.classList.remove('peek'); S.classList.add('peekin');
+    setTimeout(() => S.classList.remove('peekin'), 400);
+    if (focus) { const f = S.querySelector('.recmore button, .recmore a[href], .recmore summary'); if (f) f.focus({ preventScroll: true }); }
+  };
+  $$('[data-recmore]', S).forEach(x => x.onclick = () => { if (peekOpen) peekOpen(true); });
 }
 /* 年代の選択（だいたいで） */
 function ageChoicesHtml() {
@@ -3172,6 +3193,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.208', items: [ // 起動時のお知らせに出すかは R A さんに確かめる
+    ['記', '家をタップしたときの記録の画面で、「会えた」「留守」のボタンを画面の下（片手で押しやすいところ）に置きました。たまにしか使わない「拒否」と、これまでの記録・道順などは、画面を上にスワイプするか、ボタンの下の「拒否・これまでの記録など」を押すと出ます（集合住宅の「続けて入力」は今までどおりです）。']
+  ] },
   { v: '2026.13.207', items: [ // 起動時のお知らせには出さない
     ['拒', '監督と司会者も、チェックがなくても拒否をすぐ登録できるようにしました（ほかの人は、区域係への拒否の申し出になります）。']
   ] },
@@ -3879,6 +3903,7 @@ function setSheet(html) {
   sheetGuard = null;
   const s = $('#sheet');
   s.classList.remove('asking'); s.onclick = null; // 長押しの質問（bindAskOutside）の暗さと「枠の外」の受け付けは、画面を入れかえるたびに外す（監査 C-1・2026.13.200）
+  s.classList.remove('peek', 'peekin'); peekOpen = null; // 記録の画面の「かくした部分」も、画面ごとに付け直す（bindPeek・2026-12-15）
   document.body.classList.add('sheet-open');
   // ただのお知らせ（取り消すボタンのないもの）は、画面の下のボタンを隠さないように消す
   const tt = $('#toast');
@@ -3911,7 +3936,7 @@ function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.h
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
-  { const s = $('#sheet'); s.classList.remove('asking'); s.onclick = null; } // 監査 C-1
+  { const s = $('#sheet'); s.classList.remove('asking', 'peek', 'peekin'); s.onclick = null; peekOpen = null; } // 監査 C-1
   hideWheel();
   qrWatching = false;
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
@@ -5512,6 +5537,7 @@ function openTarget(hid, unit, fromBuilding, review) {
   const st = { step: review ? 'review' : 'result', age: null, interest: null, override: false, detail: !!review };
   const title = targetName(h, unit);
   const sub = t ? `区域${t.no}　${esc(t.name)}` : '区域の線の外';
+  const recentMetHtml = () => `<div class="notice info"><b>最近（${daysSince(sum(k).met.at)}日前）会えた家です。</b>区域を回るときは、とばしてかまいません。</div>`;
 
   const paint = () => {
     const vs = visitsOf(k), dnc = dncAt(k);
@@ -5530,10 +5556,13 @@ function openTarget(hid, unit, fromBuilding, review) {
     if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
 
 
+    // 会えた・留守の画面では、ボタンより下（拒否・これまでの記録など）をはじめはかくす（peek・2026-12-15）
+    const peek = !blocked && (st.step === 'result' || st.step === 'follow') && !recIntOn();
     if (!blocked) {
       if (st.step === 'result' || st.step === 'follow') {
         b += recentOtherHtml(k);
-        b += `<p class="q">訪問の結果を選んでください</p>` + resultChoicesHtml('', st.step === 'follow' ? st.ask : '');
+        if (recentMet(k)) b += recentMetHtml(); // とばしてよいかは、押す前に分かるように、ボタンの上に出す
+        b += `<p class="q">訪問の結果を選んでください</p>` + resultChoicesHtml('', st.step === 'follow' ? st.ask : '', peek);
         if (st.step === 'follow') b += followAskHtml(st.ask); // 長押しのあとの質問（ほかは暗くする・2026.13.200）
       } else if (st.step === 'age') {
         b += ageChoicesHtml();
@@ -5546,13 +5575,14 @@ function openTarget(hid, unit, fromBuilding, review) {
       }
     }
 
+    const top = b; b = '';
     if (h.prov) b += houseHasRec(h)
       // 記録・拒否・注意・再訪問のある仮の家は、ここでは消せない（H8。係以外はサーバーも止める）
       ? `<div class="notice warn"><b>この家は、地図のデータから自動で入れた「仮の家」です。</b>この家には、訪問の記録・拒否・注意・再訪問のどれかがあるため、ここでは消せません。家ではないときは、区域係に削除を申請してください。
         <span class="actions"><button class="btn small" id="provAsk">${mgrCanDel(h) ? 'この家を削除する' : 'この家の削除を申請する'}</button></span></div>`
       : `<div class="notice warn"><b>この家は、地図のデータから自動で入れた「仮の家」です。</b>ほんとうに家があるか確かめてください。記録をつけると、ふつうの家になります。
       <span class="actions"><button class="btn small danger" id="provDrop">ここは家ではない（消す）</button></span></div>`;
-    if (recentMet(k)) b += `<div class="notice info"><b>最近（${daysSince(sum(k).met.at)}日前）会えた家です。</b>区域を回るときは、とばしてかまいません。</div>`;
+    if (recentMet(k) && !peek) b += recentMetHtml();
     if (isUnmet(k) && UI.cSlot !== 'off') b += `<div class="notice info">これまで留守だった時間帯：${slotList(triedSlots(k)).map(slotShort).join('、')}<br>ほかの時間帯に訪ねてみてください。</div>`;
     const hasDetail = featFollow() && vs.some(v => seeV(v, k) && (v.age || v.interest));
     b += `<h3 class="sub">これまでの記録${hasDetail ? ` <button class="btn small" id="shDetail">${st.detail ? 'くわしい表示を閉じる' : 'くわしく表示'}</button>` : ''}</h3>`;
@@ -5586,9 +5616,11 @@ function openTarget(hid, unit, fromBuilding, review) {
       const hk = kindOf(h);
       b += `<button class="btn block" id="fEditHouse">この家を編集</button>`;
     }
+    b = top + (peek ? recMoreHtml('拒否・これまでの記録など', refuseBtnHtml() + b) : b);
     setSheet(b);
 
     const S = $('#sheet');
+    bindPeek(S, st);
     bindAskOutside(S, st, paint);
     bindResultPress(S, (r, long) => {
       const save = (res, ex) => saveVisit(hid, unit, res, ex);
@@ -12224,6 +12256,7 @@ function bindSheetSwipe() {
     const dx = e.touches[0].clientX - x0;
     if (!on) {
       if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+      if (dy < 0 && Math.abs(dy) > Math.abs(dx) && peekOpen) { y0 = null; peekOpen(false); return; } // 記録の画面：上にスワイプで、かくした部分（拒否・これまでの記録など）を出す（2026-12-15）
       if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) { y0 = null; return; } // 上や横に動かしたときは、ふつうのスクロール
       on = true;
     }
@@ -12231,6 +12264,8 @@ function bindSheetSwipe() {
     s.classList.add('dragging');
     s.style.transform = `translateY(${Math.max(0, dy)}px)`;
   }, { passive: false });
+  // パソコン：かくした部分がある記録の画面で、ホイールを下に回したら出す（上にスワイプと同じ）
+  s.addEventListener('wheel', e => { if (e.deltaY > 0 && peekOpen) peekOpen(false); }, { passive: true });
   s.addEventListener('touchend', () => {
     if (y0 === null) return;
     y0 = null;

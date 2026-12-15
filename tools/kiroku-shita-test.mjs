@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+/* =====================================================================
+   家の記録の画面：会えた・留守を画面の下に・拒否などは上にスワイプで出す　の試験（2026.13.208・2026-12-15）
+   使い方（リポジトリのいちばん上で）：node tools/kiroku-shita-test.mjs
+   必要なもの：playwright と chromium。試作モード（GAS のURLなし）で、ネットにはつながない
+   KS-1  詳しく（390×844）：開いたとき、拒否・これまでの記録・道順は出ていない。会えた・留守は画面の下（下から3分の1の中）
+   KS-2  下のバー「拒否・これまでの記録など」を押す → 全部出る・バーは消える・拒否のボタンに移る
+   KS-3  タッチで上にスワイプ → 全部出る。「会えた」の上から始めても記録しない
+   KS-4  パソコン（1280）：ホイールを下に回す → 全部出る
+   KS-5  出したあと「拒否」→ 拒否の確認（または申し出）の画面へ進める
+   KS-6  かくしたままの長押し：質問の枠が出る（ほかは暗い）・枠の外でもどると、またかくれた形
+   KS-7  出したあと描き直しても（くわしく表示）出したまま。閉じて開き直すと、またかくれる
+   KS-8  かんたんモード：拒否・前回・閉じるはかくれ、バーで出る。出したあと拒否へ進める
+   KS-9  記録を見る画面（review）・集合住宅の続けて入力は、今までどおり（かくさない）
+   KS-10 最近会えた家：「とばしてかまいません」は、かくさずボタンの上に出る
+   KS-11 下にスワイプで閉じる（かくしたまま）は今までどおり
+   KS-12 スペイン語・大きい文字（375×667）：はみ出さない・画面のエラーなし
+   ===================================================================== */
+import { chromium } from 'playwright';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CFG = lang => `window.KUIKI_CONFIG={apiUrl:'',lang:'${lang}',homeView:[26.18,127.68],homeZoom:16,ageData:true};`;
+const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+
+let ng = 0;
+const ok = (c, name, got) => { if (!c) ng++; console.log((c ? 'OK  ' : 'NG  ') + name + (c ? '' : `  → ${JSON.stringify(got)}`)); };
+
+function serve(lang) {
+  return new Promise(res => {
+    const srv = http.createServer((req, rsp) => {
+      const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (u.endsWith('/config.js')) { rsp.writeHead(200, { 'content-type': 'application/javascript' }); return rsp.end(CFG(lang)); }
+      const f = path.join(ROOT, u === '/' ? 'index.html' : u);
+      if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rsp.writeHead(404); return rsp.end(); }
+      rsp.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
+      fs.createReadStream(f).pipe(rsp);
+    }).listen(0, '127.0.0.1', () => res(srv));
+  });
+}
+
+async function open(browser, port, lang, errs, { width = 390, height = 844, simple = false, touch = false, big = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+  await ctx.route(/cyberjapandata|gsi\.go\.jp|fonts\.googleapis|fonts\.gstatic|script\.google|open-meteo/, r => r.abort());
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(`${lang}/${width}/${simple ? 'simple' : 'detail'}: ${String(e && e.message || e).slice(0, 200)}`));
+  await pg.goto(`http://127.0.0.1:${port}/index.html?lang=${lang}`, { waitUntil: 'load' });
+  await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data && typeof openTarget === 'function' && typeof bindPeek === 'function', null, { timeout: 30000 });
+  await pg.waitForTimeout(1000);
+  await pg.evaluate(([simple, big]) => {
+    document.querySelectorAll('.splash,#splash').forEach(e => e.remove());
+    const n = document.getElementById('news'); if (n) n.hidden = true;
+    try { closeHello(true); } catch (e) { /* なにもしない */ }
+    try { closeSheet(); } catch (e) { /* なにもしない */ }
+    UI.mode = simple ? 'simple' : 'detail'; UI.fFollow = 'on'; UI.hello = 'off';
+    if (big) UI.pct = 160;
+    applyUi();
+    const hl = document.getElementById('hello'); if (hl) hl.remove();
+  }, [simple, big]);
+  return { ctx, pg };
+}
+
+/* 一戸建て（区域あり・拒否でない）を1つえらび、自分が受け取っている区域にして、記録を消す。withHist：留守の記録を2つ入れる */
+async function setupHouse(pg, skip = 0, withHist = true) {
+  return pg.evaluate(([skip, withHist]) => {
+    const my = me().id;
+    const hs = D().houses.filter(x => x.type !== 'apt' && !(x.units && x.units.length) && x.terrId && terrById(x.terrId) && !x.prov &&
+      !Object.keys(D().dnc).some(k => k.indexOf(x.id + '|') === 0));
+    const h = hs[skip], k = K(h.id, ''), t = terrById(h.terrId);
+    t.holder = my; t.lentAt = new Date(Date.now() - 864e5).toISOString(); t.group = null;
+    D().visits = D().visits.filter(v => v.houseId !== h.id);
+    delete D().follows[k];
+    if (withHist) [20, 40].forEach((d, i) => D().visits.push({ id: 'ks' + skip + i, houseId: h.id, unit: '', result: 'away', at: new Date(Date.now() - d * 864e5).toISOString(), by: my }));
+    D().visits.sort((a, b) => (a.at < b.at ? 1 : -1));
+    if (typeof buildIndex === 'function') buildIndex();
+    renderAll();
+    return { hid: h.id, k };
+  }, [skip, withHist]);
+}
+const state = (pg, k) => pg.evaluate(k => {
+  const S = document.getElementById('sheet');
+  const vis = sel => { const e = S.querySelector(sel); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const m = S.querySelector('[data-res="met"]'), r = m ? m.getBoundingClientRect() : null;
+  return {
+    open: !S.hidden, peek: S.classList.contains('peek'), asking: S.classList.contains('asking'),
+    bar: vis('.recmorebar'), ref: vis('.refbtn'), hist: vis('ul.history') || vis('h3.sub'), nav: !!S.querySelector('.recmore') && vis('.recmore'),
+    metBottom: r ? Math.round(r.bottom) : null, vh: innerHeight, ask: vis('.askbox'),
+    visits: D().visits.filter(v => K(v.houseId, v.unit) === k).map(v => v.result),
+    active: document.activeElement && (document.activeElement.className || document.activeElement.tagName),
+    step: (S.querySelector('.refhead, .refask, [data-refok]') ? 'dnc' : ''),
+    xOverflow: S.scrollWidth > S.clientWidth + 1, text: S.textContent
+  };
+}, k);
+async function press(pg, sel, ms) {
+  const bb = await pg.locator(sel).first().boundingBox();
+  await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  await pg.mouse.down();
+  if (ms) await pg.waitForTimeout(ms);
+  await pg.mouse.up();
+  await pg.waitForTimeout(300);
+}
+
+async function main() {
+  const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
+  const errs = [];
+  const srvJa = await serve('ja'), portJa = srvJa.address().port;
+  const srvEs = await serve('es'), portEs = srvEs.address().port;
+  try {
+    const { ctx, pg } = await open(browser, portJa, 'ja', errs);
+
+    /* ---------- KS-1 ---------- */
+    let h = await setupHouse(pg, 0);
+    await pg.evaluate(hid => openTarget(hid, ''), h.hid);
+    let s = await state(pg, h.k);
+    ok(s.open && s.peek && s.bar && !s.ref && !s.hist && !s.nav, 'KS-1a 開いたとき：拒否・これまでの記録はかくれていて、下のバーだけ出る', s);
+    ok(s.metBottom > s.vh * 2 / 3 && s.metBottom <= s.vh, `KS-1b 会えた・留守は画面の下（ボタンの下の端 ${s.metBottom} / ${s.vh}）`, s);
+    ok(s.text.includes('拒否・これまでの記録など'), 'KS-1c バーの文字「拒否・これまでの記録など」', s.text.slice(0, 200));
+    const aria0 = await pg.getAttribute('.recmorebar', 'aria-expanded');
+    ok(aria0 === 'false', 'KS-1d バーは aria-expanded=false', aria0);
+
+    /* ---------- KS-2 ---------- */
+    await press(pg, '.recmorebar', 60);
+    s = await state(pg, h.k);
+    ok(!s.peek && !s.bar && s.ref && s.hist && s.visits.length === 2, 'KS-2a バーを押す → 拒否・これまでの記録が出る（記録はしない）', s);
+    ok(/refbtn/.test(s.active), 'KS-2b 出したあと、拒否のボタンに移る（キーボード・読み上げ）', s.active);
+
+    /* ---------- KS-5 ---------- */
+    await press(pg, '.refbtn', 60);
+    s = await state(pg, h.k);
+    ok(s.open && s.step === 'dnc' && !s.peek && s.visits.length === 2, 'KS-5 出したあと「拒否」→ 拒否の確認（申し出）の画面へ', s);
+
+    /* ---------- KS-7 ---------- */
+    h = await setupHouse(pg, 1);
+    await pg.evaluate(hid => {
+      const k = K(hid, ''); const v = D().visits.find(x => K(x.houseId, x.unit) === k); v.result = 'met'; v.age = '若い'; v.interest = 'あり';
+      if (typeof buildIndex === 'function') buildIndex();
+      openTarget(hid, '');
+    }, h.hid);
+    await press(pg, '.recmorebar', 60);
+    const hasDetail = await pg.locator('#shDetail').count();
+    if (hasDetail) {
+      await pg.locator('#shDetail').click(); await pg.waitForTimeout(200);
+      s = await state(pg, h.k);
+      ok(!s.peek && s.ref && s.hist, 'KS-7a 出したあと描き直しても（くわしく表示）出したまま', s);
+    } else ok(true, 'KS-7a （くわしく表示のボタンがない設定なので、とばす）');
+    await pg.evaluate(() => closeSheet());
+    await pg.evaluate(hid => openTarget(hid, ''), h.hid);
+    s = await state(pg, h.k);
+    ok(s.peek && !s.ref, 'KS-7b 閉じて開き直すと、またかくれる', s);
+
+    /* ---------- KS-6 ---------- */
+    h = await setupHouse(pg, 2);
+    await pg.evaluate(hid => openTarget(hid, ''), h.hid);
+    await press(pg, '[data-res="met"]', 850);
+    s = await state(pg, h.k);
+    ok(s.asking && s.ask && s.visits.length === 2, 'KS-6a かくしたまま長押し → 質問の枠が出る・まだ記録しない', s);
+    const sb = await pg.locator('#sheet .sheet-head').boundingBox();
+    await pg.mouse.click(sb.x + 40, sb.y + 10); await pg.waitForTimeout(300);
+    s = await state(pg, h.k);
+    ok(!s.asking && !s.ask && s.peek && !s.ref && s.visits.length === 2, 'KS-6b 枠の外を押す → 記録せず、かくれた形にもどる', s);
+    await press(pg, '[data-res="away"]', 60);
+    s = await state(pg, h.k);
+    ok(!s.open && s.visits[0] === 'away' && s.visits.length === 3, 'KS-6c かくしたまま「留守」を押す → 記録だけ（今までどおり）', s);
+
+    /* ---------- KS-9 ---------- */
+    h = await setupHouse(pg, 3);
+    await pg.evaluate(hid => openTarget(hid, '', false, true), h.hid);
+    s = await state(pg, h.k);
+    ok(!s.peek && s.hist && !s.bar, 'KS-9a 記録を見る画面（review）はかくさない', s);
+    await pg.evaluate(() => closeSheet());
+    const apt = await pg.evaluate(() => {
+      const h = D().houses.find(x => x.units && x.units.length >= 3 && x.terrId && terrById(x.terrId) && !x.prov && !x.units.some(u => D().dnc[K(x.id, u)]));
+      const t = terrById(h.terrId); t.holder = me().id; t.lentAt = new Date(Date.now() - 864e5).toISOString(); t.group = null; delete t.parts;
+      renderAll(); openAptSeq(h.id, h.units[0]); return K(h.id, h.units[0]);
+    });
+    s = await state(pg, apt);
+    ok(!s.peek && s.ref && !s.bar, 'KS-9b 集合住宅の続けて入力は今までどおり（拒否のボタンが出ている）', s);
+    await pg.evaluate(() => closeSheet());
+
+    /* ---------- KS-10 ---------- */
+    h = await setupHouse(pg, 4, false);
+    await pg.evaluate(hid => {
+      D().visits.unshift({ id: 'ksm', houseId: hid, unit: '', result: 'met', at: new Date(Date.now() - 3 * 864e5).toISOString(), by: 'someone-else' });
+      if (typeof buildIndex === 'function') buildIndex();
+      openTarget(hid, '');
+    }, h.hid);
+    const rm = await pg.evaluate(() => {
+      const S = document.getElementById('sheet'), n = [...S.querySelectorAll('.notice')].find(e => /とばしてかまいません/.test(e.textContent));
+      if (!n) return { found: false };
+      const r = n.getBoundingClientRect(), b = S.querySelector('[data-res="met"]').getBoundingClientRect();
+      return { found: true, shown: r.height > 0, above: r.bottom <= b.top, inMore: !!n.closest('.recmore') };
+    });
+    ok(rm.found && rm.shown && rm.above && !rm.inMore, 'KS-10 最近会えた家：「とばしてかまいません」はボタンの上に出る（かくさない）', rm);
+    await pg.evaluate(() => closeSheet());
+    await ctx.close();
+
+    /* ---------- KS-3・KS-11（タッチ） ---------- */
+    {
+      const { ctx: tctx, pg: tp } = await open(browser, portJa, 'ja', errs, { touch: true });
+      const cdp = await tctx.newCDPSession(tp);
+      const swipe = async (x, y0, y1) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+        for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + (y1 - y0) * i / 6 }] }); await tp.waitForTimeout(16); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await tp.waitForTimeout(500);
+      };
+      let th = await setupHouse(tp, 5);
+      await tp.evaluate(hid => openTarget(hid, ''), th.hid);
+      let bb = await tp.locator('[data-res="met"]').boundingBox();
+      await swipe(bb.x + bb.width / 2, bb.y + bb.height / 2, bb.y + bb.height / 2 - 120);
+      let ts = await state(tp, th.k);
+      ok(ts.open && !ts.peek && ts.ref && ts.hist && ts.visits.length === 2, 'KS-3a タッチ：「会えた」の上から上にスワイプ → 全部出る・記録しない', ts);
+      await tp.evaluate(() => closeSheet());
+      await tp.evaluate(hid => openTarget(hid, ''), th.hid);
+      bb = await tp.locator('#sheet .sheet-head').boundingBox();
+      await swipe(bb.x + 60, bb.y + 20, bb.y - 100);
+      ts = await state(tp, th.k);
+      ok(!ts.peek && ts.ref, 'KS-3b タッチ：見出しから上にスワイプ → 全部出る', ts);
+      await tp.evaluate(() => closeSheet());
+      await tp.evaluate(hid => openTarget(hid, ''), th.hid);
+      bb = await tp.locator('#sheet .sheet-head').boundingBox();
+      await swipe(bb.x + 60, bb.y + 20, bb.y + 220);
+      ts = await state(tp, th.k);
+      ok(!ts.open && ts.visits.length === 2, 'KS-11 下にスワイプ → 閉じる（記録しない）', ts);
+      await tctx.close();
+    }
+
+    /* ---------- KS-4（パソコン・ホイール） ---------- */
+    {
+      const { ctx: c2, pg: p2 } = await open(browser, portJa, 'ja', errs, { width: 1280, height: 900 });
+      const th = await setupHouse(p2, 6);
+      await p2.evaluate(hid => openTarget(hid, ''), th.hid);
+      let ps = await state(p2, th.k);
+      ok(ps.peek && ps.bar && !ps.ref, 'KS-4a パソコン（1280）：はじめはかくれている', ps);
+      const bb = await p2.locator('#sheet').boundingBox();
+      await p2.mouse.move(bb.x + bb.width / 2, bb.y + 40);
+      await p2.mouse.wheel(0, 200); await p2.waitForTimeout(400);
+      ps = await state(p2, th.k);
+      ok(!ps.peek && ps.ref && ps.hist, 'KS-4b ホイールを下に回す → 全部出る', ps);
+      await c2.close();
+    }
+
+    /* ---------- KS-8（かんたんモード） ---------- */
+    {
+      const { ctx: c3, pg: p3 } = await open(browser, portJa, 'ja', errs, { simple: true });
+      const th = await setupHouse(p3, 7);
+      await p3.evaluate(hid => openTarget(hid, ''), th.hid);
+      let ps = await state(p3, th.k);
+      const closeVis = await p3.evaluate(() => { const b = document.querySelector('#sheet .recmore [data-close]'); return !!b && b.getBoundingClientRect().height > 0; });
+      ok(ps.peek && ps.bar && !ps.ref && !closeVis && ps.text.includes('拒否・前回の記録'), 'KS-8a かんたん：拒否・前回・閉じるはかくれて、バー「拒否・前回の記録」', { ps, closeVis });
+      ok(ps.metBottom > ps.vh * 2 / 3, `KS-8b かんたん：会えた・留守は画面の下（${ps.metBottom} / ${ps.vh}）`, ps);
+      await press(p3, '.recmorebar', 60);
+      ps = await state(p3, th.k);
+      ok(!ps.peek && ps.ref && /前回/.test(ps.text), 'KS-8c バーを押す → 拒否・前回が出る', ps);
+      await press(p3, '.refbtn', 60);
+      ps = await state(p3, th.k);
+      ok(ps.step === 'dnc' && ps.visits.length === 2, 'KS-8d かんたん：拒否 → 確認（申し出）の画面へ', ps);
+      await p3.evaluate(() => closeSheet());
+      await p3.evaluate(hid => openTarget(hid, ''), th.hid);
+      await press(p3, '[data-res="met"]', 60);
+      ps = await state(p3, th.k);
+      ok(ps.visits.length === 3 && ps.visits.includes('met') && !ps.open, 'KS-8e かんたん：かくしたまま「会えた」→ 記録', ps);
+      await c3.close();
+    }
+
+    /* ---------- KS-12（スペイン語・大きい文字・375×667） ---------- */
+    for (const [lang, port, big] of [['es', portEs, false], ['ja', portJa, true], ['es', portEs, true]]) {
+      const { ctx: c4, pg: p4 } = await open(browser, port, lang, errs, { width: 375, height: 667, big });
+      const th = await setupHouse(p4, 8);
+      await p4.evaluate(hid => openTarget(hid, ''), th.hid);
+      let ps = await state(p4, th.k);
+      const barTxt = await p4.locator('.recmorebar').innerText();
+      ok(ps.peek && ps.bar && !ps.xOverflow && ps.metBottom <= ps.vh && (lang === 'ja' || !/[ぁ-んァ-ン一-龥]/.test(barTxt)),
+        `KS-12 ${lang}${big ? '・大きい文字' : ''}（375×667）：はみ出さない・ボタンが画面に入る・バーの文字「${barTxt.replace(/\n/g, ' ')}」`, ps);
+      if (process.env.SHOT) await p4.screenshot({ path: `/tmp/ks-${lang}${big ? '-big' : ''}.png` });
+      await c4.close();
+    }
+  } finally {
+    srvJa.close(); srvEs.close();
+    await browser.close();
+  }
+  ok(errs.length === 0, '画面のエラーなし', errs);
+  console.log(ng ? `\nNG ${ng}件` : '\nすべてOK');
+  process.exit(ng ? 1 : 0);
+}
+main().catch(e => { console.error(e); process.exit(1); });

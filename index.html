@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.207"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.208"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1529,6 +1529,16 @@ body.big .choices.two:has(small) .choice{min-height:72px}
 /* えらぶボタン：大きい文字では3つ並びを2つ並びに、字を少しだけ小さくして変な折り返しを減らす */
 body.big .choices.three,body.big .linecolors{grid-template-columns:repeat(2,1fr)}
 body.big .choice{font-size:17px}
+/* 家の記録の画面（2026-12-15）：はじめは「会えた・留守」までにして、ボタンを画面の下（片手で押しやすいところ）に置く。
+   拒否・これまでの記録などは、上にスワイプするか、下のバーを押すと出る（bindPeek） */
+#sheet.peek .recmore{display:none}
+#sheet:not(.peek) .recmorebar{display:none}
+.recmorebar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:56px;margin:8px 0 -12px;padding:6px 8px;border:0;background:none;color:var(--ink2);font:inherit;font-size:16px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.recmorebar .chev{width:14px;height:14px;border-left:3px solid currentColor;border-top:3px solid currentColor;transform:translateY(4px) rotate(45deg);border-radius:2px}
+.recmorebar:focus-visible{outline:3px solid var(--brand);outline-offset:-3px;border-radius:10px}
+#sheet.peekin .recmore{animation:peekin .28s ease-out}
+@keyframes peekin{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#sheet.peekin .recmore{animation:none}}
 /* 拒否のボタン：「拒否」は1行で、説明はその下に */
 .refbtn{flex-wrap:wrap;white-space:nowrap;row-gap:2px}
 .refbtn small{white-space:normal;flex-basis:100%;text-align:center}

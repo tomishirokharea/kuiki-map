@@ -158,8 +158,8 @@ async function main() {
     await pg.waitForTimeout(650); await pg.mouse.up(); await pg.waitForTimeout(250);
     s = await state(pg, h.k);
     ok(s.open && s.asking && s.ask && s.askCls.includes('ask-met') && s.visits.length === 0 && s.down.join() === 'met', 'KN-3b 長押し → 質問の枠（青）・ほかは暗い・まだ記録しない・押したボタンは沈んだまま', s);
-    const dimmed = await pg.evaluate(() => { const S = document.getElementById('sheet'); const r = getComputedStyle(S.querySelector('.refbtn')); const a = getComputedStyle(S.querySelector('.askbox')); return { ref: r.opacity, refPe: r.pointerEvents, ask: a.opacity }; });
-    ok(Number(dimmed.ref) < 0.5 && dimmed.refPe === 'none' && Number(dimmed.ask) === 1, 'KN-3c 拒否のボタンは暗く押せない・枠は明るい', dimmed);
+    const dimmed = await pg.evaluate(() => { const S = document.getElementById('sheet'); const r = getComputedStyle((S.querySelector('.recmorebar') || S.querySelector('.refbtn'))); const a = getComputedStyle(S.querySelector('.askbox')); return { ref: r.opacity, refPe: r.pointerEvents, ask: a.opacity }; });
+    ok(Number(dimmed.ref) < 0.5 && dimmed.refPe === 'none' && Number(dimmed.ask) === 1, 'KN-3c 拒否のボタン（2026.13.208 からは、拒否を出す下のバー）は暗く押せない・枠は明るい', dimmed);
     // 枠の外（家の名前のあたり）を押す
     const tb = await pg.locator('#sheetTitle').boundingBox();
     await pg.mouse.click(tb.x + 10, tb.y + 10); await pg.waitForTimeout(250);

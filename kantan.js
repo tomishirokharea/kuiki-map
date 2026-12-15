@@ -297,19 +297,24 @@
         const m = sum(k).met;
         b += `<div class="notice info"><b>最近会えた${what}です</b>${m ? `（${daysSince(m.at)}日前）` : ''}</div>`;
       }
+      // 会えた・留守のボタンを画面の下に。拒否・前回の記録は、上にスワイプか下のバーで出す（くわしいモードと同じ・2026-12-15）
+      const peek = !blocked && (st.step === 'result' || st.step === 'follow') && typeof bindPeek === 'function';
       if (!blocked) {
-        if (st.step === 'result' || st.step === 'follow') { b += resultChoicesHtml('', st.step === 'follow' ? st.ask : ''); if (st.step === 'follow') b += followAskHtml(st.ask); } // 長押しのあとの質問（2026.13.200）
+        if (st.step === 'result' || st.step === 'follow') { b += resultChoicesHtml('', st.step === 'follow' ? st.ask : '', peek); if (st.step === 'follow') b += followAskHtml(st.ask); } // 長押しのあとの質問（2026.13.200）
         else if (st.step === 'memo') b += memoStepHtml(k);
         else if (st.step === 'dnc') b += refuseStepHtml(!!unit);
       }
+      let r = '';
       if (st.step === 'result' || st.step === 'follow') {
         const last = visitsOf(k)[0];
-        if (last) { const d = new Date(last.at); b += `<p class="muted">前回：${d.getMonth() + 1}月${d.getDate()}日　${RESULT_LABEL[last.result]}</p>`; }
+        if (last) { const d = new Date(last.at); r += `<p class="muted">前回：${d.getMonth() + 1}月${d.getDate()}日　${RESULT_LABEL[last.result]}</p>`; }
       }
-      b += '<button class="btn block" data-close>閉じる</button>';
+      r += '<button class="btn block" data-close>閉じる</button>';
+      b += peek ? recMoreHtml('拒否・前回の記録', refuseBtnHtml() + r) : r;
       setSheet(b);
 
       const S2 = $('#sheet');
+      if (peek) bindPeek(S2, st);
       bindAskOutside(S2, st, paint);
       bindResultPress(S2, (r, long) => { // ふつうに押す＝記録だけ・長押し＝また訪ねるか（2026.13.200）
         const save = (res, ex) => saveVisit(hid, unit, res, ex);
