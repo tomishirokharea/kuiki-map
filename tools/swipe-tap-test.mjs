@@ -48,7 +48,6 @@ async function houseScene(pg, n) {
     for (let i = 0; i < n; i++) D().visits.push({ id: 'vS' + i, houseId: h.id, unit: '', result: 'away', at: new Date(sod.getTime() + (Date.now() - sod.getTime()) * (0.3 + i * 0.2)).toISOString(), by: my });
     Store.save(); renderAll();
     window.__hid = h.id; openTarget(h.id, '');
-    const mb = document.querySelector('#sheet .recmorebar'); if (mb) mb.click(); // 2026.13.208：これまでの記録は、下のバーを押して出す
   }, n);
   await pg.waitForTimeout(500);
 }
