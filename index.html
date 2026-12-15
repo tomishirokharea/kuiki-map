@@ -1536,7 +1536,7 @@ body.big .choice{font-size:17px}
 .recmorebar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:56px;margin:8px 0 -12px;padding:6px 8px;border:0;background:none;color:var(--ink2);font:inherit;font-size:16px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .recmorebar .chev{width:14px;height:14px;border-left:3px solid currentColor;border-top:3px solid currentColor;transform:translateY(4px) rotate(45deg);border-radius:2px}
 .recmorebar:focus-visible{outline:3px solid var(--brand);outline-offset:-3px;border-radius:10px}
-#sheet.peekin .recmore{animation:peekin .28s ease-out}
+#sheet.peekin .recmore{animation:peekin .28s ease-out;pointer-events:none}
 @keyframes peekin{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#sheet.peekin .recmore{animation:none}}
 /* 拒否のボタン：「拒否」は1行で、説明はその下に */

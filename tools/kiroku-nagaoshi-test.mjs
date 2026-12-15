@@ -10,7 +10,7 @@
    KN-4  長押し「会えた」→「再訪問する」→ メモ → 記録する：会えた＋自分の再訪問
    KN-5  長押し「留守」→「再訪問する」：留守の記録＋自分の再訪問（メモの画面が開く）
    KN-6  長押し →「今回は記録だけ」：記録だけ
-   KN-7  再訪問を使わない設定：長押しでも、すぐ記録だけ
+   KN-7  再訪問を使わない設定：「会えた」の長押しは「「会えた」で記録する／拒否」の枠（2026.13.208）→ 記録する で記録だけ
    KN-8  自分の再訪問の家：「会えた」はメモの画面へ（今までどおり）
    KN-9  かんたんモード：押すと記録だけ・長押しで質問・枠の外でもどる
    KN-10 集合住宅の続けて入力：押すと記録して次の部屋へ・長押しで質問・「再訪問する」で留守＋再訪問
@@ -158,8 +158,8 @@ async function main() {
     await pg.waitForTimeout(650); await pg.mouse.up(); await pg.waitForTimeout(250);
     s = await state(pg, h.k);
     ok(s.open && s.asking && s.ask && s.askCls.includes('ask-met') && s.visits.length === 0 && s.down.join() === 'met', 'KN-3b 長押し → 質問の枠（青）・ほかは暗い・まだ記録しない・押したボタンは沈んだまま', s);
-    const dimmed = await pg.evaluate(() => { const S = document.getElementById('sheet'); const r = getComputedStyle((S.querySelector('.recmorebar') || S.querySelector('.refbtn'))); const a = getComputedStyle(S.querySelector('.askbox')); return { ref: r.opacity, refPe: r.pointerEvents, ask: a.opacity }; });
-    ok(Number(dimmed.ref) < 0.5 && dimmed.refPe === 'none' && Number(dimmed.ask) === 1, 'KN-3c 拒否のボタン（2026.13.208 からは、拒否を出す下のバー）は暗く押せない・枠は明るい', dimmed);
+    const dimmed = await pg.evaluate(() => { const S = document.getElementById('sheet'); const r = getComputedStyle((S.querySelector('.recmorebar') || S.querySelector('.history') || S.querySelector('.choice.c-away'))); const a = getComputedStyle(S.querySelector('.askbox')); return { ref: r.opacity, refPe: r.pointerEvents, ask: a.opacity }; });
+    ok(Number(dimmed.ref) < 0.5 && dimmed.refPe === 'none' && Number(dimmed.ask) === 1, 'KN-3c 枠の外（2026.13.208 からは下のバー）は暗く押せない・枠は明るい', dimmed);
     // 枠の外（家の名前のあたり）を押す
     const tb = await pg.locator('#sheetTitle').boundingBox();
     await pg.mouse.click(tb.x + 10, tb.y + 10); await pg.waitForTimeout(250);
@@ -218,7 +218,10 @@ async function main() {
     await pg.evaluate(hid => openTarget(hid, ''), h.hid);
     await long(pg, '[data-res="met"]');
     s = await state(pg, h.k);
-    ok(!s.open && s.visits.join() === 'met' && !s.fol, 'KN-7 再訪問を使わない設定：長押しでも すぐ記録だけ', s);
+    ok(s.open && s.ask && s.visits.length === 0, 'KN-7a 再訪問を使わない設定：「会えた」の長押し →「「会えた」で記録する／拒否」の枠（2026.13.208）', s);
+    await tap(pg, '#sheet .askbox [data-fol="m"]');
+    s = await state(pg, h.k);
+    ok(!s.open && s.visits.join() === 'met' && !s.fol, 'KN-7b 「「会えた」で記録する」→ 記録だけ', s);
     await pg.evaluate(() => { UI.fFollow = 'on'; applyUi(); });
 
     /* ---------- KN-8 ---------- */
@@ -232,7 +235,10 @@ async function main() {
     await pg.evaluate(hid => openTarget(hid, ''), h.hid);
     await long(pg, '[data-res="met"]');
     s = await state(pg, h.k);
-    ok(s.open && s.memo && !s.ask, 'KN-8b 自分の再訪問の家：長押しでも質問は出ず、メモの画面', s);
+    ok(s.open && s.ask && /「会えた」で記録しますか/.test(s.askText) && s.visits.length === 0, 'KN-8b 自分の再訪問の家：長押し →「「会えた」で記録する／拒否」の枠（再訪問の質問は出ない・2026.13.208）', s);
+    await tap(pg, '#sheet .askbox [data-fol="m"]');
+    s = await state(pg, h.k);
+    ok(s.open && s.memo && !s.ask, 'KN-8c 「「会えた」で記録する」→ ふつうに押したときと同じメモの画面', s);
     await pg.evaluate(() => closeSheet());
 
     /* ---------- KN-11 指が動いたら取り消し ---------- */
@@ -255,7 +261,7 @@ async function main() {
     await pg.evaluate(() => { UI.mode = 'simple'; applyUi(); });
     h = await setupHouse(pg, 10);
     await pg.evaluate(hid => openTarget(hid, ''), h.hid);
-    const simpleUi = await pg.evaluate(() => document.body.classList.contains('simple') && !!document.querySelector('#sheet [data-close].btn'));
+    const simpleUi = await pg.evaluate(() => document.body.classList.contains('simple') && !!document.querySelector('#sheet [data-res="met"]') && !document.querySelector('#sheet .refbtn'));
     ok(simpleUi, 'KN-9a かんたんモードの家の画面', simpleUi);
     await tap(pg, '[data-res="met"]');
     s = await state(pg, h.k);
@@ -311,7 +317,7 @@ async function main() {
     await pg.click('[data-fol="0"]'); await pg.waitForTimeout(300);
     const h2 = await setupHouse(pg, 13);
     await pg.evaluate(hid => openTarget(hid, ''), h2.hid);
-    const st14 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { asking: S.classList.contains('asking'), onclick: !!S.onclick, inert: !!S.querySelector('#sheetBody [inert]'), op: getComputedStyle(S.querySelector('.refbtn')).opacity }; });
+    const st14 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { asking: S.classList.contains('asking'), onclick: !!S.onclick, inert: !!S.querySelector('#sheetBody [inert]'), op: getComputedStyle(S.querySelector('.choice.c-away')).opacity }; });
     ok(!st14.asking && !st14.onclick && !st14.inert && st14.op === '1', 'KN-14a 「今回は記録だけ」のあとに別の家を開く → 暗くない・枠の外の受け付けなし', st14);
     await pg.evaluate(() => closeSheet());
     h = await setupHouse(pg, 14);

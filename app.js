@@ -53,8 +53,9 @@ function metNext(st, k, save) {
 /* 会えた・留守のボタン：ふつうに押す＝記録だけ。長押し＝「また訪ねますか？」（R A さん・2026-12-12・2026.13.200）
    long でも、再訪問を使わない設定・拒否の家・すでに自分の再訪問の家では、ふつうの押し方と同じ。
    返り値：true なら画面を描き直す（paint）、false なら記録した */
-function resultPress(st, k, res, long, save) {
+function resultPress(st, k, res, long, save, refAsk) { // refAsk：「会えた」の長押しの枠に「拒否」も出す（家の画面・2026-12-15）
   if (long && featFollow() && canFollow(k) && !dncAt(k)) { st.ask = res; st.step = 'follow'; return true; }
+  if (long && refAsk && res === 'met' && !dncAt(k)) { st.ask = res; st.step = 'follow'; return true; } // 再訪問を使わないとき・自分の再訪問の家でも、拒否を選べるように枠を出す
   if (res === 'met') return metNext(st, k, save);
   save('away', {}); return false;
 }
@@ -133,9 +134,15 @@ function bindAskOutside(S, st, paint) {
   } else { S.onclick = null; st.ask = null; }
 }
 /* 長押しのあと：また訪ねるか（res：met／away。枠の色はそれぞれの色） */
-const followAskHtml = res => `<div class="askbox ask-${res}" role="group" aria-labelledby="askQ"><p class="q" id="askQ"><i class="pin st-${res}" aria-hidden="true">${ST_CHAR[res]}</i>「${RESULT_LABEL[res]}」の家を、また訪ねますか？</p>
-    <button class="btn primary block" data-fol="1">再訪問する<small>メモを残して、再訪問のタブに入ります</small></button>
-    <button class="btn block" data-fol="0">今回は記録だけ</button></div>`;
+/* withRef（家の画面の「会えた」）：いちばん下に「拒否」も出す。たまにしか使わないので、ふだんの画面には置かない（2026-12-15 R A さんの決め）。
+   再訪問を使えないとき（再訪問を使わない設定・自分の再訪問の家）は、「会えた」で記録するか拒否かだけを聞く */
+const followAskHtml = (res, withRef, k) => {
+  const ref = withRef && res === 'met';
+  const fol = !ref || (featFollow() && canFollow(k));
+  return `<div class="askbox ask-${res}" role="group" aria-labelledby="askQ"><p class="q" id="askQ"><i class="pin st-${res}" aria-hidden="true">${ST_CHAR[res]}</i>${fol ? `「${RESULT_LABEL[res]}」の家を、また訪ねますか？` : `「${RESULT_LABEL[res]}」で記録しますか？`}</p>
+    ${fol ? `<button class="btn primary block" data-fol="1">再訪問する<small>メモを残して、再訪問のタブに入ります</small></button>
+    <button class="btn block" data-fol="0">今回は記録だけ</button>` : `<button class="btn primary block" data-fol="m">「${RESULT_LABEL[res]}」で記録する</button>`}${ref ? refuseBtnHtml() : ''}</div>`;
+};
 /* 「留守」の長押し → 再訪問する：留守を記録して、自分の再訪問のリストに入れ、メモの画面を開く（今までの「再訪問に入れる」と同じ道） */
 function awayFollow(hid, unit, keepOpen, back) { // back：メモの画面を閉じたあとに開く画面（集合住宅：次の部屋。監査 I-1）
   if (needTerrConfirm((houseById(hid) || {}).terrId, [K(hid, unit)])) { recGuard(hid, unit, () => awayFollow(hid, unit, keepOpen, back)); return; }
@@ -200,9 +207,12 @@ function bindPeek(S, st) {
   S.classList.toggle('peek', on);
   if (!on) return;
   peekOpen = focus => {
+    if (S.classList.contains('asking')) return; // 長押しの質問の間は出さない（監査 4）
     peekOpen = null; st.more = true;
-    S.classList.remove('peek'); S.classList.add('peekin');
-    setTimeout(() => S.classList.remove('peekin'), 400);
+    // 上にスワイプを「会えた・留守」の上から始めても、記録しない（監査 3：ボタンは12px動くまで取り消さないため）
+    $$('[data-res]', S).forEach(b => b.dispatchEvent(new Event('pointercancel')));
+    S.classList.remove('peek'); S.classList.add('peekin'); // peekin の間（0.35秒）は、出した部分を押せない（2回たたいたとき、バーの場所に来たボタンを押さないように・監査 1）
+    setTimeout(() => S.classList.remove('peekin'), 350);
     if (focus) { const f = S.querySelector('.recmore button, .recmore a[href], .recmore summary'); if (f) f.focus({ preventScroll: true }); }
   };
   $$('[data-recmore]', S).forEach(x => x.onclick = () => { if (peekOpen) peekOpen(true); });
@@ -3194,7 +3204,7 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
   { v: '2026.13.208', items: [ // 起動時のお知らせに出すかは R A さんに確かめる
-    ['記', '家をタップしたときの記録の画面で、「会えた」「留守」のボタンを画面の下（片手で押しやすいところ）に置きました。たまにしか使わない「拒否」と、これまでの記録・道順などは、画面を上にスワイプするか、ボタンの下の「拒否・これまでの記録など」を押すと出ます（集合住宅の「続けて入力」は今までどおりです）。']
+    ['記', '家をタップしたときの記録の画面で、「会えた」「留守」のボタンを画面の下（片手で押しやすいところ）に置きました。「拒否」は、「会えた」を長押し（少し長めに押す）すると出る枠の中に移しました。これまでの記録・道順などは、画面を上にスワイプするか、ボタンの下の「これまでの記録など」を押すと出ます（集合住宅の「続けて入力」は今までどおりです）。']
   ] },
   { v: '2026.13.207', items: [ // 起動時のお知らせには出さない
     ['拒', '監督と司会者も、チェックがなくても拒否をすぐ登録できるようにしました（ほかの人は、区域係への拒否の申し出になります）。']
@@ -5563,7 +5573,7 @@ function openTarget(hid, unit, fromBuilding, review) {
         b += recentOtherHtml(k);
         if (recentMet(k)) b += recentMetHtml(); // とばしてよいかは、押す前に分かるように、ボタンの上に出す
         b += `<p class="q">訪問の結果を選んでください</p>` + resultChoicesHtml('', st.step === 'follow' ? st.ask : '', peek);
-        if (st.step === 'follow') b += followAskHtml(st.ask); // 長押しのあとの質問（ほかは暗くする・2026.13.200）
+        if (st.step === 'follow') b += followAskHtml(st.ask, peek, k); // 長押しのあとの質問（ほかは暗くする・2026.13.200）。「会えた」の長押しには「拒否」も（2026-12-15）
       } else if (st.step === 'age') {
         b += ageChoicesHtml();
       } else if (st.step === 'interest') {
@@ -5575,13 +5585,13 @@ function openTarget(hid, unit, fromBuilding, review) {
       }
     }
 
-    const top = b; b = '';
     if (h.prov) b += houseHasRec(h)
       // 記録・拒否・注意・再訪問のある仮の家は、ここでは消せない（H8。係以外はサーバーも止める）
       ? `<div class="notice warn"><b>この家は、地図のデータから自動で入れた「仮の家」です。</b>この家には、訪問の記録・拒否・注意・再訪問のどれかがあるため、ここでは消せません。家ではないときは、区域係に削除を申請してください。
         <span class="actions"><button class="btn small" id="provAsk">${mgrCanDel(h) ? 'この家を削除する' : 'この家の削除を申請する'}</button></span></div>`
       : `<div class="notice warn"><b>この家は、地図のデータから自動で入れた「仮の家」です。</b>ほんとうに家があるか確かめてください。記録をつけると、ふつうの家になります。
       <span class="actions"><button class="btn small danger" id="provDrop">ここは家ではない（消す）</button></span></div>`;
+    const top = b; b = ''; // ここより下は、はじめはかくす（peek）。仮の家の注意は、記録の前に見えるように上に残す（監査 2）
     if (recentMet(k) && !peek) b += recentMetHtml();
     if (isUnmet(k) && UI.cSlot !== 'off') b += `<div class="notice info">これまで留守だった時間帯：${slotList(triedSlots(k)).map(slotShort).join('、')}<br>ほかの時間帯に訪ねてみてください。</div>`;
     const hasDetail = featFollow() && vs.some(v => seeV(v, k) && (v.age || v.interest));
@@ -5616,7 +5626,7 @@ function openTarget(hid, unit, fromBuilding, review) {
       const hk = kindOf(h);
       b += `<button class="btn block" id="fEditHouse">この家を編集</button>`;
     }
-    b = top + (peek ? recMoreHtml('拒否・これまでの記録など', refuseBtnHtml() + b) : b);
+    b = top + (peek ? recMoreHtml('これまでの記録など', b) : b); // 拒否は「会えた」の長押しの枠に（2026-12-15 R A さん）
     setSheet(b);
 
     const S = $('#sheet');
@@ -5625,7 +5635,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     bindResultPress(S, (r, long) => {
       const save = (res, ex) => saveVisit(hid, unit, res, ex);
       if (r === 'refused') { st.step = 'dnc'; paint(); }
-      else if (resultPress(st, k, r, long, save)) paint();
+      else if (resultPress(st, k, r, long, save, peek)) paint();
     });
     $$('[data-age]', S).forEach(x => x.onclick = () => {
       st.age = x.dataset.age;
@@ -5639,6 +5649,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     });
     $$('[data-fol]', S).forEach(x => x.onclick = () => {
       const r = st.ask || 'met';
+      if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; if (metNext(st, k, (res, ex) => saveVisit(hid, unit, res, ex))) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ（自分の再訪問の家はメモの画面へ）
       if (x.dataset.fol !== '1') saveVisit(hid, unit, r, {});
       else if (r === 'away') awayFollow(hid, unit);
       else { st.step = 'memo'; paint(); }
