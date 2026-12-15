@@ -5581,7 +5581,7 @@ function openTarget(hid, unit, fromBuilding, review) {
         <span class="actions"><button class="btn small" id="provAsk">${mgrCanDel(h) ? 'この家を削除する' : 'この家の削除を申請する'}</button></span></div>`
       : `<div class="notice warn"><b>この家は、地図のデータから自動で入れた「仮の家」です。</b>ほんとうに家があるか確かめてください。記録をつけると、ふつうの家になります。
       <span class="actions"><button class="btn small danger" id="provDrop">ここは家ではない（消す）</button></span></div>`;
-    if (recentMet(k) && !refAsk) b += recentMetHtml(); // 記録の画面では、ボタンの上に出している
+    if (recentMet(k) && !(!blocked && (st.step === 'result' || st.step === 'follow'))) b += recentMetHtml(); // 記録の画面では、ボタンの上に出している（二重に出さない・監査）
     if (isUnmet(k) && UI.cSlot !== 'off') b += `<div class="notice info">これまで留守だった時間帯：${slotList(triedSlots(k)).map(slotShort).join('、')}<br>ほかの時間帯に訪ねてみてください。</div>`;
     const hasDetail = featFollow() && vs.some(v => seeV(v, k) && (v.age || v.interest));
     b += `<h3 class="sub">これまでの記録${hasDetail ? ` <button class="btn small" id="shDetail">${st.detail ? 'くわしい表示を閉じる' : 'くわしく表示'}</button>` : ''}</h3>`;
