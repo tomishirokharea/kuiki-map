@@ -324,7 +324,7 @@
       $$('[data-int]', S2).forEach(x => x.onclick = () => { st.step = 'dnc'; paint(); }); // 「拒否」ボタン
       $$('[data-fol]', S2).forEach(x => x.onclick = () => {
         const r = st.ask || 'met';
-        if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; if (metNext(st, k, (res, ex) => saveVisit(hid, unit, res, ex))) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ
+        if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; paint(); if (metNext(st, k, (res, ex) => saveVisit(hid, unit, res, ex))) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ
         if (x.dataset.fol !== '1') saveVisit(hid, unit, r, {});
         else if (r === 'away') awayFollow(hid, unit);
         else { st.step = 'memo'; paint(); }

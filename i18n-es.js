@@ -159,6 +159,7 @@ window.KUIKI_I18N.es = {
 "前回の記録": "Última visita",
 "「会えた」で記録しますか？": "¿Anotar «En casa»?",
 "「会えた」で記録する": "Anotar «En casa»",
+"長押しで、再訪問と拒否をえらべます": "Mantenga presionado para elegir revisita o no visitar",
 "留守{0}": "Ausente{0}",
 "だいたいで大丈夫です。子どもだけが出たときは、記録せずに「留守」にしてください。": "Basta con algo aproximado. Si solo salió un niño, no anote nada y márquelo «Ausente».",
 "会えた方は、どちらに近いですか？": "¿A qué edad se acerca la persona?",

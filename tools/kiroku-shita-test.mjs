@@ -16,6 +16,8 @@
    KS-10 最近会えた家：「とばしてかまいません」は、かくさずボタンの上に出る
    KS-11 下にスワイプで閉じる（かくしたまま）は今までどおり
    KS-12 スペイン語・大きい文字（375×667）：はみ出さない・画面のエラーなし
+   KS-18 係が開いた「訪問しない家」（外国語など）：「会えた」の長押しで、再訪問なし・拒否ありの枠（前は画面に拒否があった・監査2 M1）
+   KS-19 大きい文字・375×667：長押しの枠は画面の中まで動く（拒否が画面の外に切れない・監査2 M2）。会えたには「長押しで…」の説明（読み上げ）
    KS-13〜16（監査の直し）バーを2回たたいても下のボタンを押さない・仮の家の注意はかくさない・短い上スワイプで記録しない・質問の間は出さない
    ===================================================================== */
 import { chromium } from 'playwright';
@@ -93,7 +95,7 @@ const state = (pg, k) => pg.evaluate(k => {
     visits: D().visits.filter(v => K(v.houseId, v.unit) === k).map(v => v.result),
     active: document.activeElement && (document.activeElement.className || document.activeElement.tagName),
     step: (S.querySelector('.refhead, .refask, [data-refok]') ? 'dnc' : ''),
-    xOverflow: S.scrollWidth > S.clientWidth + 1, text: S.textContent
+    xOverflow: S.scrollWidth > S.clientWidth + 1, text: [...S.querySelectorAll('#sheetBody *')].length ? (() => { const c = S.cloneNode(true); c.querySelectorAll('.vh').forEach(e => e.remove()); return c.textContent; })() : S.textContent
   };
 }, k);
 async function press(pg, sel, ms) {
@@ -196,6 +198,18 @@ async function main() {
     s = await state(pg, h.k);
     ok(!s.open && s.visits.filter(v => v === 'away').length === 3, 'KS-17c 再訪問を使わない設定：「留守」の長押しは、今までどおりすぐ記録だけ', s);
     await pg.evaluate(() => { UI.fFollow = 'on'; applyUi(); });
+
+    /* ---------- KS-18 ---------- */
+    h = await setupHouse(pg, 13);
+    const adm = await pg.evaluate(hid => { window.__role = me().role; me().role = 'admin'; const k = K(hid, ''); D().dnc[k] = { q: 1, lg: 'en' }; if (typeof buildIndex === 'function') buildIndex(); openTarget(hid, ''); return { admin: isAdmin(), skip: isSkipV(D().dnc[k]) }; }, h.hid);
+    if (adm.admin) {
+      await press(pg, '[data-res="met"]', 850);
+      const sk = await pg.evaluate(() => { const a = document.querySelector('#sheet .askbox'); return a ? [...a.querySelectorAll('button')].map(b => b.dataset.fol || b.dataset.int) : null; });
+      s = await state(pg, h.k);
+      ok(sk && sk.join() === 'm,拒否' && s.visits.length === 2, 'KS-18 係：訪問しない家でも「会えた」の長押しで「会えた」で記録する／拒否（再訪問は出さない）', { adm, sk, s });
+      await pg.evaluate(() => closeSheet());
+    } else ok(true, 'KS-18 （試作の人が係でないので、とばす）', adm);
+    await pg.evaluate(hid => { me().role = window.__role; delete D().dnc[K(hid, '')]; if (typeof buildIndex === 'function') buildIndex(); }, h.hid);
 
     /* ---------- KS-9 ---------- */
     h = await setupHouse(pg, 3);
@@ -349,6 +363,12 @@ async function main() {
       ok(ps.peek && ps.bar && !ps.xOverflow && ps.metBottom <= ps.vh && (lang === 'ja' || !/[ぁ-んァ-ン一-龥]/.test(barTxt)),
         `KS-12 ${lang}${big ? '・大きい文字' : ''}（375×667）：はみ出さない・ボタンが画面に入る・バーの文字「${barTxt.replace(/\n/g, ' ')}」`, ps);
       if (process.env.SHOT) await p4.screenshot({ path: `/tmp/ks-${lang}${big ? '-big' : ''}.png` });
+      const desc = await p4.evaluate(() => { const b = document.querySelector('#sheet [data-res="met"]'), id = b.getAttribute('aria-describedby'); return id && document.getElementById(id) ? document.getElementById(id).textContent : ''; });
+      ok(desc && (lang === 'ja' ? /長押し/.test(desc) : !/[ぁ-んァ-ン一-龥]/.test(desc)), `KS-19a ${lang}${big ? '・大きい文字' : ''}：会えたの読み上げの説明「${desc}」`, desc);
+      await press(p4, '[data-res="met"]', 850);
+      const fit = await p4.evaluate(() => { const r = document.querySelector('#sheet .askbox .refbtn').getBoundingClientRect(), q = document.querySelector('#sheet .askbox .q').getBoundingClientRect(); return { refBottom: Math.round(r.bottom), qTop: Math.round(q.top), vh: innerHeight }; });
+      ok(fit.refBottom <= fit.vh || fit.qTop >= 0 && fit.qTop < fit.vh / 2, `KS-19b ${lang}${big ? '・大きい文字' : ''}（375×667）：長押しの枠が画面の中に動く`, fit);
+      if (process.env.SHOT) await p4.screenshot({ path: `/tmp/ks-ask-${lang}${big ? '-big' : ''}.png` });
       await c4.close();
     }
   } finally {

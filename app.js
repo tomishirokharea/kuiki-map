@@ -55,7 +55,7 @@ function metNext(st, k, save) {
    返り値：true なら画面を描き直す（paint）、false なら記録した */
 function resultPress(st, k, res, long, save, refAsk) { // refAsk：「会えた」の長押しの枠に「拒否」も出す（家の画面・2026-12-15）
   if (long && featFollow() && canFollow(k) && !dncAt(k)) { st.ask = res; st.step = 'follow'; return true; }
-  if (long && refAsk && res === 'met' && !dncAt(k)) { st.ask = res; st.step = 'follow'; return true; } // 再訪問を使わないとき・自分の再訪問の家でも、拒否を選べるように枠を出す
+  if (long && refAsk && res === 'met') { st.ask = res; st.step = 'follow'; return true; } // 再訪問を使わないとき・自分の再訪問の家・係が開いた訪問しない家（外国語など）でも、拒否を選べるように枠を出す（前は画面に拒否のボタンがあった・監査2 M1）
   if (res === 'met') return metNext(st, k, save);
   save('away', {}); return false;
 }
@@ -131,6 +131,7 @@ function bindAskOutside(S, st, paint) {
     const body = $('#sheetBody', S) || S;
     [...body.children].forEach(el => { if (!el.classList.contains('askbox')) el.inert = true; });
     const q = $('.askbox .q', S); if (q) { q.tabIndex = -1; try { q.focus({ preventScroll: true }); } catch (_) { q.focus(); } } // 読み上げに質問が伝わるように（再監査 M-c）
+    { const box = $('.askbox', S); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'nearest' }); } // 枠が画面の下に切れないように（大きい文字・小さい画面。拒否は枠のいちばん下・監査2 M2）
   } else { S.onclick = null; st.ask = null; }
 }
 /* 長押しのあと：また訪ねるか（res：met／away。枠の色はそれぞれの色） */
@@ -138,7 +139,7 @@ function bindAskOutside(S, st, paint) {
    再訪問を使えないとき（再訪問を使わない設定・自分の再訪問の家）は、「会えた」で記録するか拒否かだけを聞く */
 const followAskHtml = (res, withRef, k) => {
   const ref = withRef && res === 'met';
-  const fol = !ref || (featFollow() && canFollow(k));
+  const fol = !ref || (featFollow() && canFollow(k) && !dncAt(k));
   return `<div class="askbox ask-${res}" role="group" aria-labelledby="askQ"><p class="q" id="askQ"><i class="pin st-${res}" aria-hidden="true">${ST_CHAR[res]}</i>${fol ? `「${RESULT_LABEL[res]}」の家を、また訪ねますか？` : `「${RESULT_LABEL[res]}」で記録しますか？`}</p>
     ${fol ? `<button class="btn primary block" data-fol="1">再訪問する<small>メモを残して、再訪問のタブに入ります</small></button>
     <button class="btn block" data-fol="0">今回は記録だけ</button>` : `<button class="btn primary block" data-fol="m">「${RESULT_LABEL[res]}」で記録する</button>`}${ref ? refuseBtnHtml() : ''}</div>`;
@@ -189,9 +190,9 @@ const refuseBtnHtml = () => `<button class="choice refbtn" data-int="拒否"><i 
 function resultChoicesHtml(awaySub, picked, noRef) { // picked：長押しした結果（質問が出ている間、沈んだままにする）。noRef：拒否は下のかくした部分に置く（recMoreHtml）
   const dn = r => (picked === r ? ' down' : '');
   return `<div class="choices two">
-      <button class="choice c-met${dn('met')}" data-res="met"><span class="hold"></span><i class="pin st-met">会</i>会えた</button>
+      <button class="choice c-met${dn('met')}" data-res="met"${noRef ? ' aria-describedby="metHint"' : ''}><span class="hold"></span><i class="pin st-met">会</i>会えた</button>
       <button class="choice c-away${dn('away')}" data-res="away"><span class="hold"></span><i class="pin st-away">留</i>留守${awaySub ? `<small>${awaySub}</small>` : ''}</button>
-    </div>` + (recIntOn() || noRef ? '' : refuseBtnHtml());
+    </div>` + (noRef ? '<span id="metHint" class="vh">長押しで、再訪問と拒否をえらべます</span>' : '') + (recIntOn() || noRef ? '' : refuseBtnHtml());
 }
 /* 家の記録の画面（2026-12-15）：はじめは「会えた・留守」までだけを出して、ボタンを画面の下（片手で押しやすいところ）に置く。
    拒否・これまでの記録などは、たまにしか使わないので、画面を上にスワイプするか、下のバーを押すと出る。
@@ -5649,7 +5650,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     });
     $$('[data-fol]', S).forEach(x => x.onclick = () => {
       const r = st.ask || 'met';
-      if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; if (metNext(st, k, (res, ex) => saveVisit(hid, unit, res, ex))) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ（自分の再訪問の家はメモの画面へ）
+      if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; paint(); if (metNext(st, k, (res, ex) => saveVisit(hid, unit, res, ex))) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ（自分の再訪問の家はメモの画面へ）
       if (x.dataset.fol !== '1') saveVisit(hid, unit, r, {});
       else if (r === 'away') awayFollow(hid, unit);
       else { st.step = 'memo'; paint(); }
