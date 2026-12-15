@@ -4762,7 +4762,7 @@ function renderLegend() {
   const helpers = helpersOf(r.t).length;
   const mp2 = myPart(r.t), ps2 = partsOf(r.t);
   box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + 1}人で回る）` : ''}<br>
-      <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.out ? r.rc.done : n.done} / ${n.out ? r.rc.todo + r.rc.done + r.rc.recent : total}</b>（${pct}%）</span>${n.out ? `<br><small class="muted">住居以外（店・会社など）の${n.out}軒は、割合に入れていません</small>` : ''}</p>
+      <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.out ? r.rc.done + (D().settings.skipDone !== 0 ? r.rc.recent : 0) : n.done} / ${n.out ? r.rc.todo + r.rc.done + (D().settings.skipDone !== 0 ? r.rc.recent : 0) : total}</b>（${pct}%）</span>${n.out ? `<br><small class="muted">住居以外（店・会社など）の${n.out}軒は、割合に入れていません</small>` : ''}</p>
     <div class="progress big" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${pct}%"></i></div>
     ${mp2 ? `<p class="okmsg"><b>今日のあなたの範囲</b>　${esc(partMates(mp2).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と回ります（${mp2.ro ? esc(partRoomsNote(mp2)) : '緑の線の中'}）</p>
       <div class="row"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${center(mp2.poly)[0].toFixed(6)},${center(mp2.poly)[1].toFixed(6)}" target="_blank" rel="noopener">Googleマップでこの範囲へ</a></div>` : ''}
