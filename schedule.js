@@ -2850,6 +2850,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       await fn(r);
     } finally { decideBusy = false; }
   }
+  window.decideReq = decide; // 拒否の申し出（app.js の decideDncAsk）も、同じ確かめで決める（2026-12-15）
   window.approveReq = function (id, tid0) {
     const sel = document.querySelector(`[data-treq="${CSS.escape(String(id))}"]`);
     const tid = tid0 || (sel ? sel.value : '');

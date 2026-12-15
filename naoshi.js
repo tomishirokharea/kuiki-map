@@ -111,12 +111,17 @@
     const hx = cur.by === me().id && typeof hjOf === 'function' ? hjOf(cur.id) : null; // 再訪問の記録の控え（2026.13.198）
     const nv = action === 'met' || action === 'away'
       ? { id: hx && hx.b ? uidAt(Date.parse(cur.at)) : uid(), houseId: cur.houseId, unit: cur.unit || '', result: action, at: cur.at, by: me().id } : null; // 時間帯で入れた記録は、id も日時から（入力した時刻を id に出さない）
-    const msg = nv ? `「${RESULT_LABEL[action]}」に直しました` : (dropDnc ? '記録を取り消し、拒否の印も外しました' : '記録を取り消しました');
+    // 拒否の申し出をした「会えた」の記録を取り消す・留守に直すときは、まだ決まっていない自分の申し出も取り消す（その申し出のころの、自分のほかの「会えた」が残るときは残す・再監査 M-a）
+    const ask0 = cur.by === me().id && cur.result === 'met' && action !== 'met' && typeof dncAskMine === 'function' ? dncAskMine(k) : null;
+    const askT = ask0 ? Date.parse(ask0.at) : 0;
+    const askNow = !!ask0 && !D().visits.some(x => x.id !== cur.id && x.houseId === cur.houseId && (x.unit || '') === (cur.unit || '') && x.result === 'met' && x.by === me().id && Math.abs(Date.parse(x.at) - askT) < 30 * 60000);
+    const msg = (nv ? `「${RESULT_LABEL[action]}」に直しました` : (dropDnc ? '記録を取り消し、拒否の印も外しました' : '記録を取り消しました')) + (askNow ? '（拒否の申し出も取り消しました）' : '');
     const fn = () => {
       D().visits = D().visits.filter(x => x.id !== cur.id);
       if (nv) D().visits.push(nv);
       if (nv && hx) hjNote(nv.id, hx); // 控えを引き継ぐ（ふり返りから外す・分を出さない・取り消し）
       if (dropDnc) delete D().dnc[k];
+      if (askNow) D().requests = D().requests.filter(x => x.id !== ask0.id);
     };
     if (cur.by === me().id) commit(msg, fn); // 自分の記録：「取り消す」でもとにもどせる
     else { fn(); Store.save(false); renderAll(); toast(msg); } // ほかの人の記録：もどすときは、区域係が記録し直す

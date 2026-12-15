@@ -2198,7 +2198,8 @@ async function flush(force) {
     // 留守宅カードが「区域ごとに1枚」で断られただけのとき（ほぼ同時にほかの端末が先に受け取った・2026.13.189）は、わけの分かる文にする。だれが受け取ったかは出さない
     const busyNos = rejectedList.every(r => r.c === 'awayCards' && r.why === 'terr_busy')
       ? [...new Set(rejectedList.map(r => { const c = D().awayCards.find(x => x.id === String(r.id)), t = c && terrById(c.terrId); return t ? t.no : ''; }))] : [];
-    if (fixed && busyNos.length === 1 && busyNos[0]) toast(`区域${busyNos[0]}の留守宅カードは、先に受け取られていました。元の状態にもどしました`);
+    if (rejectedList.every(r => r.c === 'dnc' && r.why === 'ask')) toast('拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）'); // すぐ拒否にできる設定が外れていたとき（2026-12-15・再監査 M-b）
+    else if (fixed && busyNos.length === 1 && busyNos[0]) toast(`区域${busyNos[0]}の留守宅カードは、先に受け取られていました。元の状態にもどしました`);
     else toast(fixed ? `${kinds.join('・')}は受け付けられませんでした。元の状態にもどしました`
       : `${kinds.join('・')}は受け付けられませんでした。最新の情報に更新します`);
     if (!fixed) Store.needFull = true;
@@ -6019,7 +6020,12 @@ function dncAskHtml() {
   }).join('');
 }
 function decideDncAsk(id, ok, close) {
-  const r = D().requests.find(x => x.id === id); if (!r || r.status !== 'pending') { toast('この申し出は、もう決まっています'); return; }
+  // ほかの区域係と同じ申し出を二重に決めないよう、決める前に最新にする（区域カードの申し込みと同じ decide・再監査 I-2）
+  if (typeof window.decideReq === 'function') return window.decideReq(id, () => decideDncAskNow(id, ok, close));
+  return decideDncAskNow(id, ok, close);
+}
+function decideDncAskNow(id, ok, close) {
+  const r = D().requests.find(x => x.id === id); if (!r || r.status !== 'pending') { toast('この申し出は、もう決まっています'); renderAll(); return; }
   const h = houseById(r.houseId), k = K(r.houseId, r.unit || ''), who = uname(r.by);
   // 拒否にするときは、同じ家（部屋）へのほかの人の申し出も一緒に「拒否にした」にする（それぞれの人に結果が出る）
   const same = ok && !close ? dncAsks().filter(x => K(x.houseId, x.unit || '') === k) : [r];
@@ -9954,7 +9960,7 @@ async function takeTerr(id) {
     t.holder = me().id; t.lentAt = now; t.selfTakenAt = now; t.selfSeen = false; t.helpers = []; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow; delete t.recLess; t.awayPoolAt = null; t.poolRetId = null;
     t.group = reqForGroup && canGroupTerr() ? myGroup() : null;
     if (t.group && reqUse === 'all') t.use = 'all'; else delete t.use;
-    D().requests = D().requests.filter(r => !(r.status === 'pending' && r.by === me().id && r.terrId === id));
+    D().requests = D().requests.filter(r => !(!r.type && r.status === 'pending' && r.by === me().id && r.terrId === id)); // 区域カードの申し込みだけ（拒否の申し出・家の削除の申請は残す・再監査 I-1）
   }, null, NO_UNDO);
 }
 function askTerr(id) {

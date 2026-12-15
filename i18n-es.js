@@ -3485,7 +3485,6 @@ window.KUIKI_I18N.es = {
 "拒否の申し出として、区域係に知らせます": "Se avisará al encargado como solicitud de «No visitar»",
 "区域係があなたに確かめてから、この{0}を拒否にするか決めます。決まるまでは、地図に「拒」は出ません（訪問は「会えた」で記録します）。": "El encargado lo confirmará con usted y decidirá si este lugar ({0}) queda como «No visitar». Mientras tanto, el mapa no muestra «拒» (la visita se anota como «En casa»).",
 "区域係の画面に、": "En la pantalla del encargado aparecerán ",
-"あなたの名前": "su nombre",
 "とこの{0}が出ます。区域係から確認の連絡が来ることがあります。": " y este lugar ({0}). Es posible que el encargado se comunique con usted para confirmarlo.",
 "区域係に知らせる": "Avisar al encargado",
 "区域係に知らせます": "Se avisará al encargado",
@@ -3530,5 +3529,9 @@ window.KUIKI_I18N.es = {
 "{0}さんの拒否の申し出を拒否にしないことにしました": "no marcó como «No visitar» la solicitud de {0}",
 "{0}さんの拒否の申し出を閉じました": "cerró la solicitud de «No visitar» de {0}",
 "「拒否」を押しても、すぐには拒否の印が付かず、区域係に「拒否の申し出」として知らせるようになりました。区域係が確かめてから、拒否にするか決めます。それまでは「会えた」の記録として残ります。決まると、区域カードの画面に結果が出ます。": "Ahora, al tocar «No visitar», la marca no se pone de inmediato: se avisa al encargado como «solicitud de No visitar». El encargado lo confirma y decide. Mientras tanto queda anotado como «En casa». Cuando se decida, el resultado aparece en la pantalla de tarjetas de territorio.",
-"区域係：「今日」に「拒否の申し出」が出ます（だれが・どの区域のどの家か）。申し出た人に確かめてから「拒否にする」か「拒否にしない」を選びます。係の画面「人」で「拒否をすぐ登録できる」を付けた人と、家と拒否の管理ができる人は、今までどおりすぐ拒否になります。": "Encargado: en «Hoy» aparecen las «solicitudes de No visitar» (quién, qué territorio y qué casa). Confirme con la persona y elija «Marcar No visitar» o «No marcar». Las personas con «Puede marcar No visitar» (en «Personas») y quienes gestionan casas y «No visitar» siguen marcándolo de inmediato."
+"区域係：「今日」に「拒否の申し出」が出ます（だれが・どの区域のどの家か）。申し出た人に確かめてから「拒否にする」か「拒否にしない」を選びます。係の画面「人」で「拒否をすぐ登録できる」を付けた人と、家と拒否の管理ができる人は、今までどおりすぐ拒否になります。": "Encargado: en «Hoy» aparecen las «solicitudes de No visitar» (quién, qué territorio y qué casa). Confirme con la persona y elija «Marcar No visitar» o «No marcar». Las personas con «Puede marcar No visitar» (en «Personas») y quienes gestionan casas y «No visitar» siguen marcándolo de inmediato.",
+"拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）": "Se avisó al encargado como solicitud de «No visitar» (él lo confirmará y decidirá)",
+"（拒否の申し出も取り消しました）": " (también se canceló la solicitud de «No visitar»)",
+"「{0}」に直しました（拒否の申し出も取り消しました）": "Cambiado a «{0}» (también se canceló la solicitud de «No visitar»)",
+"記録を取り消しました（拒否の申し出も取り消しました）": "Se canceló el registro (también la solicitud de «No visitar»)"
 };
