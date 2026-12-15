@@ -297,28 +297,34 @@
         const m = sum(k).met;
         b += `<div class="notice info"><b>最近会えた${what}です</b>${m ? `（${daysSince(m.at)}日前）` : ''}</div>`;
       }
+      // 会えた・留守のボタンを画面の下に。前回の記録は、上にスワイプか下のバーで出す。拒否は「会えた」の長押しの枠に（くわしいモードと同じ・2026-12-15）
+      const peek = !blocked && (st.step === 'result' || st.step === 'follow') && typeof bindPeek === 'function';
       if (!blocked) {
-        if (st.step === 'result' || st.step === 'follow') { b += resultChoicesHtml('', st.step === 'follow' ? st.ask : ''); if (st.step === 'follow') b += followAskHtml(st.ask); } // 長押しのあとの質問（2026.13.200）
+        if (st.step === 'result' || st.step === 'follow') { b += resultChoicesHtml('', st.step === 'follow' ? st.ask : '', peek); if (st.step === 'follow') b += followAskHtml(st.ask, peek, k); } // 長押しのあとの質問（2026.13.200）。「会えた」の長押しには「拒否」も（2026-12-15）
         else if (st.step === 'memo') b += memoStepHtml(k);
         else if (st.step === 'dnc') b += refuseStepHtml(!!unit);
       }
+      let r = '', last = null;
       if (st.step === 'result' || st.step === 'follow') {
-        const last = visitsOf(k)[0];
-        if (last) { const d = new Date(last.at); b += `<p class="muted">前回：${d.getMonth() + 1}月${d.getDate()}日　${RESULT_LABEL[last.result]}</p>`; }
+        last = visitsOf(k)[0];
+        if (last) { const d = new Date(last.at); r += `<p class="muted">前回：${d.getMonth() + 1}月${d.getDate()}日　${RESULT_LABEL[last.result]}</p>`; }
       }
-      b += '<button class="btn block" data-close>閉じる</button>';
+      r += '<button class="btn block" data-close>閉じる</button>';
+      b += !peek ? r : last ? recMoreHtml('前回の記録', r) : ''; // 前回がないときは、かくすものがないのでバーも出さない（閉じるは上の×・下にスワイプ）
       setSheet(b);
 
       const S2 = $('#sheet');
+      if (peek) bindPeek(S2, st);
       bindAskOutside(S2, st, paint);
       bindResultPress(S2, (r, long) => { // ふつうに押す＝記録だけ・長押し＝また訪ねるか（2026.13.200）
         const save = (res, ex) => saveVisit(hid, unit, res, ex);
         if (r === 'refused') { st.step = 'dnc'; paint(); }
-        else if (resultPress(st, k, r, long, save)) paint();
+        else if (resultPress(st, k, r, long, save, peek)) paint();
       });
       $$('[data-int]', S2).forEach(x => x.onclick = () => { st.step = 'dnc'; paint(); }); // 「拒否」ボタン
       $$('[data-fol]', S2).forEach(x => x.onclick = () => {
         const r = st.ask || 'met';
+        if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; paint(); if (metNext(st, k, (res, ex) => saveVisit(hid, unit, res, ex))) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ
         if (x.dataset.fol !== '1') saveVisit(hid, unit, r, {});
         else if (r === 'away') awayFollow(hid, unit);
         else { st.step = 'memo'; paint(); }
