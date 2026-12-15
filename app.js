@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.206';
+var APP_JS_VER = '2026.13.207';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3172,6 +3172,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.207', items: [ // 起動時のお知らせには出さない
+    ['拒', '監督と司会者も、チェックがなくても拒否をすぐ登録できるようにしました（ほかの人は、区域係への拒否の申し出になります）。']
+  ] },
   { v: '2026.13.206', items: [ // 起動時のお知らせには出さない（2026-12-15 R A さんの決め）
     ['拒', '「拒否」を押しても、すぐには拒否の印が付かず、区域係に「拒否の申し出」として知らせるようになりました。区域係が確かめてから、拒否にするか決めます。それまでは「会えた」の記録として残ります。拒否にしないことになったときは、区域カードの画面に知らせが出ます。']
   ] },
@@ -5967,7 +5970,7 @@ const delReqOf = hid => D().requests.find(r => r.type === 'delHouse' && r.houseI
    ・新しいサーバー（設定に capDncAsk:1）のときだけ。古いサーバーでは今までどおり、すぐ拒否にする
    ・サーバーも、係以外が送った新しい拒否の印は、申し出にする（古い画面から届いたとき・Code.gs の dncToAsk_） */
 const capDncAsk = () => !!(D().settings && Number(D().settings.capDncAsk) === 1);
-const dncDirect = () => isMgr() || me().dncOk === true; // すぐ拒否にできる人：区域係・家と拒否の管理・「拒否の登録」が付いた人（係の画面「人」で付ける）
+const dncDirect = () => isMgr() || me().dncOk === true || me().overseer === true || me().leader === true; // すぐ拒否にできる人：区域係・家と拒否の管理・監督・司会者（2026-12-15 R A さんの決め）・「拒否の登録」が付いた人（係の画面「人」で付ける）
 const dncAskOn = () => !dncDirect() && (!LIVE || capDncAsk());
 const dncAsks = () => D().requests.filter(r => r.type === 'dnc' && r.status === 'pending');
 const dncAskOf = k => D().requests.find(r => r.type === 'dnc' && r.status === 'pending' && K(r.houseId, r.unit || '') === k);
@@ -16080,7 +16083,7 @@ function renderPeople() {
       ${admin ? '<p class="hint">人の行を押すと、グループ・役割を直せます。</p>' : ''}</div>
     <div class="uplist">${users.map(u => {
       const who = `<span class="stamp sm" style="font-size:16px">${esc(u.group || '—')}</span>
-        <span class="tl-n"><b>${esc(u.name)}${u.role === 'admin' ? '（区域係）' : ''}${u.overseer ? ' <span class="gbadge">監督</span>' : ''}${u.leader ? ' <span class="gbadge">司会者</span>' : ''}${admin && u.mgr && u.role !== 'admin' ? ' <span class="gbadge">家の管理</span>' : ''}${admin && u.dncOk && !u.mgr && u.role !== 'admin' ? ' <span class="gbadge">拒否の登録</span>' : ''}</b></span>`;
+        <span class="tl-n"><b>${esc(u.name)}${u.role === 'admin' ? '（区域係）' : ''}${u.overseer ? ' <span class="gbadge">監督</span>' : ''}${u.leader ? ' <span class="gbadge">司会者</span>' : ''}${admin && u.mgr && u.role !== 'admin' ? ' <span class="gbadge">家の管理</span>' : ''}${admin && u.dncOk && !u.mgr && !u.overseer && !u.leader && u.role !== 'admin' ? ' <span class="gbadge">拒否の登録</span>' : ''}</b></span>`;
       const ux = useOf[u.id], ut = userUseText(ux);
       const at = `data-name="${esc(u.name)}"${yomiAttr(u)} data-grp="${esc(u.group || '')}"${ux ? ` data-use="${ux.k}"` : ''}`;
       // 区域係：1人1行。押すと下から出る画面で直す（改善案A5。押しまちがいでグループや役割が変わらないように）
@@ -16146,7 +16149,7 @@ function openEditUser(id) {
       ${f.role === 'admin' ? '' : `<label class="check"><input type="checkbox" id="euMgr"${f.mgr ? ' checked' : ''}>家と拒否の管理ができる</label>
       <p class="hint">家の削除・拒否の削除・家の編集ができます。記録のある家や拒否も消せます。信頼できる人にだけ任せてください。</p>
       <label class="check"><input type="checkbox" id="euDncOk"${f.dncOk ? ' checked' : ''}>拒否をすぐ登録できる</label>
-      <p class="hint">チェックのない人が「拒否」を押すと、すぐには拒否にならず、区域係の「今日」に申し出として届きます。チェックのある人は、今までどおりすぐ拒否になります（家と拒否の管理ができる人も、すぐ拒否になります）。</p>`}
+      <p class="hint">チェックのない人が「拒否」を押すと、すぐには拒否にならず、区域係の「今日」に申し出として届きます。チェックのある人は、今までどおりすぐ拒否になります（監督・司会者・家と拒否の管理ができる人は、チェックがなくてもすぐ拒否になります）。</p>`}
       <button class="btn primary block" id="euSave">保存する</button>
       <button class="btn block" id="euLink">リンク・QR</button>
       <div id="euDevs" data-uid="${esc(id)}">${euDevHtml(id)}</div>
