@@ -401,7 +401,7 @@
         if (dncSkip(k)) b += skipNoteHtml('世帯', false);
         else if (!D().dnc[k] && langNo(k)) b += langNoteHtml('世帯', k);
         else if (D().dnc[k]) b += `<div class="notice refnote"><b>拒否の世帯です。</b>訪問しないでください。${h.units.length > 1 ? 'ほかの世帯は訪ねられます。' : ''}</div>`;
-        else b += st.step === 'result' ? resultChoicesHtml('') : st.step === 'follow' ? resultChoicesHtml('', st.ask) + followAskHtml(st.ask) : seqStepsHtml(st, k); // follow：長押しの質問（監査 H-1・2026.13.200）
+        else b += (typeof dncAskNote === 'function' ? dncAskNote(k) : '') + (st.step === 'result' ? resultChoicesHtml('') : st.step === 'follow' ? resultChoicesHtml('', st.ask) + followAskHtml(st.ask) : seqStepsHtml(st, k)); // follow：長押しの質問（監査 H-1・2026.13.200）。前に拒否の申し出のお知らせ（2026-12-15）
         b += '<button class="btn block" data-close>閉じる</button>';
       }
       b += navLink(h);

@@ -140,7 +140,10 @@
       ${kind === 'warn' ? `<label class="field"><span>注意の内容（なくてもよい）</span>
         <textarea id="mkNote" maxlength="80" placeholder="${NOTE_HINT}">${esc(n)}</textarea>
         <small class="hint">${NOTE_RULE}</small></label>` : ''}
-      ${kind === 'dnc' && cur !== 'dnc' ? '<p class="hint">拒否にすると、訪問しない家として地図に「拒」が出ます。外せるのは区域係だけです。</p>' : ''}
+      ${kind === 'dnc' && cur !== 'dnc' ? (typeof dncAskOn === 'function' && dncAskOn()
+        ? `<p class="hint">保存すると、区域係に拒否の申し出として知らせます（区域係の画面に、あなたの名前とこの${what}が出ます）。区域係が確かめてから、地図に「拒」が出ます。</p>`
+        : '<p class="hint">拒否にすると、訪問しない家として地図に「拒」が出ます。外せるのは区域係だけです。</p>') : ''}
+      ${cur !== 'dnc' && typeof dncAskOf === 'function' && dncAskOf(k) ? '<p class="hint">この' + what + 'は、拒否の申し出を区域係に知らせています（区域係が確かめています）。</p>' : ''}
       ${lockDnc ? `<p class="hint">${cur === 'skip' ? '訪問しないの印' : '拒否'}を外すのは区域係だけです。まちがいのときは区域係に相談してください。</p>` : ''}
       <p class="hint">「！注意」は訪問の結果ではありません。訪ねる前に気をつけることを、みんなに知らせる印です。</p>
     </fieldset>`;
@@ -163,6 +166,8 @@
     if (cur === 'skip' && kind !== cur && !isAdmin()) return;
     if (cur === 'dnc' && kind !== cur && !(typeof isMgr === 'function' ? isMgr() : isAdmin())) return;
     if (kind === 'skip' && !canSkip()) return;
+    // 拒否の申し出（2026-12-15）：すぐ拒否にできない人が「拒否」をえらんだときは、印を変えずに区域係に知らせる（注意の印などはそのまま）
+    if (kind === 'dnc' && cur !== 'dnc' && typeof dncAskOn === 'function' && dncAskOn()) { if (typeof dncAskPush === 'function') dncAskPush(h.id, unit || ''); return; }
     // 拒否→訪問しない・訪問しない→拒否は、印を書きかえるだけ（拒否のメモを場所だけの印に残さない）
     if (kind !== 'dnc' && kind !== 'skip' && D().dnc[k] !== undefined) { if (typeof dncDrop === 'function') dncDrop(k, h); else delete D().dnc[k]; }
     if (kind !== 'warn') delete C()[k];
@@ -182,7 +187,7 @@
       C()[k] = o;
     }
   }
-  const markMsg = st => (st.kind === 'warn' ? '注意（！）の印を保存しました' : st.kind === 'dnc' ? '拒否の印にしました' : st.kind === 'skip' ? '訪問しない印にしました' : '印を外しました');
+  const markMsg = st => (st.kind === 'warn' ? '注意（！）の印を保存しました' : st.kind === 'dnc' ? (typeof dncAskOn === 'function' && dncAskOn() ? '拒否の申し出を区域係に知らせました' : '拒否の印にしました') : st.kind === 'skip' ? '訪問しない印にしました' : '印を外しました');
   window.chuiMark = { html: markHtml, keep: markKeep, bind: markBind, changed: markChanged, apply: markApply, msg: markMsg };
 
   /* ---------- 地図：場所だけの注意（家とつながっていない） ---------- */

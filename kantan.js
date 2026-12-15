@@ -253,6 +253,11 @@
   const _refuseStepHtml = window.refuseStepHtml;
   window.refuseStepHtml = function (isUnit) {
     if (!simple()) return _refuseStepHtml.apply(this, arguments);
+    if (typeof dncAskOn === 'function' && dncAskOn()) return `<div class="refhead"><i class="pin st-dnc">拒</i><b>区域係に知らせます</b></div>
+      <p class="hint-must">区域係が確かめてから、拒否にするか決めます</p>
+      <p class="hint">区域係の画面に、あなたの名前とこの${isUnit ? '部屋' : '家'}が出ます</p>
+      <button class="btn block refok" data-refok>区域係に知らせる</button>
+      <button class="btn block" data-back="result">まちがえた（もどる）</button>`; // 拒否の申し出（2026-12-15）
     return `<div class="refhead"><i class="pin st-dnc">拒</i><b>拒否として記録します</b></div>
       <p class="hint-must">この${isUnit ? '部屋' : '家'}に赤い「拒」の印がつきます</p>
       <button class="btn block refok" data-refok>拒否として記録する</button>
@@ -285,6 +290,7 @@
       } else if (dnc) {
         b += `<div class="notice refnote"><b>拒否の${what}です。訪問しないでください。</b>${isAdmin() ? '<span class="actions"><button class="btn small" id="unDnc">拒否マークを外す</button></span>' : ''}</div>`;
       }
+      if (!dnc && typeof dncAskNote === 'function') b += dncAskNote(k); // 拒否の申し出（2026-12-15）
       if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）
       if (!blocked && st.step === 'result') b += recentOtherHtml(k);
       if (!dnc && recentMet(k)) {
