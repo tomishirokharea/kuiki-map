@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.207';
+var APP_JS_VER = '2026.13.208';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -683,7 +683,7 @@ const Store = {
     d.dnc = d.dnc || {}; d.follows = d.follows || {}; d.released = d.released || {}; d.caution = d.caution || {}; d.langs = d.langs || {};
     d.requests = d.requests || []; d.awayCards = d.awayCards || []; d.returns = d.returns || []; d.schedules = d.schedules || [];
     d.territories = d.territories || []; d.houses = d.houses || []; d.visits = d.visits || []; d.users = d.users || [];
-    d.settings = Object.assign({ remindDays: 21, escalateDays: 42, selfTakeMax: 2, holdMaxPersonal: 2, holdMaxGroup: 2, freeAfterDays: 0, awayDays: 7, awayMax: 2, donePct: 90, lowOn: 1, lowWait: 7, wxOn: 1, keepMonths: 12, cacheDays: 30, recAge: 1, recInterest: 1, skipDays: 30, skipDone: 1, lockOthers: 1, groupOn: 1, groupMax: 4, memoShare: 1, memoSync: 1, awayRecentDays: 3, awayCardMax: 15, awayAllTerr: 0, syncGroupSec: 7, syncNormalSec: 20, reqMaxPersonal: 1, reqMaxGroup: 1, followSkipDays: 60, lendDays: 120, awayRetPct: 70, autoFree: 0, awayExp: 0, ageShow: 10, ageShowMode: 0, recoOn: 1, recoKinds: 15, recoCount: 3, recoDist: 500, recoLongDays: 180, recoSkipDays: 14, recoOthers: 1, recoCardOut: 1, recoCardBtn: 1, extOn: 1, extRest: 7, extCap: 2, extDays: 60, extStopBefore: 14, awayDayOnly: 3, awayAgainSlot: 1, recoLock: 0, osaeMax: 2, osaeDays: 7, recoLeft: 1, obiOn: 1 }, d.settings || {});
+    d.settings = Object.assign({ remindDays: 21, escalateDays: 42, selfTakeMax: 2, holdMaxPersonal: 2, holdMaxGroup: 2, freeAfterDays: 0, awayDays: 7, awayMax: 2, donePct: 90, lowOn: 1, lowWait: 7, wxOn: 1, keepMonths: 12, cacheDays: 30, recAge: 1, recInterest: 1, skipDays: 30, skipDone: 1, lockOthers: 1, groupOn: 1, groupMax: 4, memoShare: 1, memoSync: 1, awayRecentDays: 3, awayCardMax: 15, awayAllTerr: 0, syncGroupSec: 7, syncNormalSec: 20, reqMaxPersonal: 1, reqMaxGroup: 1, followSkipDays: 60, lendDays: 120, awayRetPct: 70, autoFree: 0, awayExp: 0, ageShow: 10, ageShowMode: 0, recoOn: 1, recoKinds: 15, recoCount: 3, recoDist: 500, recoLongDays: 180, recoSkipDays: 14, recoOthers: 1, recoCardOut: 1, recoCardBtn: 1, extOn: 1, extRest: 7, extCap: 2, extDays: 60, extStopBefore: 14, awayDayOnly: 3, awayAgainSlot: 1, recoLock: 0, osaeMax: 2, osaeDays: 7, recoLeft: 1, obiOn: 1, bizOut: 0 }, d.settings || {});
     d.s13 = d.s13 || [];
     d.agedata = d.agedata || [];
     d.holds = d.holds || [];
@@ -3043,6 +3043,11 @@ function coveredBySpecial(h, u) {
 const coverOf = (h, u) => (spCoverIndex().get(h.id) || []).find(t => spMatch(h, u, t)) || null;
 /* 区域の「回る家・部屋」：特別区域はその条件に合う部屋、ふつうの区域は特別区域で回る部屋をのぞく */
 const unitsIn = (h, t) => (isSpecial(t) ? specialTargets(h, t) : targets(h).filter(u => !coveredBySpecial(h, u)));
+/* 住居以外の家・部屋（会社・店舗など。種別が「住居」でない）を、ふつうの区域の回った割合（％）に入れないか（係の設定 bizOut・2026-12-15）。
+   ・特別区域は、えらんだ種別の家を集めた区域なので、いつも割合に入れる（その特別区域の割合に数える）
+   ・割合（完了の目安）に入れないだけで、地図・訪ねる家・留守宅カードからは外さない。サーバーの rateOut_ と同じ決まり
+   ・外国語の家は種別が住居のまま（D().langs）なので、入れる */
+const rateOut = (t, h, u) => Number(D().settings.bizOut) === 1 && !isSpecial(t) && (h.type === 'apt' ? unitKind(h, u) : kindOf(h)) !== 'home';
 const houseInTerr = (h, tid) => { const t = terrById(tid); return isSpecial(t) ? inSpecial(h, t) : h.terrId === tid; };
 const specialKindsText = t => {
   if (!isSpecial(t)) return '';
@@ -3172,6 +3177,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.208', role: 'admin', items: [ // 係だけ・起動時のお知らせには出さない（係の設定を1つ足しただけ。はじめは今までどおり）
+    ['設', '区域係：区域の返し方の設定に「住居以外の家（店・会社など）を、回り終えた割合（％）に入れる」を足しました。「入れない」にすると、ふつうの区域の割合を住居だけで数えます。特別区域で集めた店などは、その特別区域の割合に入れます。店などの家は、地図や訪ねる家から外しません。はじめは「入れる」（今までどおり）です。']
+  ] },
   { v: '2026.13.207', items: [ // 起動時のお知らせには出さない
     ['拒', '監督と司会者も、チェックがなくても拒否をすぐ登録できるようにしました（ほかの人は、区域係への拒否の申し出になります）。']
   ] },
@@ -4751,7 +4759,7 @@ function renderLegend() {
   const helpers = helpersOf(r.t).length;
   const mp2 = myPart(r.t), ps2 = partsOf(r.t);
   box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + 1}人で回る）` : ''}<br>
-      <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.done} / ${total}</b>（${pct}%）</span></p>
+      <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.done} / ${total}</b>（${pct}%）</span>${n.out ? `<br><small class="muted">割合（%）には、住居以外（店・会社など）の${n.out}軒を入れていません</small>` : ''}</p>
     <div class="progress big" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${pct}%"></i></div>
     ${mp2 ? `<p class="okmsg"><b>今日のあなたの範囲</b>　${esc(partMates(mp2).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と回ります（${mp2.ro ? esc(partRoomsNote(mp2)) : '緑の線の中'}）</p>
       <div class="row"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${center(mp2.poly)[0].toFixed(6)},${center(mp2.poly)[1].toFixed(6)}" target="_blank" rel="noopener">Googleマップでこの範囲へ</a></div>` : ''}
@@ -10068,6 +10076,11 @@ function renderInbox() {
       <div class="seg" role="group" aria-label="完了の数に入れる">
         <button type="button" data-sset="skipDone" data-v="1" aria-pressed="${st.skipDone !== 0}">入れる</button>
         <button type="button" data-sset="skipDone" data-v="0" aria-pressed="${st.skipDone === 0}">入れない</button></div></div>`,
+    bizOut: `<div class="setrow">
+      <span>住居以外の家（店・会社など）を、回り終えた割合（％）に入れる<br><small class="hint">入れないと、区域の割合は住居だけで数えます。特別区域で集めた店などは、その特別区域の割合に入れます。地図や訪ねる家からは外しません</small></span>
+      <div class="seg" role="group" aria-label="住居以外を割合に入れる">
+        <button type="button" data-sset="bizOut" data-v="0" aria-pressed="${Number(st.bizOut) !== 1}">入れる</button>
+        <button type="button" data-sset="bizOut" data-v="1" aria-pressed="${Number(st.bizOut) === 1}">入れない</button></div></div>`,
     selfTakeMax: `<div class="setrow">
     <span>「自由に受け取ってよい」区域を、1人が自分で受け取れる枚数<br><small class="hint">すでに持っているカードも数えます</small></span>
     <div class="stepper"><button type="button" data-takemax="-1" aria-label="枚数を減らす">−</button><output class="wide">${st.selfTakeMax}枚まで</output>
@@ -10120,7 +10133,7 @@ function renderInbox() {
   };
   // 区域の決まり（設定タブ）の箱。よく調整する行（返却の目安など）は、kimari.js が「よく調整する」に移す
   const lendBox = $('#krLend'), takeBox = $('#krTake'), etcBox = $('#krTipsEtc');
-  if (lendBox) lendBox.innerHTML = ['lendDays', 'donePct', 'awayRetPct', 'awayAgainSlot', 'lowOn', 'lowWait', 'autoFree', 'freeAfterDays', 'skipDays', 'followSkipDays', 'skipDone'].map(k => R[k]).join('');
+  if (lendBox) lendBox.innerHTML = ['lendDays', 'donePct', 'awayRetPct', 'awayAgainSlot', 'lowOn', 'lowWait', 'autoFree', 'freeAfterDays', 'skipDays', 'followSkipDays', 'skipDone', 'bizOut'].map(k => R[k]).join('');
   if (takeBox) takeBox.innerHTML = ['selfTakeMax', 'holdMaxPersonal', 'holdMaxGroup', 'reqMaxPersonal', 'reqMaxGroup'].map(k => R[k]).join('');
   if (etcBox) etcBox.innerHTML = ['groupOn', 'groupMax', 'lockOthers', 'obiOn', 'memoSync'].map(k => R[k]).join('');
 }
@@ -10147,7 +10160,7 @@ function openReturnSheet(tid) {
   const firstPart = r.phase === 'away'
     ? `<p class="muted">1回目を回り終えた日：<b>${fmtDay(t.firstDoneAt)}</b></p>`
     : `<p class="retlbl">1回目に訪ねた家</p>${bar(r.pct1, '1回目に訪ねた割合')}
-       <p class="muted">${r.c.done} / ${total}軒（${r.pct1}%）・目安 ${th}%</p>`;
+       <p class="muted">${r.c.out ? r.rc.done : r.c.done} / ${r.c.out ? r.rc.todo + r.rc.done : total}軒（${r.pct1}%）・目安 ${th}%${r.c.out ? `<br><small>住居以外（店・会社など）の${r.c.out}軒は、割合に入れていません</small>` : ''}</p>`;
   const awayPart = plan.kind === 'partial' || !a.n ? ''
     : `<p class="retlbl">${againSlot() ? '留守だった家を、別の日・別の時間帯に訪ね直した' : '留守だった家を、別の日に訪ね直した'}</p>${bar(a.pct, '留守宅を訪ね直した割合')}
        <p class="muted">${a.n}軒のうち ${a.done}軒（${a.pct}%）・目安 ${ret}%</p>`;
@@ -10357,6 +10370,7 @@ function poolInfo(t) {
     if (banNo(h)) continue; // 立入禁止の建物は数えない（roundInfo と同じ・M4）
     for (const u of (sp ? specialTargets(h, t) : targets(h))) {
       if (!sp && coveredBySpecial(h, u)) continue;
+      if (rateOut(t, h, u)) continue; // 住居以外を割合に入れない設定（bizOut）
       const k = K(h.id, u);
       if (dncAt(k)) continue;
       const vis1 = visitsOf(k).some(v => v.at >= since && v.at <= first);
@@ -10436,6 +10450,7 @@ function coverAt(t, since, until, adopt) {
     const aptIn = adopt && h.type === 'apt' && us.some(u => visitsOf(K(h.id, u)).some(v => v.at >= since && v.at <= until)); // この建物を巡回の中で訪ねた
     for (const u of us) {
       if (!sp && coveredBySpecial(h, u)) continue;
+      if (rateOut(t, h, u)) continue; // 住居以外を割合に入れない設定（bizOut）
       const k = K(h.id, u);
       if (dncAt(k)) continue;
       const vs = visitsOf(k);
@@ -11148,42 +11163,49 @@ function roundInfo(tid, anyHolder) {
   const t = terrById(tid);
   if (!t || !t.holder || (!anyHolder && !myTerr(t))) return null;
   const since = t.lentAt || '', first = t.firstDoneAt || '', cur = slotOf(new Date()), sp = isSpecial(t);
-  const map = new Map(), items = [], c = { todo: 0, done: 0, recent: 0, other: 0, sp: 0 };
+  const map = new Map(), items = [], c = { todo: 0, done: 0, recent: 0, other: 0, sp: 0, out: 0 };
+  const rc = { todo: 0, done: 0, recent: 0 }; // 回った割合（％）に入れる家だけの数（住居以外を入れない設定 bizOut のとき c とちがう）
   const aw = { n: 0, done: 0, slots: 0 };
   const aw0 = { n: 0, done: 0 }; // 1回目の段階の留守宅（返却ボタンで「留守宅も回り終えたか」を決める。awayAgain）
   for (const h of housesOf(tid)) {
     if (banNo(h)) continue; // 立入禁止の建物は回らないので、部屋を「回る家」に数えない（地図では薄く出る。サーバーの terrDonePct_ と同じ・M4・2026.13.102）
     for (const u of (sp ? specialTargets(h, t) : targets(h))) {
       if (!sp && coveredBySpecial(h, u)) { map.set(K(h.id, u), 'sp'); c.sp++; continue; } // 特別区域（コンビニなど）で回る家は、ふつうの区域カードに入れない（地図では薄く「特」）
-      const k = K(h.id, u);
+      const k = K(h.id, u), out = rateOut(t, h, u); // out：住居以外で、割合に入れない家（地図・訪ねる家には今までどおり出す）
       let st;
       if (dncAt(k)) st = 'refuse';
       else if (first) {
         if (metBetween(k, since, first)) st = 'done';                     // 1回目で会えた
         else if (!visitedSince(k, since) && recentMet(k)) st = 'recent';  // 最近会えていたので、とばした家
         else {
-          aw.n++; aw.slots |= slotsBetween(k, since, first);
-          if (againSlot() ? revisitAt(k, since, first) : visitedSince(k, first)) { st = 'done'; aw.done++; } // 1回目のあと、訪ね直した（数える条件は係の設定）
+          if (!out) aw.n++;
+          aw.slots |= slotsBetween(k, since, first);
+          if (againSlot() ? revisitAt(k, since, first) : visitedSince(k, first)) { st = 'done'; if (!out) aw.done++; } // 1回目のあと、訪ね直した（数える条件は係の設定）
           else { st = 'todo'; items.push(Object.assign({ k, h, u }, scoreTarget(k, cur))); }
         }
       }
       else if (since && visitedSince(k, since)) st = otherMetOnly(k, since) ? 'other' : 'done'; // other＝ほかの人が会えた（青いチェック）
       else if (recentMet(k)) st = 'recent';  // 最近会えた家は、今回はとばしてよい
       else { st = 'todo'; items.push(Object.assign({ k, h, u }, scoreTarget(k, cur))); }
-      if (!first && st !== 'refuse' && st !== 'recent') { const a = awayAgain(k, since); if (a !== null) { aw0.n++; if (a) aw0.done++; } }
+      if (!first && !out && st !== 'refuse' && st !== 'recent') { const a = awayAgain(k, since); if (a !== null) { aw0.n++; if (a) aw0.done++; } }
       map.set(k, st);
       if (st === 'todo' || st === 'done') c[st]++;
       else if (st === 'other') { c.done++; c.other++; } // 済みの数には入れる（青いチェックで区別するだけ）
       else if (st === 'recent') c.recent++;
+      if (st === 'refuse') continue;
+      if (out) c.out++;
+      else if (st === 'todo' || st === 'done') rc[st]++;
+      else if (st === 'other') rc.done++;
+      else if (st === 'recent') rc.recent++;
     }
   }
   // 「最近会えた家」を完了の数に入れるかどうかは、区域係が決める
-  const inc = D().settings.skipDone !== 0 ? c.recent : 0;
-  const total = c.todo + c.done + inc;
-  const pct1 = total ? Math.round((c.done + inc) / total * 100) : 100;
+  const inc = D().settings.skipDone !== 0 ? rc.recent : 0;
+  const total = rc.todo + rc.done + inc;
+  const pct1 = total ? Math.round((rc.done + inc) / total * 100) : 100;
   aw.pct = aw.n ? Math.round(aw.done / aw.n * 100) : 100;
   aw0.pct = aw0.n ? Math.round(aw0.done / aw0.n * 100) : 100;
-  return { t, cur, map, c, items, pct: first ? aw.pct : pct1, pct1, phase: first ? 'away' : 'first', aw, aw0 };
+  return { t, cur, map, c, rc, items, pct: first ? aw.pct : pct1, pct1, phase: first ? 'away' : 'first', aw, aw0 };
 }
 /* 1回目の段階の留守宅：回りはじめた日（since）から見て、最初に訪ねた日に会えなかった家（まだ訪ねていない家もふくむ）。
    返り値：null＝留守宅ではない（最初に訪ねた日に会えた）／''＝まだ別の日に訪ね直していない／日時＝別の日に訪ね直した最初の時刻
