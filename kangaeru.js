@@ -921,7 +921,7 @@
   let KF = null;
   const kfNos = () => (KF ? KF.tids.map(id => { const t = terrById(id); return t ? t.no : '-'; }).join('・') : '');
   function openKF(o) {
-    clearTarget(); followMap = false; focusCard = null; roundTerr = null; curTerr = null; firstMapShow = false; barHidden = false;
+    clearTarget(); followMap = false; focusCard = null; roundTerr = null; curTerr = null; firstMapShow = false; barHidden = true; // 下の案内は出さない（「?」で出す・2026-12-18）
     const nums = new Map(), tids = []; let n = 0;
     o.keys.forEach(k => {
       const hid = keyHid(k); if (!nums.has(hid)) nums.set(hid, ++n);

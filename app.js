@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.211';
+var APP_JS_VER = '2026.13.212';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.212', items: [ // 起動時のお知らせには出さない（説明の枠を隠しただけで、使い方は変わらない・2026-12-18 R A さんの声）
+    ['地', '留守宅カードとおすすめの家を地図で見るとき、下に出ていた案内（数や説明）を、はじめは出さないようにしました。文字を大きくしていると、地図がほとんど隠れてしまうためです。案内を見たいときは、地図の右下の「?」を押してください。']
+  ] },
   { v: '2026.13.211', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-18 R A さんの声）
     ['再', '再訪問のタブで「会えた」「留守」を記録しても、その家のカードが並べ替わって見えなくならないようにしました。タブを開いているあいだは並びを変えず、記録した家はそのまま同じ場所に残ります。並び順を変えたとき・さがしたとき・タブを開き直したときに、並べ直します。']
   ] },
@@ -10723,7 +10726,7 @@ function lowOld(tid) {
 
 /* ---------- 留守宅カード ---------- */
 let focusCard = null, roundTerr = null, roundNums = null, barMini = false, curTerr = null;
-let barHidden = false; // 下の案内を、押して隠したか（「?」を押すと、また出る）
+let barHidden = true; // 下の案内（留守宅カード・おすすめの家の地図）を隠しているか。はじめは出さない（文字を大きくした画面では地図がほとんど隠れるため・2026-12-18 R A さんの声）。右下の「?」を押すと出る。案内を押すと、また隠れる
 const slotText = s => { const [dt, b] = String(s || '').split('・'); return esc(`${dt}の${b}（${BAND_HINT[b] || ''}）`); }; // 時間帯の文字は画面にそのまま入るので、必ず esc する
 /* 時間帯の見せ方。記録の値は「土日・夜」のまま変えず、画面では「週末の夜」と出す（「土日の夜」が土曜日と読まれやすいため。2026.13.89） */
 const dtName = dt => (dt === '土日' ? '週末' : dt);
@@ -11140,7 +11143,7 @@ function poolFinish(t, at, pct) {
 }
 function openAwayCard(id) {
   const c = D().awayCards.find(x => x.id === id); if (!c) return;
-  focusCard = id; roundTerr = null; firstMapShow = false;
+  focusCard = id; roundTerr = null; firstMapShow = false; barHidden = true; // 下の案内は、開くたびに隠しておく（「?」で出す）
   if (!c.group) CARD_ALL = null; // 開き直したら「まだの時間帯だけ」に戻す（2026.13.197）
   curTerr = c.terrId;
   syncTerrJump();
@@ -17976,7 +17979,7 @@ function bindStatic() {
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
   $('#legendBtn').onclick = () => {
-    if (barHidden && (followMap || focusCard || roundTerr)) { barHidden = false; renderCardBar(); return; }
+    if (barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
     toggleLegend();
   };
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
