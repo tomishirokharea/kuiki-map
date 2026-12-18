@@ -56,6 +56,7 @@ async function run(vp, tag, touch) {
       if (p.x < 20 || p.y < 170 || p.x > r.width - 20 || p.y > r.height - 200) continue;
       const el = document.elementFromPoint(p.x + r.left, p.y + r.top);
       if (!el || !el.closest('#map') || el.closest('.leaflet-control,.leaflet-marker-icon')) continue;
+      if (el.tagName === 'path' && ![terrLineColor(), '#9AA5A0'].includes(el.getAttribute('stroke'))) continue; // 家の輪など、区域の線でないもの
       const d = Math.min(...hs.map(q => q.distanceTo(p)));
       if (d > bd) { bd = d; best = { x: p.x + r.left, y: p.y + r.top }; }
     }
@@ -98,7 +99,8 @@ async function run(vp, tag, touch) {
     for (const k of ['mine', 'other']) { await tap(ids[k]); r.push(await st()); }
     const base = ids.none || ids.free;
     ok(r.every(s => s.sel === base && s.card === 'kdcard'), `KD-5 [${tag}] 留守宅カードから入ってほかの区域を押す：カードの表示のまま`, r);
-    await pg.evaluate(() => { const b = $('#cardBarClose'); if (b) b.click(); }); await pg.waitForTimeout(300);
+    await pg.click('#legendBtn'); await pg.waitForTimeout(300); // 下の案内は「?」で出す（2026.13.212）
+    await pg.click('#cardBarClose'); await pg.waitForTimeout(300);
     const s2 = await st();
     ok(s2.lock === null && s2.card === null, `KD-8a [${tag}] 留守宅カードの「表示を戻す」で決まりが外れる`, s2);
     await pg.evaluate(() => { D().awayCards = D().awayCards.filter(c => c.id !== 'kdcard'); });
@@ -118,7 +120,8 @@ async function run(vp, tag, touch) {
       const r = [];
       for (const k of ['mine', 'free']) { await tap(ids[k]); r.push(await st()); }
       ok(r.every(s => s.sel === ids.other && s.kf === '__kf' && s.lock && s.lock.join() === ids.other), `KD-6 [${tag}] おすすめから入ってほかの区域を押す：おすすめの表示のまま`, r);
-      await pg.evaluate(() => { const b = $('#kfClose'); if (b) b.click(); }); await pg.waitForTimeout(300);
+      await pg.click('#legendBtn'); await pg.waitForTimeout(300);
+      await pg.click('#kfClose'); await pg.waitForTimeout(300);
       const s2 = await st();
       ok(s2.lock === null && s2.kf !== '__kf', `KD-8b [${tag}] おすすめの「表示を戻す」で決まりが外れる`, s2);
     }

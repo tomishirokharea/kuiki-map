@@ -96,7 +96,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
 
   // 受け取る
   await pg.evaluate(tid => { const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } }, tid);
-  const st = await pg.evaluate(keys => { const c = activeCards()[0]; openAwayCard(c.id); const r = cardStates(c); return { map: keys.map(k => r.map.get(k)), hl: r.hl, tried: r.tried, view: r.view, curText: r.curText }; }, keys);
+  const st = await pg.evaluate(keys => { const c = activeCards()[0]; openAwayCard(c.id); barHidden = false; /* 案内は「?」で出す（2026.13.212） */ const r = cardStates(c); return { map: keys.map(k => r.map.get(k)), hl: r.hl, tried: r.tried, view: r.view, curText: r.curText }; }, keys);
   const expView = k => (want[keys.indexOf(k)] ? 'dim' : 'hl');
   ok(st.view === 'new' && JSON.stringify(st.map) === JSON.stringify(keys.map(expView)), `${tag} RY-3：はじめは「まだの時間帯だけ」。試し済みは薄く（dim）、ほかは目立つ（hl）`, st);
   const wd = '日月火水木金土'[nowD.getDay()] + '曜の' + band(nowD);
@@ -118,7 +118,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     const bar2 = await pg.evaluate(() => { renderCardBar(); const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
     ok(bar2.includes(`時計の印の家は、この一巡で、${dw}のこの時間（前後1時間をふくむ）にも留守でした`) && bar2.includes(`${dw}のこの時間に留守だった家 ${nTried}`), `${tag} RY-4c：「すべて」の帯に時計の印の説明と数`, bar2);
     // RY-5：開き直すと「まだの時間帯だけ」
-    const back = await pg.evaluate(() => { const c = activeCards()[0]; focusCard = null; openAwayCard(c.id); return cardView(c); });
+    const back = await pg.evaluate(() => { const c = activeCards()[0]; focusCard = null; openAwayCard(c.id); barHidden = false; return cardView(c); });
     ok(back === 'new', `${tag} RY-5：個人のカードは開き直すと「まだの時間帯だけ」に戻る`, back);
     const ls = await pg.evaluate(() => { const c = activeCards()[0]; setCardView(c, 'all'); const v1 = cardView(c); CARD_ALL.day = '2000-01-01'; const v2 = cardView(c); return { v1, v2 }; });
     ok(ls.v1 === 'all' && ls.v2 === 'new', `${tag} RY-5b：「すべて」はその日だけ（日が変わると戻る）`, ls);
@@ -142,7 +142,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
 // RY-7：スペイン語
 {
   const { pg, ctx, errs, info } = await page(390, false, 'es');
-  await pg.evaluate(([tid, uid]) => { D().currentUser = uid; Store.save(); renderAll(); const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } const c = activeCards()[0]; openAwayCard(c.id); setCardView(c, 'all'); renderCardBar(); }, [info.tid, info.a]);
+  await pg.evaluate(([tid, uid]) => { D().currentUser = uid; Store.save(); renderAll(); const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } const c = activeCards()[0]; openAwayCard(c.id); barHidden = false; setCardView(c, 'all'); renderCardBar(); }, [info.tid, info.a]);
   await pg.waitForTimeout(400);
   const bar = await pg.evaluate(() => { const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
   ok(!/曜の|留守だった|時計の印/.test(bar) && /el viernes a esta hora/.test(bar) && /el viernes al atardecer/.test(bar), 'RY-7：スペイン語の帯で、曜日と時間帯・時計の印の説明が訳される（el viernes…）', bar);
