@@ -3563,4 +3563,5 @@ window.KUIKI_I18N.es = {
 "現在地を追いかけています（現在地のボタンを1回押すと止まります）。向いている方も出すときは「向きも出す」を押してください": "Siguiendo su ubicación (toque una vez el botón de ubicación para detenerlo). Para mostrar también hacia dónde mira, toque «Mostrar dirección»",
 "向きも出す": "Mostrar dirección",
 "設定「現在地を追いかける」を「地図を開いたら」にしている人は、iPhoneでも、下の「地図」を押したときに向きの確認を出し、はじめから向いている方も出すようにしました。": "Para quienes tienen «Seguir mi ubicación» en «Al abrir el mapa», ahora también en iPhone se pide el permiso de orientación al tocar «Mapa» abajo, y se muestra hacia dónde mira desde el principio.",
+"地図の右下の現在地のボタンを1回押すと、現在地へ行き、歩くのに合わせて地図が動き、向いている方も出るようにしました（前は2回押したとき）。もう一度押すと止まります。": "Ahora, al tocar una vez el botón de ubicación (abajo a la derecha del mapa), el mapa va a su ubicación, se mueve mientras camina y muestra hacia dónde mira (antes había que tocar dos veces). Tóquelo otra vez para detenerlo.",
 };

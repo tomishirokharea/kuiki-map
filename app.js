@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.216';
+var APP_JS_VER = '2026.13.217';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.217', items: [ // 起動時のお知らせ：R A さんに確かめる
+    ['地', '地図の右下の現在地のボタンを1回押すと、現在地へ行き、歩くのに合わせて地図が動き、向いている方も出るようにしました（前は2回押したとき）。もう一度押すと止まります。']
+  ] },
   { v: '2026.13.216', items: [ // 起動時のお知らせには出さない（2026.13.214 の設定の直し）
     ['地', '設定「現在地を追いかける」を「地図を開いたら」にしている人は、iPhoneでも、下の「地図」を押したときに向きの確認を出し、はじめから向いている方も出すようにしました。']
   ] },
@@ -11940,7 +11943,7 @@ function drawPos(p) {
 }
 
 /* ---------- 向きモード（2026.13.146） ----------
-   Googleマップのように、現在地ボタンが青い（現在地にいる）ときにもう一度押すと「向き」に合わせる
+   Googleマップのように、現在地ボタンが青い（現在地にいる）ときにもう一度押すと「向き」に合わせる（2026.13.217 から、スマホは1回押すと始まる）
    ・歩くと青い点と地図がついてくる。青い点に、スマホを向けている方の扇形を出す
    ・地図を回せる人（くわしいモード・設定「2本指で地図を回す：回せる」）は、向いている方が上になるように地図を回す。
      かんたんモード・「回さない」の人は地図は回さず、扇形だけ
@@ -18144,7 +18147,8 @@ function bindStatic() {
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => lb.addEventListener(ev, () => clearTimeout(locLongT)));
     lb.addEventListener('contextmenu', e => { if (LIVE && typeof ichiOpen === 'function') e.preventDefault(); }); // 長押しで端末のメニューが出ないように
   }
-  // 現在地ボタン：1回目は今までどおり現在地へ。青い（現在地にいる）ときにもう一度押すと向きモード、向きモードで押すと北が上にもどる（2026.13.146）
+  // 現在地ボタン（2026.13.217・R A さんの決め）：スマホは1回押すと、現在地へ行き、歩くのに合わせて地図が動き、向きも出す（前は2回押したとき）。
+  // もう一度押すと止まる（北が上にもどり、現在地は出したまま）。パソコンは今までどおり現在地へ行くだけ
   $('#btnLocate').onclick = () => {
     const b = $('#btnLocate');
     if (locLong) { locLong = false; return; } // 長押しで「現在地を知らせる」を開いたあとの押した扱いは、何もしない
@@ -18154,13 +18158,8 @@ function bindStatic() {
       if (wasAuto) toast('現在地を追いかけるのを止めました。もう一度押すと、また追いかけます');
       return;
     }
-    // 設定「現在地を追いかける：地図を開いたら」の人は、1回押すだけでまた追いかける（2026.13.214）
-    if (autoFollowOn() && mode === 'normal') { b.classList.add('on'); startHeading(true, false, true); return; }
-    // 向きモードに入るのは、スマホで、地図が今も現在地を見ている（真ん中・拡大18以上）ときだけ。
-    // 区域をえらんだ・拡大縮小したあとなどは、今までどおり現在地へもどる（監査 Important1）
-    const atMe = () => { if (!myPos || map.getZoom() < 17.9) return false; const c = map.latLngToContainerPoint(map.getCenter()), q = map.latLngToContainerPoint(myPos); return c.distanceTo(q) <= 24; };
-    // 向きが使えないと分かった端末（センサーなし・iPhone で断った）は、この起動の間は今までどおり現在地を取り直す（再監査）
-    if (b.classList.contains('on') && mode === 'normal' && isMobile() && !HEAD.na && atMe()) { startHeading(); return; }
+    // スマホ：1回で追いかける。向きが分からない端末（センサーなし・iPhone で断った）は、位置だけ追いかける
+    if (isMobile() && mode === 'normal' && navigator.geolocation) { b.classList.add('on'); startHeading(true, false, true); return; }
     locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); b.classList.add('on'); });
   };
   ['pointerdown', 'wheel'].forEach(ev => map.getContainer().addEventListener(ev, () => { lastTouchAt = Date.now(); }, { capture: true, passive: true }));
