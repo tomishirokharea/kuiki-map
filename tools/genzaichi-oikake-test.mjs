@@ -54,20 +54,35 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
   ok(!errs.length, `1 エラーなし（${ua}）`, errs); await ctx.close();
 }
 
-// --- 2. 設定していない人：地図を開いても何もしない（今までどおり） ---
+// --- 2. 設定していない人（2026.13.217 から）：地図を開いても何もしない。現在地のボタン1回で追いかけ＋向き、もう1回で止める ---
 {
   const { pg, ctx, errs } = await page('android');
   await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(2500);
   const s = await st(pg);
   ok(!s.on && !/\bon\b/.test(s.cls), '2 設定なし：地図を開いても追いかけない', s);
-  // 今までどおり：1回目で現在地へ（青）、2回目で向きモード
-  await pg.click('#btnLocate'); await W(800);
-  let s2 = await st(pg); ok(/\bon\b/.test(s2.cls) && !s2.on, '2 設定なし：1回目は現在地へ（向きモードではない）', s2);
-  await pg.click('#btnLocate'); await W(300); await orient(pg, 0); await W(200);
-  s2 = await st(pg); ok(s2.on && !s2.auto, '2 設定なし：2回目で向きモード（今までどおり）', s2);
+  await pg.evaluate(() => map.setView([26.30, 127.80], 14));
+  await pg.click('#btnLocate'); await W(1200); await orient(pg, 0); await W(200);
+  let s2 = await st(pg); ok(s2.on && near(s2, 26.18, 127.68) && s2.z >= 18 && /head/.test(s2.cls), '2 設定なし：1回押すと現在地へ行き、追いかけ＋向き', s2);
+  await ctx.setGeolocation({ latitude: 26.1810, longitude: 127.6810, accuracy: 10 }); await W(1500);
+  s2 = await st(pg); ok(near(s2, 26.1810, 127.6810), '2 設定なし：歩くとついてくる', s2);
   await pg.click('#btnLocate'); await W(300);
-  s2 = await st(pg); ok(!s2.on, '2 設定なし：3回目で北が上にもどる', s2);
+  s2 = await st(pg); ok(!s2.on && /\bon\b/.test(s2.cls), '2 設定なし：もう1回押すと止まる', s2);
+  await pg.click('#btnLocate'); await W(1200);
+  s2 = await st(pg); ok(s2.on, '2 設定なし：また押すと、また追いかける', s2);
+  const hide = h => pg.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await hide(true); s2 = await st(pg); ok(!s2.on, '2 設定なし：アプリを閉じると止まる', s2);
+  await hide(false); await W(1500); s2 = await st(pg); ok(s2.on, '2 設定なし：ボタンで追いかけていたら、もどっても続ける', s2);
+  await pg.click('#btnLocate'); await W(300); await hide(true); await hide(false); await W(1500);
+  s2 = await st(pg); ok(!s2.on, '2 設定なし：止めてから閉じた・もどったときは追いかけない', s2);
   ok(!errs.length, '2 エラーなし', errs); await ctx.close();
+}
+// パソコン：今までどおり現在地へ行くだけ
+{
+  const { pg, ctx, errs } = await page('pc');
+  await pg.evaluate(() => showView('map')); await W(300);
+  await pg.click('#btnLocate'); await W(1200);
+  const s = await st(pg); ok(!s.on && /\bon\b/.test(s.cls) && near(s, 26.18, 127.68), '2 パソコン：ボタンは現在地へ行くだけ', s);
+  ok(!errs.length, '2 エラーなし（パソコン）', errs); await ctx.close();
 }
 
 // --- 3. 設定した人（Android）：地図を開くと追いかける。歩くとついてくる。1回押すと止まる・もう1回でまた ---
