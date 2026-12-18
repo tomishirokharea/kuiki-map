@@ -930,6 +930,7 @@
     if (!tids.length && o.tid) tids.push(o.tid);
     tids.sort((a, b) => cmpNo((terrById(a) || {}).no || '', (terrById(b) || {}).no || ''));
     KF = { tid: tids[0] || null, tids, keys: new Set(o.keys), nums, since: o.since || new Date().toISOString() };
+    setMapLock(tids, 'kf'); // 入っている区域だけをえらべる（app.js の mapLock・2026-12-18）
     o.keys.forEach(k => recoMark(keyHid(k), keyUnit(k), 'after'));
     showView('map');
     setTimeout(() => { map.invalidateSize(); syncTerrJump(); renderTerrs(); renderHouses(); fitKF(); }, 80);
@@ -968,8 +969,8 @@
       ${prov ? `<p class="kgprov">仮の家が${prov}軒あります。家かどうか確かめてください。家でなければ、その家を押して「ここは家ではない（消す）」で消せます</p>` : ''}
       ${keys.length && done === keys.length ? '<p class="okmsg"><b>すべて訪ねました。</b>おつかれさまでした。</p>' : ''}
       <div class="row"><button class="btn small" id="kfClose">表示を戻す</button>${$('#view-reco') ? '<button class="btn small" id="kfBack">おすすめにもどる</button>' : ''}</div>`;
-    $('#kfClose').onclick = () => { KF = null; renderTerrs(); renderHouses(); syncTerrJump(); };
-    const bk = $('#kfBack'); if (bk) bk.onclick = () => { KF = null; showView('reco'); };
+    $('#kfClose').onclick = () => { KF = null; setMapLock(null); renderTerrs(); renderHouses(); syncTerrJump(); };
+    const bk = $('#kfBack'); if (bk) bk.onclick = () => { KF = null; setMapLock(null); showView('reco'); };
   }
   // 地図の関数を包む（KF があるときだけ、ちがう動きにする）
   const wrapFn = (name, fn) => { const f = window[name]; if (typeof f === 'function') window[name] = function () { return fn.call(this, f, arguments); }; };

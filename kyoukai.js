@@ -658,7 +658,7 @@
     o = o || {};
     if (!isAdmin()) { toast('区域の線を直せるのは、区域係だけです'); return; }
     if (typeof showView === 'function' && currentView !== 'map') showView('map');
-    focusCard = null; roundTerr = null; curTerr = null;
+    focusCard = null; roundTerr = null; curTerr = null; setMapLock(null);
     ensureBar();
     if (!lay) lay = L.layerGroup();
     lay.addTo(map);
