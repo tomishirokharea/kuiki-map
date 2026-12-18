@@ -3547,9 +3547,11 @@ window.KUIKI_I18N.es = {
 "現在地を追いかける": "Seguir mi ubicación",
 "ボタンを押したときだけ": "Solo al tocar el botón",
 "地図を開いたら": "Al abrir el mapa",
-"「地図を開いたら」にすると、地図を開いたときから、歩くのに合わせて青い点と地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。電池を少し多く使います": "Con «Al abrir el mapa», desde que abre el mapa el punto azul y el mapa se mueven mientras camina, y se muestra hacia dónde mira (antes había que tocar dos veces el botón de ubicación). Toque una vez el botón de ubicación para detenerlo y otra vez para volver a seguir. Usa un poco más de batería",
+"「地図を開いたら」にすると、地図を開いたときから、歩くのに合わせて地図が動き、向いている方も出ます。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。電池を少し多く使います": "Con «Al abrir el mapa», desde que abre el mapa, el mapa se mueve mientras camina y se muestra hacia dónde mira. Toque una vez el botón de ubicación para detenerlo y otra vez para volver a seguir. Usa un poco más de batería",
 "現在地を追いかけています（押すと止まります）": "Siguiendo su ubicación (toque para detener)",
 "現在地を追いかけています。右下の現在地のボタンを1回押すと止まります": "Siguiendo su ubicación. Toque una vez el botón de ubicación (abajo a la derecha) para detenerlo",
 "現在地を追いかけるのを止めました。もう一度押すと、また追いかけます": "Se dejó de seguir su ubicación. Toque otra vez para volver a seguir",
 "設定に「現在地を追いかける」を足しました。「地図を開いたら」にすると、地図を開いたときから、歩くのに合わせて青い点と地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まります。スマホだけの設定です。": "Se agregó «Seguir mi ubicación» en Ajustes. Con «Al abrir el mapa», desde que abre el mapa el punto azul y el mapa se mueven mientras camina, y se muestra hacia dónde mira (antes había que tocar dos veces el botón de ubicación). Toque una vez el botón de ubicación para detenerlo. Solo en teléfonos.",
+"現在地を追いかけています。向いている方も出すときは「向きも出す」を押してください": "Siguiendo su ubicación. Para mostrar también hacia dónde mira, toque «Mostrar dirección»",
+"向きも出す": "Mostrar dirección",
 };

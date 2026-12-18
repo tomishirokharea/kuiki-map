@@ -85,6 +85,7 @@
     clearTimeout(blinkTimer); blinkTimer = setTimeout(() => { blinkUntil = 0; draw(); }, BLINK_MS + 100);
     if (typeof firstMapShow !== 'undefined') firstMapShow = false; // はじめて地図を出すときの「全区域を見る」の拡大で上書きしない（ほかの「地図で開く」と同じ・再監査 L-a）
     if (typeof showView === 'function') showView('map');
+    if (typeof window.holdAutoFollow === 'function') window.holdAutoFollow(); // 設定「現在地を追いかける」で、あとから自分の場所へ引きもどさない（2026.13.211）
     const there = [s.lat, s.lng], seq = ++fitSeq;
     let north = false, userMoved = false;
     // 地図が拡大・縮小の動きの途中だと、Leaflet は次の移動を黙って無視する（_tryAnimatedZoom）。動きが終わってから動かす
