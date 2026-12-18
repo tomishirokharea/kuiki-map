@@ -2,7 +2,7 @@
 // 2026-12-19（R A さんへの報告）：自分の区域の留守宅カードで集合住宅を回るとき、部屋のボタンに受け取る前の結果（会・留）の色が付かず、
 // 下の「前回：会えた」と食い違っていた。留守宅カードで回るときは、受け取る前の結果の色も出す（緑のチェック・見出しの数は今の巡回のまま）
 //  HI-1  区域を持っていない人：前の結果の色（今までどおり）
-//  HI-2  自分の区域（カードなし）：今の巡回の結果だけ（今までどおり・総点検 L5）
+//  HI-2  自分の区域（カードなし）：色は今の巡回の結果だけ（総点検 L5）。受け取る前の会・留は、白いボタンに字だけ（2026-12-19）
 //  HI-3  自分の区域＋自分の留守宅カード：前の結果の色。緑のチェック・見出しの数は今の巡回のまま
 //  HI-4  グループの留守宅カードで一緒に回る人：前の結果の色
 //  HI-5  ほかの区域のカード・終えたカード・ほかの人のカード（一緒に回らない）・期限の切れたカード・一緒に回る期限の切れた人・
@@ -61,20 +61,23 @@ async function run(vp, tag) {
     const ch = [...document.querySelectorAll('#sheet .uchip')].slice(0, 4);
     return { st: ch.map(c => (c.className.match(/st-(\w+)/) || [])[1]).join(','), done: ch.map(c => c.classList.contains('donec') ? 1 : 0).join(''),
       head: document.querySelector('#sheet').textContent.slice(0, 120),
-      glyph: ch.map(c => (c.querySelector('.ust') || {}).textContent || '').join(',') };
+      glyph: ch.map(c => (c.querySelector('.ust') || {}).textContent || '').join(','),
+      pv: ch.map(c => (c.className.match(/pv-(\w+)/) || [])[1] || '-').join(','),
+      aria: ch.map(c => c.getAttribute('aria-label')).join('|') };
   }, [holder, card]);
 
   let r = await scene(false, null);
-  ok(r.st === 'met,away,met,away' && r.glyph === '会,留,会,留', `HI-1 [${tag}] 区域を持っていない人：前の結果の色`, r);
+  ok(r.st === 'met,away,met,away' && r.pv === '-,-,-,-' && r.glyph === '会,留,会,留', `HI-1 [${tag}] 区域を持っていない人：前の結果の色`, r);
   r = await scene(true, null);
-  ok(r.st === 'new,new,met,away' && r.done === '0011', `HI-2 [${tag}] 自分の区域（カードなし）：今の巡回の結果だけ`, r);
+  ok(r.st === 'new,new,met,away' && r.done === '0011' && r.pv === 'met,away,-,-' && r.glyph === '会,留,会,留' && /受け取る前 会えた/.test(r.aria) && /受け取る前 留守/.test(r.aria),
+    `HI-2 [${tag}] 自分の区域（カードなし）：色は今の巡回だけ・受け取る前の結果は白いボタンに字だけ（pv）`, r);
   r = await scene(true, 'mine');
-  ok(r.st === 'met,away,met,away' && r.glyph === '会,留,会,留' && r.done === '0011' && /受け取ってから訪ねた部屋 2 \/ /.test(r.head), `HI-3 [${tag}] 自分の区域＋自分の留守宅カード：前の結果の色・緑のチェックと数は今の巡回`, r);
+  ok(r.st === 'met,away,met,away' && r.pv === '-,-,-,-' && r.glyph === '会,留,会,留' && r.done === '0011' && /受け取ってから訪ねた部屋 2 \/ /.test(r.head), `HI-3 [${tag}] 自分の区域＋自分の留守宅カード：前の結果の色・緑のチェックと数は今の巡回`, r);
   r = await scene(true, 'helper');
   ok(r.st === 'met,away,met,away', `HI-4 [${tag}] グループの留守宅カードで一緒に回る人：前の結果の色`, r);
   for (const c of ['other-terr', 'ended', 'other', 'expired', 'helper-old', 'nokeys', 'nofocus']) {
     r = await scene(true, c);
-    ok(r.st === 'new,new,met,away', `HI-5 [${tag}] カード「${c}」：今の巡回の結果だけ`, r);
+    ok(r.st === 'new,new,met,away' && r.pv === 'met,away,-,-', `HI-5 [${tag}] カード「${c}」：今の巡回の結果だけ`, r);
   }
   r = await scene(true, 'mine');
   ok(r.st.split(',')[3] === 'away', `HI-6 [${tag}] 受け取る前に会えて、あとで留守：カードのときも「留」`, r);
