@@ -1183,7 +1183,7 @@ button.ktag{cursor:pointer}
           if (nu === reqUse) return;
           reqUse = nu; awayGroupSlot = nextGroupSlot(nu === 'all'); paint(); // 時間帯は、その集まりの次の予定から
         });
-        $$('[data-awaytake2]', S).forEach(b => b.onclick = () => { closeSheet(); takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G); });
+        $$('[data-awaytake2]', S).forEach(b => b.onclick = () => takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G)); // 確かめてから一覧を閉じる（takeAwayCard）
         // 受け取る前に、地図でこのカードの家を見る（nozoku.js。2026.13.156）。「一覧にもどる」で、同じ一覧（集まり・時間帯・並べ方・もっと見る・位置）にもどる
         $$('[data-apeek]', S).forEach(b => b.onclick = () => {
           const x = list[Number(b.dataset.apeek)]; if (!x || !window.nozoku) return;

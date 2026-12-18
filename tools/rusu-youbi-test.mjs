@@ -95,7 +95,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await pg.evaluate(() => { D().settings.donePct = 90; Store.save(); });
 
   // 受け取る
-  await pg.evaluate(tid => { const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } }, tid);
+  await pg.evaluate(tid => { const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCardNow(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } }, tid);
   const st = await pg.evaluate(keys => { const c = activeCards()[0]; openAwayCard(c.id); const r = cardStates(c); return { map: keys.map(k => r.map.get(k)), hl: r.hl, tried: r.tried, view: r.view, curText: r.curText }; }, keys);
   const expView = k => (want[keys.indexOf(k)] ? 'dim' : 'hl');
   ok(st.view === 'new' && JSON.stringify(st.map) === JSON.stringify(keys.map(expView)), `${tag} RY-3：はじめは「まだの時間帯だけ」。試し済みは薄く（dim）、ほかは目立つ（hl）`, st);
@@ -142,7 +142,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
 // RY-7：スペイン語
 {
   const { pg, ctx, errs, info } = await page(390, false, 'es');
-  await pg.evaluate(([tid, uid]) => { D().currentUser = uid; Store.save(); renderAll(); const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } const c = activeCards()[0]; openAwayCard(c.id); setCardView(c, 'all'); renderCardBar(); }, [info.tid, info.a]);
+  await pg.evaluate(([tid, uid]) => { D().currentUser = uid; Store.save(); renderAll(); const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCardNow(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ } const c = activeCards()[0]; openAwayCard(c.id); setCardView(c, 'all'); renderCardBar(); }, [info.tid, info.a]);
   await pg.waitForTimeout(400);
   const bar = await pg.evaluate(() => { const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
   ok(!/曜の|留守だった|時計の印/.test(bar) && /el viernes a esta hora/.test(bar) && /el viernes al atardecer/.test(bar), 'RY-7：スペイン語の帯で、曜日と時間帯・時計の印の説明が訳される（el viernes…）', bar);

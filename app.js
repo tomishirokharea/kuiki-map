@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.211';
+var APP_JS_VER = '2026.13.212';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.212', items: [ // 起動時のお知らせには出さない（確かめを1つ足しただけ・2026-12-18 R A さんの声）
+    ['区', '留守宅カードの「受け取る」を押したときも、区域カードと同じように「受け取りますか？」と確かめるようにしました（まちがって押して受け取ってしまわないように）。確かめの画面は、続けて2回押しても、2回目では受け取らないようにしました。']
+  ] },
   { v: '2026.13.211', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-18 R A さんの声）
     ['再', '再訪問のタブで「会えた」「留守」を記録しても、その家のカードが並べ替わって見えなくならないようにしました。タブを開いているあいだは並びを変えず、記録した家はそのまま同じ場所に残ります。並び順を変えたとき・さがしたとき・タブを開き直したときに、並べ直します。']
   ] },
@@ -3875,7 +3878,12 @@ function ask(msg, o) {
     const done = v => { box.hidden = true; box.innerHTML = ''; document.removeEventListener('keydown', key, true); resolve(v); };
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
     document.addEventListener('keydown', key, true);
-    box.querySelector('[data-askyes]').onclick = () => done(true);
+    // o.guard：開いてすぐ（0.4秒以内）に指・マウスで押されたときは受けない
+    // （「受け取る」を2回続けて押したとき、2回目が確かめの「受け取る」に当たって受け取ってしまわないように・2026-12-18）。キーボードでの決定は、そのまま受ける
+    const t0 = Date.now(), yes = box.querySelector('[data-askyes]');
+    let early = false;
+    yes.addEventListener('pointerdown', () => { early = Date.now() - t0 < 400; });
+    yes.onclick = () => { if (o.guard && early) { early = false; return; } done(true); };
     $$('[data-askno]', box).forEach(x => { x.onclick = () => done(false); });
     const h = box.querySelector('#askTitle'); h.tabIndex = -1; h.focus({ preventScroll: true });
   });
@@ -10010,7 +10018,7 @@ async function takeTerr(id) {
   const t = terrById(id);
   if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return; }
   if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return; }
-  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`)) return;
+  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`, { guard: true })) return;
   closeSheet();
   commit(`区域${t.no}を受け取りました`, () => {
     const now = new Date().toISOString();
@@ -11077,7 +11085,26 @@ function cardProgress(c) {
   const keys = c.keys.filter(k => houseById(parseKey(k)[0]));
   return { total: keys.length, done: keys.filter(k => visitedSince(k, c.at)).length };
 }
-function takeAwayCard(tid, slot, grp) {
+/* 留守宅カードを受け取る（まちがって押したときのために、受け取る前に確かめる・2026-12-18）
+   一覧からのときは、確かめてから一覧を閉じる（「やめる」なら一覧のまま） */
+async function takeAwayCard(tid, slot, grp) {
+  const G = !!grp && canGroupTerr(), t = terrById(tid);
+  if (t && takeAwayCheck(tid, slot, G)) {
+    const who = G ? (reqUse === 'all' ? '全体の集まりの' : 'グループの') : '';
+    if (!await ask('', { title: `区域${t.no}の${who}留守宅カードを受け取りますか？`, body: 'この区域で、まだ会えていない家を回るカードです。', ok: '受け取る', danger: false, guard: true })) return;
+  }
+  closeSheet();
+  takeAwayCardNow(tid, slot, grp); // 確かめているあいだに変わったときのお知らせは、ここで出す
+}
+/* 受け取れるか（お知らせは出さない。出すのは takeAwayCardNow） */
+function takeAwayCheck(tid, slot, G) {
+  const t = terrById(tid);
+  if (myAwayCount(G) >= D().settings.awayMax) return false;
+  if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) return false;
+  if (afterDone(t) || cardOfTerr(tid)) return false;
+  return true;
+}
+function takeAwayCardNow(tid, slot, grp) {
   const G = !!grp && canGroupTerr(), max = D().settings.awayMax;
   if (myAwayCount(G) >= max) {
     toast(`${G ? 'グループの' : ''}留守宅カードは${max}枚まで持てます。終えてから受け取ってください`); return;
@@ -11581,7 +11608,7 @@ function openAwayPick(grp) {
     if ($('#apGSlot')) $('#apGSlot').onchange = e => { awayGroupSlot = e.target.value; paint(); };
     $$('[data-gmode]', S).forEach(b => b.onclick = () => { awayGroupMode = b.dataset.gmode === 'split' ? 'split' : 'share'; paint(); });
     if ($('[data-gterr]', S)) $('[data-gterr]', S).onclick = () => openRequestSheet(true);
-    $$('[data-awaytake2]', S).forEach(b => b.onclick = () => { closeSheet(); takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G); });
+    $$('[data-awaytake2]', S).forEach(b => b.onclick = () => takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G)); // 確かめてから一覧を閉じる（takeAwayCard）
   };
   paint();
 }
