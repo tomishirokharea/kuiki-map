@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.215';
+var APP_JS_VER = '2026.13.216';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.216', items: [ // 起動時のお知らせには出さない（2026.13.214 の設定の直し）
+    ['地', '設定「現在地を追いかける」を「地図を開いたら」にしている人は、iPhoneでも、下の「地図」を押したときに向きの確認を出し、はじめから向いている方も出すようにしました。']
+  ] },
   { v: '2026.13.215', items: [ // 起動時のお知らせには出さない（使い方を変えない直し・2026-12-18 R A さんの声）
     ['地', '区域カード・留守宅カード・おすすめから地図を開いたときは、その区域だけがえらばれるようにしました。回っている途中で、となりの区域を押してしまっても、そちらに切りかわりません。ほかの区域を見たいときは、上の区域のえらび方で変えてください（留守宅カードとおすすめのときは、右下の「?」から「表示を戻す」でも戻れます）。']
   ] },
@@ -11943,7 +11946,7 @@ function drawPos(p) {
      かんたんモード・「回さない」の人は地図は回さず、扇形だけ
    ・地図を指で動かす・地図の画面を離れる・アプリを閉じる・線引きなどにすると終わる（電池のため）。ボタンをもう一度押すと、北が上の地図にもどる
    ・位置と向きはスマホの中だけで使う（サーバーには送らない） */
-const HEAD = { on: false, hold: false, auto: false, first: false, keepZoom: false, na: false, watch: null, sm: null, raf: 0, gotAt: 0, cone: null, ev: null, timer: 0, drawDeg: 0, drawAt: 0 };
+const HEAD = { on: false, dirOn: false, hold: false, auto: false, first: false, keepZoom: false, na: false, watch: null, sm: null, raf: 0, gotAt: 0, cone: null, ev: null, timer: 0, drawDeg: 0, drawAt: 0 };
 function headingOf(e) {
   let h = null;
   if (typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading; // iPhone：北から時計回り
@@ -12003,18 +12006,23 @@ async function startHeading(auto, keepZoom, tapped) {
   let dir = !!DOE && !HEAD.na, askLater = false;
   // iPhone：向きのセンサーを使ってよいかを聞く（ボタンを押したときにしか聞けない）。
   // Android の Chrome にも同じ名前の関数があるが、許可されなくても向きが届くことがあるので、iPhone・iPad のときだけ止める
-  if (dir && typeof DOE.requestPermission === 'function') {
+  // 設定から始めるとき、地図のタブ・設定・ボタンを押した瞬間にもう聞いてある（oriAsk）ときは、その答えを使う（2026.13.216）
+  const asking = auto && oriPerm === 'asking';
+  if (asking) dir = false; // 確認の画面が出ている：答えが来たら向きを出す（oriAsk）
+  if (dir && typeof DOE.requestPermission === 'function' && !(auto && oriPerm === 'granted')) {
     let r = 'denied';
     try { r = await DOE.requestPermission(); } catch (e) { r = 'denied'; }
+    if (r === 'granted') oriPerm = 'granted';
     if (r !== 'granted' && isIOS()) {
-      if (!auto || tapped) { HEAD.na = true; if (auto) lsSet('kuiki_follow_nodir', '1'); } // 押したときに断られた：この起動の間は向きを使わない（設定の人は位置だけ追いかける）
+      if (!auto || tapped) { HEAD.na = true; oriPerm = 'denied'; if (auto) lsSet('kuiki_follow_nodir', '1'); } // 押したときに断られた：この起動の間は向きを使わない（設定の人は位置だけ追いかける）
       if (!auto) { toast('向きのセンサーを使えませんでした。もう一度ためすときは、アプリを開き直して、出てくる確認で「許可」を押してください'); return; }
-      dir = false; askLater = !tapped && followAsked < 2 && !lsGet('kuiki_follow_nodir'); // 地図を開いただけ（押していない）ときは聞けないので、位置だけ追いかけ、お知らせの「向きも出す」で聞く（断った人には、もう出さない）
+      dir = false; askLater = !tapped && oriPerm !== 'denied' && followAsked < 2 && !lsGet('kuiki_follow_nodir'); // 地図を開いただけ（押していない）ときは聞けないので、位置だけ追いかけ、お知らせの「向きも出す」で聞く（断った人には、もう出さない）
     }
   }
   if (!stillOk()) return;
   HEAD.on = true; HEAD.hold = false; HEAD.auto = !!auto; HEAD.first = !!auto; HEAD.keepZoom = !!keepZoom; HEAD.sm = null; HEAD.gotAt = 0; HEAD.drawDeg = mapDeg; HEAD.drawAt = 0;
   HEAD.ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+  HEAD.dirOn = dir;
   if (dir) window.addEventListener(HEAD.ev, headOrient, true);
   if (navigator.geolocation) {
     HEAD.watch = navigator.geolocation.watchPosition(p => {
@@ -12056,14 +12064,25 @@ async function startHeading(auto, keepZoom, tapped) {
   }, 3000);
 }
 /* iPhone：設定で追いかけはじめたときは向きの許可を聞けない（押したときにしか聞けない）ので、お知らせの「向きも出す」を押したときに聞く */
-function headAskLater() {
+function headAskLater() { followAsked = 2; oriAsk(true); } // 押したら、この起動の間はもう出さない（押さずに消えたときは、次に地図を開いたときにもう1回だけ出す）
+/* iPhone の向きの許可（2026.13.216）：設定「現在地を追いかける」の人は、向きを最初から出したいので、
+   地図のタブ・設定の「地図を開いたら」・現在地のボタンを押した瞬間（押したときしか聞けない）に聞いておき、答えを覚える（この起動の間）。
+   許可されていれば、あとから押さずに聞いても「許可」が返るので、アプリにもどったときも向きが出る。
+   force：お知らせの「向きも出す」から（断ったことがあっても聞く） */
+let oriPerm = null; // null：まだ・'asking'：確認の画面が出ている・'granted'・'denied'
+function oriAsk(force) {
   const DOE = window.DeviceOrientationEvent;
-  followAsked = 2; // 押したら、この起動の間はもう出さない（押さずに消えたときは、次に地図を開いたときにもう1回だけ出す）
-  if (!DOE || typeof DOE.requestPermission !== 'function') return;
-  DOE.requestPermission().then(r => {
-    if (r !== 'granted') { HEAD.na = true; lsSet('kuiki_follow_nodir', '1'); }
-    else { lsSet('kuiki_follow_nodir', ''); if (HEAD.on) { HEAD.gotAt = 0; window.addEventListener(HEAD.ev, headOrient, true); } }
-  }).catch(() => { HEAD.na = true; });
+  if (!DOE || typeof DOE.requestPermission !== 'function' || !isIOS()) return;
+  if (oriPerm === 'granted' || oriPerm === 'asking') return;
+  if (!force && (!autoFollowOn() || oriPerm === 'denied' || lsGet('kuiki_follow_nodir'))) return;
+  oriPerm = 'asking';
+  let p;
+  try { p = DOE.requestPermission(); } catch (e) { oriPerm = null; return; }
+  Promise.resolve(p).then(r => {
+    if (r !== 'granted') { oriPerm = 'denied'; HEAD.na = true; lsSet('kuiki_follow_nodir', '1'); return; }
+    oriPerm = 'granted'; HEAD.na = false; lsSet('kuiki_follow_nodir', '');
+    if (HEAD.on && !HEAD.dirOn) { HEAD.dirOn = true; HEAD.gotAt = 0; window.addEventListener(HEAD.ev, headOrient, true); } // もう追いかけているときは、今から向きも出す
+  }).catch(() => { oriPerm = null; }); // 押したときでなかった（聞けなかった）：次に押したときにまた聞く
 }
 /* ---------- 現在地を追いかける（設定・2026.13.214） ----------
    設定「現在地を追いかける：地図を開いたら」の人は、地図を開いたとき（アプリにもどったときも）に、上の向きモードを自動で始める。
@@ -12109,7 +12128,7 @@ function autoFollowMaybe(fromTab) {
 /* 向きモードをやめる（north：北が上の地図にもどす） */
 function stopHeading(north) {
   if (!HEAD.on) return;
-  HEAD.on = false; HEAD.hold = false; HEAD.auto = false; HEAD.first = false;
+  HEAD.on = false; HEAD.dirOn = false; HEAD.hold = false; HEAD.auto = false; HEAD.first = false;
   window.removeEventListener(HEAD.ev, headOrient, true);
   if (HEAD.watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(HEAD.watch);
   HEAD.watch = null; clearTimeout(HEAD.timer); cancelAnimationFrame(HEAD.raf); HEAD.raf = 0;
@@ -12700,7 +12719,7 @@ function openUiSheet() {
       if (k === 'cProg' || k === 'cReco') renderAll();
       if (k === 'terrColor' || k === 'terrWidth') renderTerrs();
       if (k === 'mapRot') applyRotSetting();
-      if (k === 'follow') { if (v === 'on' && currentView === 'map') followOnClose = true; else if (v === 'off') { autoFollowSeq++; if (HEAD.auto) stopFollowJump(); } }
+      if (k === 'follow') { if (v === 'on') { UI.follow = 'on'; oriAsk(true); } /* 自分で入れたときは、前に断っていてもまた聞く */ if (v === 'on' && currentView === 'map') followOnClose = true; else if (v === 'off') { autoFollowSeq++; if (HEAD.auto) stopFollowJump(); } }
       if (k === 'aptName' || k === 'fcName' || k === 'pin' || k === 'nameScope') renderHouses();
       if (k === 'calList' || k === 'todayOn' || k === 'fTimer') renderHome();
       if (k === 'mode') page = 'top'; // かんたん／くわしくを切りかえたら、最初の画面から
@@ -17969,6 +17988,7 @@ function bindStatic() {
   // 同じタブをもう一度押したときは、描き直したうえで、そのタブのはじめの状態にもどる（retapView）
   $$('#tabs button').forEach(b => b.onclick = () => {
     const same = b.dataset.view === currentView;
+    if (b.dataset.view === 'map' && !same) oriAsk(); // 設定「現在地を追いかける」：押した瞬間に向きの許可を聞く（iPhone・2026.13.216）
     showView(b.dataset.view);
     if (!same && currentView === 'map') autoFollowMaybe(true); // 設定「現在地を追いかける」：地図のタブで開いたときだけ（ほかの画面から場所を見せに来たときは、その場所を出したまま）
     if (same && currentView === b.dataset.view) retapView(currentView);
@@ -18152,7 +18172,7 @@ function bindStatic() {
   // （ボタンで止めた・地図を動かして見ていた人は、画面が消えてもどっても引きもどさない。記録の画面などを開いているときも動かさない）
   let followResume = false;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { followResume = HEAD.on && HEAD.auto && !HEAD.hold; stopHeading(false); return; }
+    if (document.hidden) { if (oriPerm === 'asking') oriPerm = null; followResume = HEAD.on && HEAD.auto && !HEAD.hold; stopHeading(false); return; }
     if (followResume && currentView === 'map' && $('#sheet').hidden) autoFollowMaybe();
     followResume = false;
   });
@@ -18439,6 +18459,11 @@ async function init() {
   renderAll();
   if (uiEff().base === 'photo') setBase('photo');
   showView(uiEff().start || 'cards');
+  // iPhone：起動の画面が地図のときは押していないので向きの許可を聞けない。最初にどこかを押したときに聞く（2026.13.216）
+  if (autoFollowOn() && isIOS() && oriPerm === null && !lsGet('kuiki_follow_nodir')) {
+    const first = () => { document.removeEventListener('touchend', first, true); document.removeEventListener('click', first, true); oriAsk(); };
+    document.addEventListener('touchend', first, true); document.addEventListener('click', first, true);
+  }
   if (currentView === 'map') autoFollowMaybe(true); // 起動の画面が地図のとき（設定「現在地を追いかける」）
   splashGreeting();
   // 前回からの変更があれば先にお知らせを見せ、押したらあいさつ → ふだんの画面

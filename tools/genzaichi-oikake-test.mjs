@@ -124,29 +124,54 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
   ok(!errs.length, '4 エラーなし', errs); await ctx.close();
 }
 
-// --- 5. iPhone：押していないので向きの許可を聞けない → 位置だけ追いかけ、お知らせの「向きも出す」で聞く ---
+// --- 5. iPhone：地図のタブを押した瞬間に向きの許可を聞く → はじめから向きが出る（2026.13.215） ---
 {
   const { pg, ctx, errs } = await page('iphone', { follow: 'on', ios: 'gesture' });
   await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(2800);
-  let s = await st(pg);
-  ok(s.on && s.auto && !/head/.test(s.cls), '5 iPhone：位置だけ追いかける（向きの矢印は出さない）', s);
-  const na = await pg.evaluate(() => HEAD.na); ok(!na, '5 iPhone：「向きが使えない」と決めつけない', na);
-  const tb = await pg.evaluate(() => { const b = document.querySelector('#toast:not([hidden]) button.tact'); return b ? b.textContent : ''; });
-  ok(tb === '向きも出す', '5 iPhone：お知らせに「向きも出す」', tb);
-  await pg.mouse.click(200, 300); await W(300);
-  let r = await pg.evaluate(() => window.__ask); ok(r === 1, '5 iPhone：地図をさわっただけでは聞かない', r);
-  await pg.click('#toast button.tact'); await W(300);
-  r = await pg.evaluate(() => window.__ask); ok(r === 2, '5 iPhone：「向きも出す」で許可を聞く', r);
+  let s = await st(pg); let r = await pg.evaluate(() => ({ ask: window.__ask, perm: oriPerm, dirOn: HEAD.dirOn }));
+  ok(s.on && s.auto && r.perm === 'granted' && r.dirOn, '5 iPhone：地図のタブで許可を聞き、はじめから向きを使う', { s, r });
   await pg.evaluate(() => { const e = new Event(HEAD.ev); e.webkitCompassHeading = 90; window.dispatchEvent(e); }); await W(200);
   s = await st(pg); const cone = await pg.evaluate(() => !!HEAD.cone);
-  ok(cone && /head/.test(s.cls), '5 iPhone：許可したあとは向きが出る（矢印も）', { cone, s });
+  ok(cone && /head/.test(s.cls), '5 iPhone：向きが出る（矢印も）', { cone, s });
+  const tb = await pg.evaluate(() => { const b = document.querySelector('#toast:not([hidden]) button.tact'); return b ? b.textContent : ''; });
+  ok(tb !== '向きも出す', '5 iPhone：「向きも出す」のお知らせは出さない', tb);
+  // アプリにもどったとき（押していない）も、許可ずみなので向きが出る
+  const hide = h => pg.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await hide(true); await hide(false); await W(2800);
+  r = await pg.evaluate(() => ({ on: HEAD.on, dirOn: HEAD.dirOn, ask: window.__ask })); ok(r.on && r.dirOn, '5 iPhone：アプリにもどっても向きが出る（聞き直さない）', r);
   ok(!errs.length, '5 エラーなし', errs); await ctx.close();
+}
+// 起動の画面が地図（押していない）：位置だけ追いかけ、お知らせの「向きも出す」で聞く
+{
+  const { pg, ctx, errs } = await page('iphone', { follow: 'on', ios: 'gesture' });
+  await pg.evaluate(() => { showView('map'); autoFollowMaybe(true); }); await W(2800);
+  let s = await st(pg);
+  ok(s.on && s.auto && !/head/.test(s.cls), '5 iPhone 起動：位置だけ追いかける（向きの矢印は出さない）', s);
+  const tb = await pg.evaluate(() => { const b = document.querySelector('#toast:not([hidden]) button.tact'); return b ? b.textContent : ''; });
+  ok(tb === '向きも出す', '5 iPhone 起動：お知らせに「向きも出す」', tb);
+  await pg.click('#toast button.tact'); await W(300);
+  await pg.evaluate(() => { const e = new Event(HEAD.ev); e.webkitCompassHeading = 90; window.dispatchEvent(e); }); await W(200);
+  s = await st(pg); ok(/head/.test(s.cls) && await pg.evaluate(() => !!HEAD.cone), '5 iPhone 起動：「向きも出す」を押すと向きが出る', s);
+  ok(!errs.length, '5 エラーなし（起動）', errs); await ctx.close();
+}
+// 起動の画面が地図（本当に開き直す）：最初にどこかを押したときに許可を聞き、向きを出す
+{
+  const { pg, ctx, errs } = await page('iphone', { follow: 'on', ios: 'gesture' });
+  await pg.evaluate(() => { UI.mode = 'detail'; UI.start = 'map'; UI.splash = 'off'; uiSave(); });
+  await pg.reload(); await pg.waitForFunction(() => typeof startHeading === 'function' && Store.data && typeof map !== 'undefined' && map); await W(500);
+  await W(3000);
+  let r = await pg.evaluate(() => ({ on: HEAD.on, dirOn: HEAD.dirOn, perm: oriPerm }));
+  ok(r.on && !r.dirOn, '5 iPhone 開き直し：はじめは位置だけ', r);
+  await pg.evaluate(() => document.getElementById('legendBtn').click()); await W(300); // どこかを押す
+  r = await pg.evaluate(() => ({ on: HEAD.on, dirOn: HEAD.dirOn, perm: oriPerm, ask: window.__ask }));
+  ok(r.perm === 'granted' && r.dirOn, '5 iPhone 開き直し：最初に押したときに許可を聞き、向きを使う', r);
+  ok(!errs.length, '5 エラーなし（開き直し）', errs); await ctx.close();
 }
 // iPhone で断ったら、次からは「向きも出す」を出さない
 {
   const { pg, ctx, errs } = await page('iphone', { follow: 'on', ios: 'deny' });
   await pg.evaluate(() => { window.DeviceOrientationEvent.requestPermission = () => { window.__ask++; return window.__inClick ? Promise.resolve('denied') : Promise.reject(new Error('NotAllowedError')); }; document.querySelector('#tabs button[data-view="map"]').click(); });
-  await W(2800); await pg.click('#toast button.tact'); await W(300);
+  await W(2800);
   let s = await st(pg); const r = await pg.evaluate(() => ({ na: HEAD.na, ls: localStorage.getItem('kuiki_follow_nodir') }));
   ok(s.on && r.na && r.ls === '1', '5 iPhone：断っても位置は追いかけ、断ったことを覚える', { s, r });
   await pg.evaluate(() => { showView('home'); HEAD.na = false; document.querySelector('#tabs button[data-view="map"]').click(); }); await W(2800);
