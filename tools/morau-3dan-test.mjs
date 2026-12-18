@@ -107,13 +107,14 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
     WX = { r: 1, at: new Date().toISOString() };
     return isRainy();
   });
-  const rr = ids(await openReq(pg, false));
+  const rrRows = await openReq(pg, false), rr = ids(rrRows);
   // 雨の日は 集合住宅 → 急ぎ → 今月中 → そのほか（2026.13.220・R A さんの声：雨の日は急ぎより集合住宅を上に。前は急ぎがいちばん上）
   ok(rain && rr[0] === 'C' && rr[1] === 'A' && rr[2] === 'B2' && rr[3] === 'B1', `${tag}：雨の日は 集合住宅（C）→急ぎ→今月中`, { rain, rr });
   const rn = await pg.evaluate(() => document.getElementById('sheet').textContent);
   ok(/雨のため、集合住宅/.test(rn), `${tag}：雨の案内が出る（集合住宅が実際に上にある）`, rn.match(/雨.{0,30}/));
   ok(!/期限が近い区域は、雨の日も/.test(rn), `${tag}：雨の案内に「期限が近い区域はいちばん上」が出ない`, rn.match(/期限が近い.{0,20}/));
-  ok(/急ぎ/.test(rn), `${tag}：雨の日も急ぎの札は付く`, null);
+  const rowA = rrRows.find(r => r.id === 'A');
+  ok(!!rowA && /急ぎ/.test(rowA.txt), `${tag}：雨の日も A の行に急ぎの札が付く`, rowA);
   // 急ぎの区域も集合住宅なら、集合住宅どうしの中では急ぎが先
   await pg.evaluate(() => { const _apt = window.__aptBak; window.aptCardRank = t => (t && (t.id === 'C' || t.id === 'A') ? 0 : _apt(t)); });
   const rr2 = ids(await openReq(pg, false));
