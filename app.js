@@ -3880,11 +3880,13 @@ function ask(msg, o) {
     document.addEventListener('keydown', key, true);
     // o.guard：開いてすぐ（0.4秒以内）に指・マウスで押されたときは受けない
     // （「受け取る」を2回続けて押したとき、2回目が確かめの「受け取る」に当たって受け取ってしまわないように・2026-12-18）。キーボードでの決定は、そのまま受ける
-    const t0 = Date.now(), yes = box.querySelector('[data-askyes]');
+    // 外側の暗い所も同じ（2回目が暗い所に当たって、確かめがすぐ消えないように）。「やめる」ボタンは、いつでも受ける
+    const t0 = performance.now(), yes = box.querySelector('[data-askyes]'), back = box.querySelector('.askback');
     let early = false;
-    yes.addEventListener('pointerdown', () => { early = Date.now() - t0 < 400; });
+    const pd = () => { early = performance.now() - t0 < 400; };
+    yes.addEventListener('pointerdown', pd); back.addEventListener('pointerdown', pd);
     yes.onclick = () => { if (o.guard && early) { early = false; return; } done(true); };
-    $$('[data-askno]', box).forEach(x => { x.onclick = () => done(false); });
+    $$('[data-askno]', box).forEach(x => { x.onclick = () => { if (o.guard && early && x === back) { early = false; return; } done(false); }; });
     const h = box.querySelector('#askTitle'); h.tabIndex = -1; h.focus({ preventScroll: true });
   });
 }
@@ -10016,9 +10018,9 @@ function openRequestSheet(g) {
 }
 async function takeTerr(id) {
   const t = terrById(id);
-  if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return; }
-  if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return; }
-  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`, { guard: true })) return;
+  if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return false; }
+  if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return false; }
+  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`, { guard: true })) return false; // 受け取ったかを返す（地図で見る nozoku が、やめたとき帯にもどすため）
   closeSheet();
   commit(`区域${t.no}を受け取りました`, () => {
     const now = new Date().toISOString();
@@ -10027,6 +10029,7 @@ async function takeTerr(id) {
     if (t.group && reqUse === 'all') t.use = 'all'; else delete t.use;
     D().requests = D().requests.filter(r => !(!r.type && r.status === 'pending' && r.by === me().id && r.terrId === id)); // 区域カードの申し込みだけ（拒否の申し出・家の削除の申請は残す・再監査 I-1）
   }, null, NO_UNDO);
+  return true;
 }
 function askTerr(id) {
   const g = !!(reqForGroup && canGroupTerr());
@@ -11091,34 +11094,35 @@ async function takeAwayCard(tid, slot, grp) {
   const G = !!grp && canGroupTerr(), t = terrById(tid);
   if (t && takeAwayCheck(tid, slot, G)) {
     const who = G ? (reqUse === 'all' ? '全体の集まりの' : 'グループの') : '';
-    if (!await ask('', { title: `区域${t.no}の${who}留守宅カードを受け取りますか？`, body: 'この区域で、まだ会えていない家を回るカードです。', ok: '受け取る', danger: false, guard: true })) return;
+    if (!await ask('', { title: `区域${t.no}の${who}留守宅カードを受け取りますか？`, body: 'この区域で、まだ会えていない家を回るカードです。', ok: '受け取る', danger: false, guard: true })) return false;
   }
   closeSheet();
-  takeAwayCardNow(tid, slot, grp); // 確かめているあいだに変わったときのお知らせは、ここで出す
+  return takeAwayCardNow(tid, slot, grp); // 確かめているあいだに変わったときのお知らせは、ここで出す。受け取ったかを返す（地図で見る nozoku が使う）
 }
-/* 受け取れるか（お知らせは出さない。出すのは takeAwayCardNow） */
-function takeAwayCheck(tid, slot, G) {
+/* 受け取れないわけ（受け取れるときは null）。確かめの前（takeAwayCard）と受け取るとき（takeAwayCardNow）の両方で使う
+   re：お知らせのあと画面を描き直すか */
+function takeAwayWhy(tid, slot, G) {
+  const max = D().settings.awayMax;
+  if (myAwayCount(G) >= max) return { m: `${G ? 'グループの' : ''}留守宅カードは${max}枚まで持てます。終えてから受け取ってください` };
   const t = terrById(tid);
-  if (myAwayCount(G) >= D().settings.awayMax) return false;
-  if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) return false;
-  if (afterDone(t) || cardOfTerr(tid)) return false;
-  return true;
-}
-function takeAwayCardNow(tid, slot, grp) {
-  const G = !!grp && canGroupTerr(), max = D().settings.awayMax;
-  if (myAwayCount(G) >= max) {
-    toast(`${G ? 'グループの' : ''}留守宅カードは${max}枚まで持てます。終えてから受け取ってください`); return;
-  }
-  const t = terrById(tid);
-  if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) { toast('このカードは受け取れません'); return; }
-  if (afterDone(t)) { toast('この区域は回り終えています。残りの家は、次に区域カードとして受け取った人が回ります'); renderAll(); return; } // 完了した区域は、留守宅カードにしない（2026-10-26）
+  if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) return { m: 'このカードは受け取れません' };
+  if (afterDone(t)) return { m: 'この区域は回り終えています。残りの家は、次に区域カードとして受け取った人が回ります', re: 1 }; // 完了した区域は、留守宅カードにしない（2026-10-26）
   { // 区域ごとに1枚（2026.13.189）：受け取り中のカードがある区域は受け取れない。だれのカードかは出さない（名前は係の画面だけ）
     const held = cardOfTerr(tid);
-    if (held) { toast(held.by === me().id ? `区域${t.no}の留守宅カードは、あなたがもう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`); renderAll(); return; }
+    if (held) return { m: held.by === me().id ? `区域${t.no}の留守宅カードは、あなたがもう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`, re: 1 };
   }
+  if (!awayKeysOf(tid).length) return { m: 'このカードの家は、今はありません', re: 1 };
+  return null;
+}
+const takeAwayCheck = (tid, slot, G) => !takeAwayWhy(tid, slot, G);
+// 区域のまだ会えていない家を全部（時間帯で分けない・軒数の上限なし。2026.13.190）
+const awayKeysOf = (tid, rl) => allKeys(unmetIndex().get(tid) || [], lockedKeys(), rl || awayRule());
+function takeAwayCardNow(tid, slot, grp) {
+  const G = !!grp && canGroupTerr(), t = terrById(tid);
+  const why = takeAwayWhy(tid, slot, G);
+  if (why) { toast(why.m); if (why.re) renderAll(); return false; }
   const rl = awayRule(); // 受け取った時点のルールを、カードに控える（あとで係が設定を変えても、このカードは変わらない）
-  const keys = allKeys(unmetIndex().get(tid) || [], lockedKeys(), rl); // 区域のまだ会えていない家を全部（時間帯で分けない・軒数の上限なし。2026.13.190）
-  if (!keys.length) { toast('このカードの家は、今はありません'); renderAll(); return; }
+  const keys = awayKeysOf(tid, rl);
   const now = new Date();
   const eod = new Date(now); eod.setHours(23, 59, 59, 0); // 今日の終わり（端末の時刻）
   let exp = Date.parse(awayExpiry(t, now.getTime()));
@@ -11133,6 +11137,7 @@ function takeAwayCardNow(tid, slot, grp) {
   commit(`${G ? (card.use === 'all' ? '全体の集まりの' : 'グループの') : ''}留守宅カード（区域${t.no}）を受け取りました`, () => { D().awayCards.push(card); });
   if (G) openHelpers(null, card.id); // グループのカードは、続けて「今日回る人」をえらぶ
   else openAwayCard(card.id);
+  return true;
 }
 /* 留守宅カードが自動で終わる日：係の設定で「日数」か「区域の返却の目安まで」（区域を受け取った日から、返却の目安の日数） */
 function awayDueBase(t) { return t ? (t.holder ? t.lentAt : (t.awayPoolAt ? t.lastLentAt : null)) : null; }

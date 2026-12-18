@@ -40,8 +40,10 @@ body.peeking #cardBar{display:none!important}
       b.addEventListener('click', e => {
         const x = e.target.closest('[data-pk]'); if (!x || !PK) return;
         const o = PK.o, k = x.dataset.pk;
+        const tid = PK.tid;
         end();
-        if (k === 'take' && o.take) o.take();
+        // 受け取る前の確かめで「やめる」なら、同じ区域の帯にもどす（受け取ったかを返さない o.take は、そのまま・2026-12-18）
+        if (k === 'take' && o.take) Promise.resolve(o.take()).then(r => { if (r === false && !PK && currentView === 'map' && $('#sheet').hidden) peek(tid, o); });
         else if (k === 'back') { inner = true; try { showView(PK0.view); } finally { inner = false; } if (o.back) o.back(); }
       });
     }

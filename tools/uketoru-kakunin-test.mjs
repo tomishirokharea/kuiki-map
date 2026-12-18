@@ -8,6 +8,8 @@
 //  UK-6  留守宅カード：受け取れないとき（ほかの人が受け取り中）は、確かめを出さずに理由を知らせる
 //  UK-7  ほかの確かめ（ask）は、開いてすぐ押しても今までどおり効く
 //  UK-8  スマホ・PC の幅で、画面のエラーがない
+//  UK-9〜10 地図で見る（nozoku）の帯の「受け取る」：やめると同じ帯にもどる・受け取ると受け取る
+//  UK-11 開いてすぐ暗い所を押しても確かめは消えない（少しあとなら閉じる）
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
 const CFG = "window.KUIKI_CONFIG={apiUrl:'',lang:'ja',homeView:[26.18,127.68],homeZoom:16,ageData:true};";
@@ -110,6 +112,33 @@ async function run(vp, tag, touch) {
     await pg.evaluate(id => { takeAwayCard(id, slotOf(new Date())); }, aw); await pg.waitForTimeout(300);
     const q6 = await asking(), toastTx = await pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '');
     ok(!q6 && /ほかの人が受け取っています/.test(toastTx), `UK-6 [${tag}] 受け取れないときは確かめを出さずに理由を知らせる`, { q6, toastTx });
+
+    // UK-9〜10：地図で見る（nozoku）の帯の「受け取る」→ やめると帯にもどる・受け取ると受け取る
+    await pg.evaluate(() => { D().awayCards = []; Store.save(); closeSheet(); showView('cards'); openAwayPick(false); });
+    await pg.waitForTimeout(300);
+    const pk = pg.locator(`#sheet [data-awaytake2="${aw}"]`).locator('xpath=ancestor::article').locator('[data-apeek]');
+    if (await pk.count()) {
+      await pk.first().scrollIntoViewIfNeeded(); await tap(pk.first()); await pg.waitForTimeout(500);
+      await tap(pg.locator('#peekBar [data-pk="take"]')); await pg.waitForTimeout(300);
+      const q9 = await asking();
+      await tap(pg.locator('#askBox [data-askno]').last()); await pg.waitForTimeout(400);
+      const bar9 = await pg.evaluate(() => { const b = $('#peekBar'); return !!b && !b.hidden && !!b.querySelector('[data-pk="take"]') && currentView === 'map'; });
+      ok(/留守宅カードを受け取りますか/.test(q9 || '') && bar9 && (await cards()) === 0, `UK-9 [${tag}] 地図で見る：帯の「受け取る」で確かめ、やめると同じ帯にもどる`, { q9, bar9 });
+      await tap(pg.locator('#peekBar [data-pk="take"]')); await pg.waitForTimeout(600);
+      await tap(pg.locator('#askBox [data-askyes]')); await pg.waitForTimeout(500);
+      ok((await cards()) === 1 && (await pg.evaluate(() => $('#peekBar').hidden)), `UK-10 [${tag}] 地図で見る：確かめで「受け取る」→ 受け取る（帯は消える）`, { cards: await cards() });
+    } else ok(false, `UK-9 [${tag}] 一覧に「地図」が見つからない`, null);
+
+    // UK-11：ホームの「受け取る」（data-chance と同じ道）でも確かめが出る。2回目が暗い所に当たっても、確かめは消えない
+    await pg.evaluate(() => { D().awayCards = []; Store.save(); closeSheet(); });
+    await pg.evaluate(id => { takeAwayCard(id, slotOf(new Date())); }, aw); await pg.waitForTimeout(80);
+    if (touch) await pg.touchscreen.tap(20, 60); else await pg.mouse.click(20, 60);
+    await pg.waitForTimeout(200);
+    const q11 = await asking();
+    await pg.waitForTimeout(400);
+    if (touch) await pg.touchscreen.tap(20, 60); else await pg.mouse.click(20, 60);
+    await pg.waitForTimeout(300);
+    ok(!!q11 && !(await asking()) && (await cards()) === 0, `UK-11 [${tag}] 開いてすぐ暗い所を押しても確かめは消えず、少しあとなら閉じる（受け取らない）`, { q11 });
   }
 
   // UK-7：ほかの確かめは、開いてすぐ押しても効く
