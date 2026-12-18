@@ -83,7 +83,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   const head = await pg.evaluate(() => { const c = activeCards()[0], d = document.createElement('div'); d.innerHTML = awayCardHtml(c, 'own'); const el = d.querySelector('.topen'); return el ? el.textContent.replace(/\s+/g, ' ') : ''; });
   ok(/まだ会えていない家/.test(head) && !/平日|土日/.test(head), `${tag}：カードの見出しは「まだ会えていない家」（時間帯を出さない）`, head);
   // 地図の帯
-  const bar = await pg.evaluate(() => { const c = activeCards()[0]; openAwayCard(c.id); renderCardBar(); const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
+  const bar = await pg.evaluate(() => { const c = activeCards()[0]; openAwayCard(c.id); barHidden = false; renderCardBar(); /* 案内は「?」で出す（2026.13.212） */ const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
   ok(simple || (!/に訪ねてください/.test(bar) && /まだの家/.test(bar)), `${tag}：地図の帯に「○○に訪ねてください」を出さない（今まだの家・訪ねた家は出す）`, bar);
   // 地図の表示：今の時間帯で決まる（カードの時間帯ではない）
   const st = await pg.evaluate(() => { const c = activeCards()[0]; const r = cardStates(c); return { hl: r.hl, tried: r.tried, total: c.keys.length, cur: r.cur }; });
@@ -94,7 +94,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     D().awayCards.push({ id: 'cOldSlot', terrId: tid, slot: SLOTS[0], by: a, at: new Date().toISOString(), expiresAt: new Date(Date.now() + 5 * 864e5).toISOString(), keys: [] });
     Store.save(); renderAll();
     const d = document.createElement('div'); d.innerHTML = awayCardHtml(D().awayCards.find(c => c.id === 'cOldSlot'), 'own'); const el = d.querySelector('.topen');
-    openAwayCard('cOldSlot'); renderCardBar(); const bar = document.querySelector('#cardBar');
+    openAwayCard('cOldSlot'); barHidden = false; renderCardBar(); const bar = document.querySelector('#cardBar');
     return { head: el ? el.textContent.replace(/\s+/g, ' ') : '', bar: bar && !bar.hidden ? bar.textContent.replace(/\s+/g, ' ') : '(帯なし)', slot: slotText(SLOTS[0]) };
   }, [tid, a]);
   ok(old.head.includes(old.slot), `${tag}：前からの時間帯ごとのカードの見出しは今までどおり時間帯`, old);

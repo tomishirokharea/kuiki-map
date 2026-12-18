@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.211';
+var APP_JS_VER = '2026.13.213';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,8 +3188,14 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.211', items: [ // 起動時のお知らせには出さない（はじめは今までどおりの設定を1つ足しただけ）
+  { v: '2026.13.213', items: [ // 起動時のお知らせには出さない（はじめは今までどおりの設定を1つ足しただけ）
     ['地', '設定に「現在地を追いかける」を足しました。「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まります。スマホだけの設定です。']
+  ] },
+  { v: '2026.13.212', items: [ // 起動時のお知らせには出さない（説明の枠を隠しただけで、使い方は変わらない・2026-12-18 R A さんの声）
+    ['地', '留守宅カードとおすすめの家を地図で見るとき、下に出ていた案内（数や説明）を、はじめは出さないようにしました。文字を大きくしていると、地図がほとんど隠れてしまうためです。案内を見たいときは、地図の右下の「?」を押してください。']
+  ] },
+  { v: '2026.13.211', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-18 R A さんの声）
+    ['再', '再訪問のタブで「会えた」「留守」を記録しても、その家のカードが並べ替わって見えなくならないようにしました。タブを開いているあいだは並びを変えず、記録した家はそのまま同じ場所に残ります。並び順を変えたとき・さがしたとき・タブを開き直したときに、並べ直します。']
   ] },
   { v: '2026.13.210', items: [ // 起動時のお知らせには出さない（2026.13.209 でかくしていた部分を、はじめから見せるようにもどしただけ）
     ['記', '家をタップしたときの記録の画面で、これまでの記録・道順・家の編集を、はじめから出すようにしました（前の版では、上にスワイプしないと出ませんでした）。']
@@ -3936,7 +3942,7 @@ function setSheet(html) {
   const h = s.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
-let followOnClose = false; // 設定で「現在地を追いかける」を入れて、地図の上で設定を閉じたら始める（2026.13.211）
+let followOnClose = false; // 設定で「現在地を追いかける」を入れて、地図の上で設定を閉じたら始める（2026.13.213）
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
@@ -9602,9 +9608,18 @@ function togglePin(k) {
   const p = pinsAll();
   if (p.has(k)) p.delete(k); else p.add(k);
   pinsSave(p);
-  renderFollowList();
+  followReorder();
 }
 let followQ = '';
+/* 並び順を保つ（2026-12-18 R A さんの声）：再訪問のタブで会えた・留守を記録しても、カードが下へ動いて見えなくならないように、
+   タブにいるあいだは、表示した順のまま置いておく（記録・メモ・続ける・取り消し・ほかの端末からの取りこみでも並べ替えない）。
+   並べ直すのは、タブを開いたとき・並び順を変えたとき・さがす文字を変えたとき・ピン留めを変えたときだけ。
+   再訪問のタブから地図へ行き（カードや上の［地図で見る］・下の地図タブ）、ほかのタブを通らずにもどったときは、並べ直さない（地図で記録してもどる使い方のため）。
+   同じ再訪問のタブをもう一度押したときは、ほかのタブと同じく、いちばん上にもどして並べ直す */
+let followHold = null; // 表示した順（家のキーの配列）。null＝並べ直す
+let followKeep = false; // 再訪問のタブから地図へ行った（もどったときに並びを保つ）
+let followAnchor = ''; // 記録した家。作り直しても、画面の同じ高さに置く（上のカードの高さが変わっても、ずれないように）
+function followReorder() { followHold = null; followAnchor = ''; renderFollowList(); }
 const FSORT = [['idle', 'しばらく訪問していない順'], ['near', '近い順'], ['recent', '最後に訪問した順'], ['metold', '前回会えた日が古い順'], ['terr', '区域番号順']];
 function renderFollowList() {
   const box = $('#myFollows'); if (!box) return;
@@ -9619,8 +9634,8 @@ function renderFollowList() {
         <input type="search" id="fQ" placeholder="目印・区域・メモでさがす" aria-label="再訪問をさがす"></label>
       <label class="fsort">並び順<select id="fSort">${FSORT.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
     </div>`);
-    $('#fQ').oninput = e => { followQ = e.target.value.trim(); renderFollowList(); };
-    $('#fSort').onchange = e => { lsSet('kuiki_fsort_' + me().id, e.target.value); if (e.target.value === 'near' && !myPos) locate(renderFollowList); renderFollowList(); };
+    $('#fQ').oninput = e => { followQ = e.target.value.trim(); followReorder(); };
+    $('#fSort').onchange = e => { lsSet('kuiki_fsort_' + me().id, e.target.value); if (e.target.value === 'near' && !myPos) locate(() => { if (currentView !== 'follow') return; if (followAnchor) renderFollowList(); else followReorder(); }); followReorder(); }; // 現在地が届くまでに記録したら、並べ直さない（距離の文字だけ新しくする）
     $$('#paneFollow [data-fview]').forEach(b => b.onclick = () => { if (b.dataset.fview === 'map') openFollowMap(); });
   }
   $('#fSort').value = sort;
@@ -9642,9 +9657,19 @@ function renderFollowList() {
     terr: (a, b) => cmpNo((terrById(houseById(parseKey(a[0])[0]).terrId) || {}).no || '', (terrById(houseById(parseKey(b[0])[0]).terrId) || {}).no || '')
   };
   list.sort((a, b) => (pins.has(b[0]) ? 1 : 0) - (pins.has(a[0]) ? 1 : 0) || (cmp[sort] || cmp.idle)(a, b)); // ピン留めはいつも上
+  if (followHold) { // タブにいるあいだは、前に表示した順のまま。新しく入った家は下に足す（外して取り消した家は元の場所にもどる）
+    const at = new Map(followHold.map((k, i) => [k, i])), big = followHold.length;
+    list = list.map((e, i) => [e, at.has(e[0]) ? at.get(e[0]) : big + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    followHold = followHold.concat(list.map(e => e[0]).filter(k => !at.has(k)));
+  } else followHold = list.map(e => e[0]);
+  const ancOf = () => (followAnchor ? [...box.querySelectorAll('.fcard[data-fk]')].find(c => c.dataset.fk === followAnchor) : null);
+  const anc = ancOf(), ar = anc ? anc.getBoundingClientRect() : null;
+  const ancTop = ar && ar.bottom > 0 && ar.top < innerHeight ? ar.top : null; // 記録したカードが画面に見えているときだけ合わせる（ほかのカードを見ているときに、ずらさない）
   box.innerHTML = (list.length ? list.map(([k, f]) => followCard(k, f, pins.has(k))).join('')
     : (followQ ? '<div class="empty">見つかりませんでした。</div>'
       : '<div class="empty">再訪問している家はありません。<br>また訪ねたい方に会えたら、記録のときに「私が再訪問します」を選べます。</div>'));
+  const anc2 = ancTop != null && !$('#view-follow').hidden ? ancOf() : null;
+  if (anc2) { const d = anc2.getBoundingClientRect().top - ancTop, sc = $('#view-follow'); if (Math.abs(d) >= 1) sc.scrollTop += d; }
   paintFollowBk();
 }
 function followCard(k, f, pinned) {
@@ -9656,7 +9681,7 @@ function followCard(k, f, pinned) {
   if (stg >= 1) acts += A('continue', '続ける');
   acts += A('remove', 'リストから外す', 'danger');
   const memoLines = memo ? memo.text.split('\n').slice(0, 3).join('\n') : '';
-  return `<article class="fcard f-s${stg}${pinned ? ' pinned' : ''}">
+  return `<article class="fcard f-s${stg}${pinned ? ' pinned' : ''}" data-fk="${esc(k)}">
     <div class="fhead"><button type="button" class="pinbtn" data-pin="${esc(k)}" aria-pressed="${pinned}" aria-label="${pinned ? 'ピン留めを外す' : 'いつも上に表示する'}">📌</button>
       <span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span><b>${targetName(h, unit)}</b>${met ? '' : '<span class="rusubadge">留守のまま</span>'}</div>
     ${met ? `<p class="metline">前回 会えた日：${fmtAtV(met)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
@@ -9671,6 +9696,7 @@ function followCard(k, f, pinned) {
 /* when：メモのシートで選んだ訪ねた時間 { ymd：'YYYY-MM-DD', band }（いまのときは null）。押したときに日時を作り直す（0時をまたいでも先の日時にしない・2026.13.198） */
 async function stampFollow(k, res, curText, after, when) {
   const [hid, unit] = parseKey(k);
+  if (currentView === 'follow') followAnchor = k; // 記録したカードを、画面の同じ高さに残す（並び順は followHold で保つ）
   let w = null;
   const hjGone = () => { closeSheet(); if (currentView === 'follow') renderFollowList(); toast('この家は、もう再訪問のリストにありません。記録しませんでした'); };
   if (when) {
@@ -10708,7 +10734,7 @@ function lowOld(tid) {
 
 /* ---------- 留守宅カード ---------- */
 let focusCard = null, roundTerr = null, roundNums = null, barMini = false, curTerr = null;
-let barHidden = false; // 下の案内を、押して隠したか（「?」を押すと、また出る）
+let barHidden = true; // 下の案内（留守宅カード・おすすめの家の地図）を隠しているか。はじめは出さない（文字を大きくした画面では地図がほとんど隠れるため・2026-12-18 R A さんの声）。右下の「?」を押すと出る。案内を押すと、また隠れる
 const slotText = s => { const [dt, b] = String(s || '').split('・'); return esc(`${dt}の${b}（${BAND_HINT[b] || ''}）`); }; // 時間帯の文字は画面にそのまま入るので、必ず esc する
 /* 時間帯の見せ方。記録の値は「土日・夜」のまま変えず、画面では「週末の夜」と出す（「土日の夜」が土曜日と読まれやすいため。2026.13.89） */
 const dtName = dt => (dt === '土日' ? '週末' : dt);
@@ -11125,7 +11151,7 @@ function poolFinish(t, at, pct) {
 }
 function openAwayCard(id) {
   const c = D().awayCards.find(x => x.id === id); if (!c) return;
-  focusCard = id; roundTerr = null; firstMapShow = false;
+  focusCard = id; roundTerr = null; firstMapShow = false; barHidden = true; // 下の案内は、開くたびに隠しておく（「?」で出す）
   if (!c.group) CARD_ALL = null; // 開き直したら「まだの時間帯だけ」に戻す（2026.13.197）
   curTerr = c.terrId;
   syncTerrJump();
@@ -11906,7 +11932,7 @@ function headApply() {
   const sp = el && el.firstElementChild;
   if (sp) sp.style.transform = `rotate(${HEAD.sm + mapDeg}deg)`; // 画面の上での向き（地図を回した分も足す）
 }
-/* auto：設定「現在地を追いかける：地図を開いたら」から始めたとき（2026.13.211）。
+/* auto：設定「現在地を追いかける：地図を開いたら」から始めたとき（2026.13.213）。
    向きが分からない（センサーなし・iPhone でまだ許可していない）ときも、やめずに位置だけ追いかける */
 async function startHeading(auto, keepZoom, tapped) {
   const DOE = window.DeviceOrientationEvent;
@@ -11977,7 +12003,7 @@ function headAskLater() {
     else { lsSet('kuiki_follow_nodir', ''); if (HEAD.on) { HEAD.gotAt = 0; window.addEventListener(HEAD.ev, headOrient, true); } }
   }).catch(() => { HEAD.na = true; });
 }
-/* ---------- 現在地を追いかける（設定・2026.13.211） ----------
+/* ---------- 現在地を追いかける（設定・2026.13.213） ----------
    設定「現在地を追いかける：地図を開いたら」の人は、地図を開いたとき（アプリにもどったときも）に、上の向きモードを自動で始める。
    現在地のボタンを1回押すと止まり、もう1回押すとまた追いかける。地図を指で動かしたときも止まる（今までどおり）。
    区域カード・「地図で見る」などで見に行った場所から離れているときは、地図を動かさない（青い点だけ出す）。
@@ -12460,7 +12486,7 @@ function openUiSheet() {
         <button class="choice${det ? '' : ' on'}" data-ui="mode" data-v="simple" aria-pressed="${!det}">かんたん<small>文字の大きさだけ</small></button>
         <button class="choice${det ? ' on' : ''}" data-ui="mode" data-v="detail" aria-pressed="${det}">くわしく<small>色・文字・地図など</small></button>
       </div>`;
-    // 現在地を追いかける（スマホだけ・2026.13.211）。かんたん・くわしくのどちらの設定にも出す
+    // 現在地を追いかける（スマホだけ・2026.13.213）。かんたん・くわしくのどちらの設定にも出す
     const S_FOLLOW = isMobile() ? `<h3 class="sub">現在地</h3>
       <div class="featrow"><p><b>現在地を追いかける</b><small>「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。区域カードなどから場所を見に行ったときは、その場所を出したままにします。電池を少し多く使います</small></p>${seg('follow', [['off', 'ボタンを押したときだけ'], ['on', '地図を開いたら']], UI.follow || 'off')}</div>` : '';
     const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（使い方の動画のお知らせなど）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
@@ -17735,13 +17761,14 @@ function showView(name) {
   if (name === 'reco' && !recoOn()) name = 'home'; // 区域係が「おすすめを出さない」にしているとき
   if (name === 'admin' && !isAdmin()) name = 'cards'; // ②の対応：グループ監督は「グループ」タブがなくなったため、係の画面には入れない
   if (name === 'follow' && !featFollow()) name = 'cards';
+  const from = currentView;
   if (currentView === 'map' && name !== 'map' && mode !== 'normal') { if (draw) endDraw(); else setMode('normal'); }
   if (name !== 'map') { clearTarget(); followMap = false; hideNextPanel(); if (window.dncPickEnd) window.dncPickEnd(true); stopHeading(false); } // 地図を離れたら向きモードも止める
   if (name === 'map' && currentView !== 'map') mapOpenAt = Date.now();
   if (name !== 'map') autoFollowSeq++; // 地図を離れたら、待っている追いかけも取りやめる
   // 地図を出したまま、ほかの部品が場所を見せに来た：地図をもう動かさず、少しあとで追いかけをやめる（引きもどさない）。
   // すぐには止めない：その部品が自分で止める（ichi.js は向きモードを止めて北を上にもどしてから入れる）のを先にさせるため
-  if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.211）
+  if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.213）
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
@@ -17757,7 +17784,8 @@ function showView(name) {
   if (name === 'cards') renderCards();
   if (name === 'home') renderHome();
   if (name === 'reco') renderRecoView();
-  if (name === 'follow') renderFollowList();
+  if (name === 'follow') { if (from === 'map' && followKeep) renderFollowList(); else followReorder(); } // タブを開いたときは、並び順のとおりに並べ直す（再訪問のタブから地図へ行って、もどったときは並びを保つ）
+  followKeep = name === 'map' && (from === 'follow' || (from === 'map' && followKeep));
   if (LIVE && (name === 'cards' || name === 'map') && !Store.queue.length && Date.now() - lastRefresh > 5000) refresh(true).catch(() => {});
   if (name === 'admin') {
     if (isAdmin()) { renderAdmin(); fetchDevices(true); } else renderOverseer();
@@ -17954,7 +17982,7 @@ function bindStatic() {
   $('#view-follow').addEventListener('click', e => {
     const q = sel => e.target.closest(sel);
     let x;
-    if ((x = q('[data-go]'))) goTo(x.dataset.go, x.dataset.unit, x.dataset.route === '1');
+    if ((x = q('[data-go]'))) { followAnchor = K(x.dataset.go, x.dataset.unit || ''); goTo(x.dataset.go, x.dataset.unit, x.dataset.route === '1'); } // もどったときに、このカードを同じ高さに置く
     else if ((x = q('[data-fact]'))) followAction(x.dataset.fact, x.dataset.key);
     else if ((x = q('[data-pin]'))) togglePin(x.dataset.pin);
     else if ((x = q('[data-fstamp]'))) stampFollow(x.dataset.key, x.dataset.fstamp, null, renderFollowList);
@@ -18042,7 +18070,7 @@ function bindStatic() {
       if (wasAuto) toast('現在地を追いかけるのを止めました。もう一度押すと、また追いかけます');
       return;
     }
-    // 設定「現在地を追いかける：地図を開いたら」の人は、1回押すだけでまた追いかける（2026.13.211）
+    // 設定「現在地を追いかける：地図を開いたら」の人は、1回押すだけでまた追いかける（2026.13.213）
     if (autoFollowOn() && mode === 'normal') { b.classList.add('on'); startHeading(true, false, true); return; }
     // 向きモードに入るのは、スマホで、地図が今も現在地を見ている（真ん中・拡大18以上）ときだけ。
     // 区域をえらんだ・拡大縮小したあとなどは、今までどおり現在地へもどる（監査 Important1）
@@ -18067,7 +18095,7 @@ function bindStatic() {
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
   $('#legendBtn').onclick = () => {
-    if (barHidden && (followMap || focusCard || roundTerr)) { barHidden = false; renderCardBar(); return; }
+    if (barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
     toggleLegend();
   };
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
