@@ -12006,7 +12006,7 @@ async function startHeading(auto, keepZoom, tapped) {
   const DOE = window.DeviceOrientationEvent;
   if (!DOE && !auto) { toast('この端末では向きが分かりません。現在地だけを出します'); return; }
   const stillOk = () => currentView === 'map' && mode === 'normal' && !HEAD.on && $('#btnLocate').classList.contains('on'); // 許可の返事を待つ間に画面が変わった・地図を動かしたら始めない（監査 Minor5・再監査）
-  let dir = !!DOE && !HEAD.na, askLater = false;
+  let dir = !!DOE && !HEAD.na, askLater = false, refusedTip = false;
   // iPhone：向きのセンサーを使ってよいかを聞く（ボタンを押したときにしか聞けない）。
   // Android の Chrome にも同じ名前の関数があるが、許可されなくても向きが届くことがあるので、iPhone・iPad のときだけ止める
   // 設定から始めるとき、地図のタブ・設定・ボタンを押した瞬間にもう聞いてある（oriAsk）ときは、その答えを使う（2026.13.216）
@@ -12015,15 +12015,16 @@ async function startHeading(auto, keepZoom, tapped) {
   if (dir && typeof DOE.requestPermission === 'function' && !(auto && oriPerm === 'granted')) {
     let r = 'denied';
     try { r = await DOE.requestPermission(); } catch (e) { r = 'denied'; }
-    if (r === 'granted') oriPerm = 'granted';
+    if (r === 'granted') { oriPerm = 'granted'; lsSet('kuiki_follow_nodir', ''); }
     if (r !== 'granted' && isIOS()) {
       if (!auto || tapped) { HEAD.na = true; oriPerm = 'denied'; if (auto) lsSet('kuiki_follow_nodir', '1'); } // 押したときに断られた：この起動の間は向きを使わない（設定の人は位置だけ追いかける）
       if (!auto) { toast('向きのセンサーを使えませんでした。もう一度ためすときは、アプリを開き直して、出てくる確認で「許可」を押してください'); return; }
+      if (tapped) refusedTip = true; // 押したときに断られた：位置だけ追いかけ、そのわけを知らせる（下のお知らせ）
       dir = false; askLater = !tapped && oriPerm !== 'denied' && followAsked < 2 && !lsGet('kuiki_follow_nodir'); // 地図を開いただけ（押していない）ときは聞けないので、位置だけ追いかけ、お知らせの「向きも出す」で聞く（断った人には、もう出さない）
     }
   }
   if (!stillOk()) return;
-  HEAD.on = true; HEAD.hold = false; HEAD.auto = !!auto; HEAD.first = !!auto; HEAD.keepZoom = !!keepZoom; HEAD.sm = null; HEAD.gotAt = 0; HEAD.drawDeg = mapDeg; HEAD.drawAt = 0;
+  HEAD.on = true; HEAD.tapped = !!tapped; HEAD.hold = false; HEAD.auto = !!auto; HEAD.first = !!auto; HEAD.keepZoom = !!keepZoom; HEAD.sm = null; HEAD.gotAt = 0; HEAD.drawDeg = mapDeg; HEAD.drawAt = 0;
   HEAD.ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
   HEAD.dirOn = dir;
   if (dir) window.addEventListener(HEAD.ev, headOrient, true);
@@ -12038,7 +12039,11 @@ async function startHeading(auto, keepZoom, tapped) {
     }, err => {
       // 取れないときは前の位置のまま。追いかけはじめに、位置情報を許可していないと分かったときは、止めて知らせる（時間切れは待ちつづける）
       if (!HEAD.on || !HEAD.first) return;
-      if (!err || err.code !== 1) { const lb = $('#btnLocate'); if (lb) lb.classList.remove('busy'); return; }
+      if (!err || err.code !== 1) { // 時間切れなど：待ちつづける。ボタンで始めたときは、取れていないことを知らせる
+        const lb = $('#btnLocate'); if (lb) lb.classList.remove('busy');
+        if (HEAD.tapped) { HEAD.tapped = false; toast('現在地がまだ分かりません。空が見える所だと分かりやすくなります。このまま待つと、分かったところで地図が動きます'); }
+        return;
+      }
       stopHeading(false); const lb = $('#btnLocate'); if (lb) lb.classList.remove('on', 'busy');
       toast('現在地を取得できませんでした。端末の位置情報の設定を確認してください');
     }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
@@ -12050,7 +12055,11 @@ async function startHeading(auto, keepZoom, tapped) {
     toast('現在地を追いかけています（現在地のボタンを1回押すと止まります）。向いている方も出すときは「向きも出す」を押してください', null, { label: '向きも出す', fn: headAskLater });
   }
   else if (auto) {
-    if (!lsGet('kuiki_follow_tip')) { lsSet('kuiki_follow_tip', '1'); toast('現在地を追いかけています。右下の現在地のボタンを1回押すと止まります'); }
+    if (refusedTip) toast('向きのセンサーを使えないため、現在地だけを追いかけます。向きも出すときは、アプリを開き直して、出てくる確認で「許可」を押してください');
+    else if (!lsGet('kuiki_follow_tip')) {
+      lsSet('kuiki_follow_tip', '1');
+      toast(rotAllowed() && dir ? '現在地を追いかけ、向いている方が上になるように地図を回します。右下の現在地のボタンをもう一度押すと止まります' : '現在地を追いかけています。右下の現在地のボタンを1回押すと止まります');
+    }
   } else if (!lsGet('kuiki_head_tip')) {
     lsSet('kuiki_head_tip', '1');
     toast(rotAllowed() ? '向いている方が上になるように、地図を回します。地図を指で動かすと、ふつうの地図にもどります'
@@ -18155,7 +18164,7 @@ function bindStatic() {
     if (HEAD.on) {
       const wasAuto = HEAD.auto;
       stopHeading(true); if (myPos) map.setView(myPos, wasAuto ? map.getZoom() : Math.max(map.getZoom(), 18)); b.classList.add('on');
-      if (wasAuto) toast('現在地を追いかけるのを止めました。もう一度押すと、また追いかけます');
+      if (wasAuto && !lsGet('kuiki_follow_stoptip')) { lsSet('kuiki_follow_stoptip', '1'); toast('現在地を追いかけるのを止めました。もう一度押すと、また追いかけます'); } // はじめの1回だけ
       return;
     }
     // スマホ：1回で追いかける。向きが分からない端末（センサーなし・iPhone で断った）は、位置だけ追いかける
@@ -18172,7 +18181,11 @@ function bindStatic() {
   let followResume = false;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (oriPerm === 'asking') oriPerm = null; followResume = HEAD.on && HEAD.auto && !HEAD.hold; stopHeading(false); return; }
-    if (followResume && currentView === 'map' && $('#sheet').hidden) autoFollowMaybe();
+    // ボタンで追いかけていた人も、もどったら続ける（iPhone の向きの許可は、この起動の間は覚えている）
+    if (followResume && currentView === 'map' && $('#sheet').hidden && mode === 'normal') {
+      if (autoFollowOn()) autoFollowMaybe();
+      else if (isMobile()) { $('#btnLocate').classList.add('on'); startHeading(true, true); }
+    } else if (followResume) $('#btnLocate').classList.remove('on'); // 続けられないときは、青い表示も消す
     followResume = false;
   });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };

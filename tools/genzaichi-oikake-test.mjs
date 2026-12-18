@@ -69,6 +69,11 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
   s2 = await st(pg); ok(!s2.on && /\bon\b/.test(s2.cls), '2 設定なし：もう1回押すと止まる', s2);
   await pg.click('#btnLocate'); await W(1200);
   s2 = await st(pg); ok(s2.on, '2 設定なし：また押すと、また追いかける', s2);
+  const hide = h => pg.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await hide(true); s2 = await st(pg); ok(!s2.on, '2 設定なし：アプリを閉じると止まる', s2);
+  await hide(false); await W(1500); s2 = await st(pg); ok(s2.on, '2 設定なし：ボタンで追いかけていたら、もどっても続ける', s2);
+  await pg.click('#btnLocate'); await W(300); await hide(true); await hide(false); await W(1500);
+  s2 = await st(pg); ok(!s2.on, '2 設定なし：止めてから閉じた・もどったときは追いかけない', s2);
   ok(!errs.length, '2 エラーなし', errs); await ctx.close();
 }
 // パソコン：今までどおり現在地へ行くだけ
