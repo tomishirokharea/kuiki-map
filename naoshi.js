@@ -226,6 +226,7 @@
     if (was && target && target.fix) clearTarget();
     const bar = document.getElementById('fixBar'); if (bar) { bar.hidden = true; bar.innerHTML = ''; }
     const vm = document.getElementById('view-map'); if (vm) vm.classList.remove('fixing');
+    if (was && currentView === 'map' && typeof renderHouses === 'function') renderHouses(); // 目印の家の大きな印をもどす
   }
   function backToList() {
     const f = fixMap; if (!f) return;
