@@ -7748,6 +7748,9 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
   const since = unitDoneSince(h0), inRound = since !== todayIso();
+  // 部屋のボタンの色を「今の巡回」の結果だけにするか。自分の区域の留守宅カードで回っているときは、留守だった部屋・もう会えた部屋が
+  // 見えないと回れないので、受け取る前の結果の色も出す（区域を持っていない人と同じ。緑のチェックと見出しの数は今の巡回のまま・2026-12-19）
+  const roundOnly = inRound && !activeCards().some(c => c.terrId === h0.terrId && !c.dummy && (c.by === me().id || isCardHelper(c)));
   const isRef = u => !!dncAt(K(hid, u));
   const doneToday = u => !isRef(u) && visitedSince(K(hid, u), since); // 緑のチェックが付く部屋
   // 今日わたされた範囲が、この建物の一部の部屋だけのとき：自分の部屋だけを順に回る（ほかの部屋は薄く。押せば入力はできる）
@@ -7784,8 +7787,8 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     const chip = u => {
       // 色と字は、見出しと同じ「今の巡回（受け取ってから）」の結果で出す。前の巡回の結果は出さない（総点検 L5・2026.13.105）
       // 今回の巡回で会えた部屋は、あとから留守の記録が付いても「会」（地図の印 pinState と同じ「いつから」で決める。
-      // 受け取っていない区域・留守宅カードの段階は periodStart（返却・回り終えた日から）・2026.13.150）
-      const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !inRound || visitedSince(K(hid, u), since) ? (s0 === 'away' && metFrom(K(hid, u), inRound ? since : periodStart(h)) ? 'met' : s0) : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u), g = UST_GLYPH[s];
+      // 受け取っていない区域・留守宅カードの段階は periodStart（返却・回り終えた日から）・2026.13.150）。自分の区域の留守宅カードで回るときも periodStart（roundOnly）
+      const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !roundOnly || visitedSince(K(hid, u), since) ? (s0 === 'away' && metFrom(K(hid, u), roundOnly ? since : periodStart(h)) ? 'met' : s0) : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u), g = UST_GLYPH[s];
       return `<button class="uchip st-${s}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}</button>`;
     };
     // 部屋のない階（1階が駐車場など）も「部屋なし」として出す。建物の編集と同じく、部屋が3階までにあれば1階から（2026.13.202）
