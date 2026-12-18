@@ -9,6 +9,7 @@
 //  UK-7  ほかの確かめ（ask）は、開いてすぐ押しても今までどおり効く
 //  UK-8  スマホ・PC の幅で、画面のエラーがない
 //  UK-9〜10 地図で見る（nozoku）の帯の「受け取る」：やめると同じ帯にもどる・受け取ると受け取る
+//  UK-9b やめたあと「一覧にもどる」は最初のタブの一覧へ／UK-12 帯から受け取れなくなっていたら理由を知らせて一覧へ
 //  UK-11 開いてすぐ暗い所を押しても確かめは消えない（少しあとなら閉じる）
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
@@ -114,7 +115,7 @@ async function run(vp, tag, touch) {
     ok(!q6 && /ほかの人が受け取っています/.test(toastTx), `UK-6 [${tag}] 受け取れないときは確かめを出さずに理由を知らせる`, { q6, toastTx });
 
     // UK-9〜10：地図で見る（nozoku）の帯の「受け取る」→ やめると帯にもどる・受け取ると受け取る
-    await pg.evaluate(() => { D().awayCards = []; Store.save(); closeSheet(); showView('cards'); openAwayPick(false); });
+    await pg.evaluate(() => { D().awayCards = []; Store.save(); closeSheet(); showView('home'); openAwayPick(false); }); // ホームから開く（もどる先がホームのままか見る）
     await pg.waitForTimeout(300);
     const pk = pg.locator(`#sheet [data-awaytake2="${aw}"]`).locator('xpath=ancestor::article').locator('[data-apeek]');
     if (await pk.count()) {
@@ -124,9 +125,24 @@ async function run(vp, tag, touch) {
       await tap(pg.locator('#askBox [data-askno]').last()); await pg.waitForTimeout(400);
       const bar9 = await pg.evaluate(() => { const b = $('#peekBar'); return !!b && !b.hidden && !!b.querySelector('[data-pk="take"]') && currentView === 'map'; });
       ok(/留守宅カードを受け取りますか/.test(q9 || '') && bar9 && (await cards()) === 0, `UK-9 [${tag}] 地図で見る：帯の「受け取る」で確かめ、やめると同じ帯にもどる`, { q9, bar9 });
+      await tap(pg.locator('#peekBar [data-pk="back"]')); await pg.waitForTimeout(400);
+      const v9 = await pg.evaluate(() => ({ view: currentView, list: !$('#sheet').hidden && !!document.querySelector('#sheet [data-awaytake2]') }));
+      ok(v9.view === 'home' && v9.list, `UK-9b [${tag}] やめたあと「一覧にもどる」で、最初のタブ（ホーム）の一覧にもどる`, v9);
+      await pg.locator('#sheet').evaluate(() => {});
+      const pk2 = pg.locator(`#sheet [data-awaytake2="${aw}"]`).locator('xpath=ancestor::article').locator('[data-apeek]');
+      await pk2.first().scrollIntoViewIfNeeded(); await tap(pk2.first()); await pg.waitForTimeout(500);
       await tap(pg.locator('#peekBar [data-pk="take"]')); await pg.waitForTimeout(600);
       await tap(pg.locator('#askBox [data-askyes]')); await pg.waitForTimeout(500);
       ok((await cards()) === 1 && (await pg.evaluate(() => $('#peekBar').hidden)), `UK-10 [${tag}] 地図で見る：確かめで「受け取る」→ 受け取る（帯は消える）`, { cards: await cards() });
+      // UK-12：帯を出したあと、ほかの人が受け取った → 「受け取る」で理由を知らせて、一覧にもどる（受け取るの帯をくり返さない）
+      await pg.evaluate(() => { D().awayCards = []; Store.save(); closeSheet(); showView('home'); openAwayPick(false); });
+      await pg.waitForTimeout(300);
+      const pk3 = pg.locator(`#sheet [data-awaytake2="${aw}"]`).locator('xpath=ancestor::article').locator('[data-apeek]');
+      await pk3.first().scrollIntoViewIfNeeded(); await tap(pk3.first()); await pg.waitForTimeout(500);
+      await pg.evaluate(id => { D().awayCards = [{ id: 'cy', terrId: id, slot: slotOf(new Date()), by: 'someoneelse', at: new Date().toISOString(), expiresAt: new Date(Date.now() + 864e6).toISOString(), keys: ['x'], all: 1 }]; $('#toast').hidden = true; }, aw); // 前の「受け取りました」の知らせが帯に重なるので消す
+      await tap(pg.locator('#peekBar [data-pk="take"]')); await pg.waitForTimeout(500);
+      const v12 = await pg.evaluate(() => ({ asking: !$('#askBox').hidden, bar: !!$('#peekBar') && !$('#peekBar').hidden, view: currentView, list: !$('#sheet').hidden, toast: ($('#toast') || {}).textContent || '' }));
+      ok(!v12.asking && !v12.bar && v12.view === 'home' && v12.list && /ほかの人が受け取っています/.test(v12.toast), `UK-12 [${tag}] 地図で見る：受け取れなくなっていたら、理由を知らせて一覧にもどる`, v12);
     } else ok(false, `UK-9 [${tag}] 一覧に「地図」が見つからない`, null);
 
     // UK-11：ホームの「受け取る」（data-chance と同じ道）でも確かめが出る。2回目が暗い所に当たっても、確かめは消えない

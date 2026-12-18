@@ -42,8 +42,15 @@ body.peeking #cardBar{display:none!important}
         const o = PK.o, k = x.dataset.pk;
         const tid = PK.tid;
         end();
-        // 受け取る前の確かめで「やめる」なら、同じ区域の帯にもどす（受け取ったかを返さない o.take は、そのまま・2026-12-18）
-        if (k === 'take' && o.take) Promise.resolve(o.take()).then(r => { if (r === false && !PK && currentView === 'map' && $('#sheet').hidden) peek(tid, o); });
+        // 受け取る前の確かめで「やめる」（'cancel'）なら、同じ区域の帯にもどす（2026-12-18）
+        // 受け取れなかった（false）ときは、一覧にもどす（新しい状態の一覧を見せる）。どちらも、ほかの画面に移っていたら何もしない
+        if (k === 'take' && o.take) {
+          const pk0 = PK0, stay = () => !PK && currentView === 'map' && $('#sheet').hidden;
+          Promise.resolve(o.take()).then(r => {
+            if (r === 'cancel' && stay()) { peek(tid, o); PK0 = pk0; } // 開き直しても、「一覧にもどる」の行き先は最初のタブのまま
+            else if (r === false && stay()) { PK0 = pk0; inner = true; try { showView(PK0.view); } finally { inner = false; } if (o.back) o.back(); }
+          }).catch(e => console.error(e));
+        }
         else if (k === 'back') { inner = true; try { showView(PK0.view); } finally { inner = false; } if (o.back) o.back(); }
       });
     }

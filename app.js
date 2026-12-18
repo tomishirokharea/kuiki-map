@@ -3882,11 +3882,11 @@ function ask(msg, o) {
     // （「受け取る」を2回続けて押したとき、2回目が確かめの「受け取る」に当たって受け取ってしまわないように・2026-12-18）。キーボードでの決定は、そのまま受ける
     // 外側の暗い所も同じ（2回目が暗い所に当たって、確かめがすぐ消えないように）。「やめる」ボタンは、いつでも受ける
     const t0 = performance.now(), yes = box.querySelector('[data-askyes]'), back = box.querySelector('.askback');
-    let early = false;
-    const pd = () => { early = performance.now() - t0 < 400; };
-    yes.addEventListener('pointerdown', pd); back.addEventListener('pointerdown', pd);
-    yes.onclick = () => { if (o.guard && early) { early = false; return; } done(true); };
-    $$('[data-askno]', box).forEach(x => { x.onclick = () => { if (o.guard && early && x === back) { early = false; return; } done(false); }; });
+    const early = new Map(); // 押された所ごと（はい・暗い所）に、開いてすぐの押しか
+    [yes, back].forEach(x => x.addEventListener('pointerdown', () => early.set(x, performance.now() - t0 < 400)));
+    const tooSoon = (x, e) => { const v = o.guard && e && e.detail > 0 && early.get(x); early.delete(x); return v; }; // キーボードの決定（detail 0）は受ける
+    yes.onclick = e => { if (tooSoon(yes, e)) return; done(true); };
+    $$('[data-askno]', box).forEach(x => { x.onclick = e => { if (x === back && tooSoon(back, e)) return; done(false); }; });
     const h = box.querySelector('#askTitle'); h.tabIndex = -1; h.focus({ preventScroll: true });
   });
 }
@@ -10020,7 +10020,7 @@ async function takeTerr(id) {
   const t = terrById(id);
   if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return false; }
   if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return false; }
-  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`, { guard: true })) return false; // 受け取ったかを返す（地図で見る nozoku が、やめたとき帯にもどすため）
+  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`, { guard: true })) return 'cancel'; // 受け取ったか（true）・やめた（'cancel'）・受け取れない（false）を返す（地図で見る nozoku が使う）
   closeSheet();
   commit(`区域${t.no}を受け取りました`, () => {
     const now = new Date().toISOString();
@@ -10033,8 +10033,8 @@ async function takeTerr(id) {
 }
 function askTerr(id) {
   const g = !!(reqForGroup && canGroupTerr());
-  if (!hasRoom(g)) { toast(`${g ? 'グループの区域' : '個人の区域'}は${holdMax(g)}枚までです（申し込み中もふくみます）`); return; }
-  if (!canAsk(g)) { toast(`${g ? 'グループ用' : '個人'}の申し込みは、${reqLimit(g)}件までです。係の返事を待ってください`); return; }
+  if (!hasRoom(g)) { toast(`${g ? 'グループの区域' : '個人の区域'}は${holdMax(g)}枚までです（申し込み中もふくみます）`); return false; }
+  if (!canAsk(g)) { toast(`${g ? 'グループ用' : '個人'}の申し込みは、${reqLimit(g)}件までです。係の返事を待ってください`); return false; }
   const t = id ? terrById(id) : null;
   closeSheet();
   commit(t ? `区域${t.no}を係に申し込みました` : '区域カードを係に申し込みました', () => {
@@ -11094,7 +11094,7 @@ async function takeAwayCard(tid, slot, grp) {
   const G = !!grp && canGroupTerr(), t = terrById(tid);
   if (t && takeAwayCheck(tid, slot, G)) {
     const who = G ? (reqUse === 'all' ? '全体の集まりの' : 'グループの') : '';
-    if (!await ask('', { title: `区域${t.no}の${who}留守宅カードを受け取りますか？`, body: 'この区域で、まだ会えていない家を回るカードです。', ok: '受け取る', danger: false, guard: true })) return false;
+    if (!await ask('', { title: `区域${t.no}の${who}留守宅カードを受け取りますか？`, body: 'この区域で、まだ会えていない家を回るカードです。', ok: '受け取る', danger: false, guard: true })) return 'cancel'; // やめた（takeTerr と同じ）
   }
   closeSheet();
   return takeAwayCardNow(tid, slot, grp); // 確かめているあいだに変わったときのお知らせは、ここで出す。受け取ったかを返す（地図で見る nozoku が使う）
