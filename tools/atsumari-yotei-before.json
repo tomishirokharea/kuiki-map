@@ -1,0 +1,345 @@
+{
+ "optsAdmin": [
+  "",
+  "南",
+  "北"
+ ],
+ "hostAdminGroup": false,
+ "s1": {
+  "added": [
+   {
+    "date": "2027-01-09",
+    "by": "u1",
+    "time": "10:00",
+    "end": "11:30",
+    "place": "会館",
+    "note": "区域12を回ります",
+    "group": "北",
+    "host": "",
+    "mapUrl": "",
+    "loc": null
+   }
+  ],
+  "toast": "集まりの予定を1件入れました取り消す",
+  "open": false
+ },
+ "hostAdminAll": true,
+ "rep2": "5件入ります（1/9、1/16、1/23、1/30、2/6）",
+ "s2": {
+  "added": [
+   {
+    "date": "2027-01-09",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "",
+    "host": "テスト司会者",
+    "mapUrl": "",
+    "loc": null
+   },
+   {
+    "date": "2027-01-16",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "",
+    "host": "テスト司会者",
+    "mapUrl": "",
+    "loc": null
+   },
+   {
+    "date": "2027-01-23",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "",
+    "host": "テスト司会者",
+    "mapUrl": "",
+    "loc": null
+   },
+   {
+    "date": "2027-01-30",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "",
+    "host": "テスト司会者",
+    "mapUrl": "",
+    "loc": null
+   },
+   {
+    "date": "2027-02-06",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "",
+    "host": "テスト司会者",
+    "mapUrl": "",
+    "loc": null
+   }
+  ],
+  "toast": "集まりの予定を5件入れました取り消す"
+ },
+ "until3": "2027-03-31",
+ "rep3": "3件入ります（3/3、3/17、3/31）",
+ "s3": {
+  "added": [
+   {
+    "date": "2027-03-03",
+    "by": "u1",
+    "time": "",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "南",
+    "host": "",
+    "mapUrl": "",
+    "loc": null
+   },
+   {
+    "date": "2027-03-17",
+    "by": "u1",
+    "time": "",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "南",
+    "host": "",
+    "mapUrl": "",
+    "loc": null
+   },
+   {
+    "date": "2027-03-31",
+    "by": "u1",
+    "time": "",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "南",
+    "host": "",
+    "mapUrl": "",
+    "loc": null
+   }
+  ]
+ },
+ "rep4": "26件入ります（1/5、1/12、1/19、1/26、2/2、2/9、…）。いちどに入れられるのは半年・26件までです。",
+ "s4": {
+  "n": 26
+ },
+ "rep5": "いつまでの日を、日にちと同じか後にしてください。",
+ "s5": {
+  "n": 0,
+  "toast": "いつまでの日を、日にちと同じか後にしてください",
+  "open": true
+ },
+ "s6": {
+  "untilVisible": false,
+  "rep": ""
+ },
+ "s7": {
+  "n": 0,
+  "toast": "日にちを入れてください"
+ },
+ "s8": {
+  "n": 0,
+  "toast": "GoogleマップのURL（https://maps.app.goo.gl/… など）を貼ってください",
+  "open": true
+ },
+ "s9": {
+  "added": [
+   {
+    "date": "2027-01-09",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "南",
+    "host": "",
+    "mapUrl": "https://www.google.com/maps/place/x/@26.1801,127.6802,17z",
+    "loc": [
+     26.1801,
+     127.6802
+    ]
+   }
+  ]
+ },
+ "s10pick": {
+  "open": false,
+  "toast": "集まりの場所をタップしてください（地図を大きくしてから）",
+  "hasPick": true
+ },
+ "s10back": {
+  "date": "2027-01-16",
+  "time": "13:30",
+  "end": "15:00",
+  "place": "〇〇さん宅",
+  "note": "メモ",
+  "until": "2027-02-28"
+ },
+ "s10backRep": "4件入ります（1/16、1/30、2/13、2/27）",
+ "s10groupKept": "北",
+ "s10clearShown": true,
+ "s10": {
+  "added": [
+   {
+    "date": "2027-01-16",
+    "by": "u1",
+    "time": "13:30",
+    "end": "15:00",
+    "place": "〇〇さん宅",
+    "note": "メモ",
+    "group": "北",
+    "host": "",
+    "mapUrl": "",
+    "loc": [
+     26.181235,
+     127.679877
+    ]
+   },
+   {
+    "date": "2027-01-30",
+    "by": "u1",
+    "time": "13:30",
+    "end": "15:00",
+    "place": "〇〇さん宅",
+    "note": "メモ",
+    "group": "北",
+    "host": "",
+    "mapUrl": "",
+    "loc": [
+     26.181235,
+     127.679877
+    ]
+   },
+   {
+    "date": "2027-02-13",
+    "by": "u1",
+    "time": "13:30",
+    "end": "15:00",
+    "place": "〇〇さん宅",
+    "note": "メモ",
+    "group": "北",
+    "host": "",
+    "mapUrl": "",
+    "loc": [
+     26.181235,
+     127.679877
+    ]
+   },
+   {
+    "date": "2027-02-27",
+    "by": "u1",
+    "time": "13:30",
+    "end": "15:00",
+    "place": "〇〇さん宅",
+    "note": "メモ",
+    "group": "北",
+    "host": "",
+    "mapUrl": "",
+    "loc": [
+     26.181235,
+     127.679877
+    ]
+   }
+  ]
+ },
+ "s11clearShown": false,
+ "s11": {
+  "added": [
+   {
+    "date": "2027-01-23",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "南",
+    "host": "",
+    "mapUrl": "",
+    "loc": null
+   }
+  ]
+ },
+ "s12ui": {
+  "rep": false,
+  "del": true,
+  "title": "集まりの予定を直す"
+ },
+ "s12": {
+  "date": "2027-01-10",
+  "by": "u1",
+  "time": "10:00",
+  "end": "",
+  "place": "公民館",
+  "note": "区域12を回ります",
+  "group": "北",
+  "host": "",
+  "mapUrl": "",
+  "loc": null
+ },
+ "s13": {
+  "removed": 1,
+  "toast": "集まりの予定を消しました取り消す",
+  "open": false
+ },
+ "s14": {
+  "n": 0,
+  "open": false
+ },
+ "optsOv": [
+  "北",
+  ""
+ ],
+ "hostOvGroup": false,
+ "hostOvAll": true,
+ "s15": {
+  "added": [
+   {
+    "date": "2027-01-30",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "",
+    "host": "伝道者A",
+    "mapUrl": "",
+    "loc": null
+   }
+  ]
+ },
+ "optsOvOther": [
+  "北"
+ ],
+ "optsLead": [],
+ "hostLead": true,
+ "leadNote": true,
+ "s17": {
+  "added": [
+   {
+    "date": "2027-02-06",
+    "by": "u1",
+    "time": "09:30",
+    "end": "",
+    "place": "",
+    "note": "",
+    "group": "",
+    "host": "伝道者A",
+    "mapUrl": "",
+    "loc": null
+   }
+  ]
+ },
+ "errs": []
+}

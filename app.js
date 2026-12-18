@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.218';
+var APP_JS_VER = '2026.13.219';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1147,9 +1147,9 @@ async function openHomeGuide() {
     <div class="iconprev"><canvas id="hgPrev" width="180" height="180" aria-label="アイコンの見本"></canvas><p class="hint hint-must">えらばなくても、このまま進めてかまいません。</p></div>
     <div class="iconpick" role="group" aria-label="アイコンの絵">${ICONS.map(v => `<button type="button" data-hicon="${esc(v)}" data-notr aria-pressed="${v === curIc}">${esc(v)}</button>`).join('')}</div>
     <details class="more iconown"${ownIc || curTx ? ' open' : ''}><summary>好きな絵文字や文字を入れる</summary>
-      <label class="field"><span>好きな絵文字</span><input type="text" id="hgIc" maxlength="16" value="${ownIc ? esc(curIc) : ''}" placeholder="例：❤️" autocomplete="off" autocapitalize="off" enterkeyhint="done"></label>
+      <label class="field"><span>好きな絵文字</span><input type="text" id="hgIc" maxlength="16" value="${ownIc ? esc(curIc) : ''}" placeholder="例：❤️" autocomplete="off" autocapitalize="off"></label>
       <p class="hint hint-must">「はーと」「さくら」などと打って変換すると、❤️ や 🌸 などの絵文字が出ます。</p>
-      <label class="field"><span>絵の下に入れる文字（4文字まで・なくてもかまいません）</span><input type="text" id="hgTx" maxlength="12" value="${esc(curTx)}" placeholder="例：りょう" autocomplete="off" enterkeyhint="done"></label>
+      <label class="field"><span>絵の下に入れる文字（4文字まで・なくてもかまいません）</span><input type="text" id="hgTx" maxlength="12" value="${esc(curTx)}" placeholder="例：りょう" autocomplete="off"></label>
     </details>`;
   const NAME_HINT = '<p class="hint hint-must">アイコンの下の名前は、この画面で好きな名前に変えられます。</p>';
   // 文は、スペイン語の辞書で1文ずつ置きかえられるよう、手順ごとに1つの文にする
@@ -3188,6 +3188,10 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.219', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-18。入れる項目・使い方は同じで、見た目だけ）
+    ['集', '集まりの予定を入れる・直す画面を見やすくしました。「いつ・どこで・どのグループの予定か・ひとこと」に分け、日にちは曜日つきで出し、グループは押してえらぶ形にしました。「もどる」「保存する」は下にいつも出ています。入れる項目と保存の仕方は今までと同じです。'],
+    ['集', '集まりの予定を直すとき、地図でえらんだ場所を「外す」で外せるようにしました（前は外れませんでした）。']
+  ] },
   { v: '2026.13.218', items: [ // 起動時のお知らせには出さない（一覧の行に「地図で見る」を足しただけ・2026-12-18 R A さんの声）
     ['直', '「今日の記録を見る・直す」の一覧で記録を押すと、その家が地図に枠の印で出るようにしました。記録が多くても、どの家の記録か分かります。下の［直す］で直せて、［一覧にもどる］で一覧にもどれます。']
   ] },
@@ -3934,7 +3938,7 @@ function setSheet(html) {
   flushSheetSave(true);
   sheetGuard = null;
   const s = $('#sheet');
-  s.classList.remove('asking'); s.onclick = null; // 長押しの質問（bindAskOutside）の暗さと「枠の外」の受け付けは、画面を入れかえるたびに外す（監査 C-1・2026.13.200）
+  s.classList.remove('asking', 'sf-sheet', 'sf-compact', 'sf-compact2'); s.onclick = null; s.onscroll = null; // sf-sheet：集まりの予定の画面だけの見た目（2026.13.219）。長押しの質問（bindAskOutside）の暗さと「枠の外」の受け付けは、画面を入れかえるたびに外す（監査 C-1・2026.13.200）
   document.body.classList.add('sheet-open');
   // ただのお知らせ（取り消すボタンのないもの）は、画面の下のボタンを隠さないように消す
   const tt = $('#toast');
@@ -3968,7 +3972,7 @@ let followOnClose = false; // 設定で「現在地を追いかける」を入�
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
-  { const s = $('#sheet'); s.classList.remove('asking'); s.onclick = null; } // 監査 C-1
+  { const s = $('#sheet'); s.classList.remove('asking', 'sf-sheet', 'sf-compact', 'sf-compact2'); s.onclick = null; s.onscroll = null; } // 監査 C-1・集まりの予定の画面の形も外す（2026.13.219）
   hideWheel();
   qrWatching = false;
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
@@ -15843,6 +15847,7 @@ function coordsFromUrl(u) {
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
 let pickPlace = null; // 区域マップの地図で場所をえらんでいるとき
+let schedFitFn = null; // 集まりの予定の画面：画面の大きさが変わったときの合わせ（開き直しても1つだけ）
 /* 全体の集まりの司会者の候補：監督・司会者（グループのある人）の名前（あいうえお順） */
 const schedHostCands = () => D().users.filter(u => !u.inactive && u.group && (u.overseer || u.leader)).sort(byKana).map(u => u.name);
 function openSchedForm(s, date, back, draft) {
@@ -15850,50 +15855,92 @@ function openSchedForm(s, date, back, draft) {
   const v = (k, def) => (draft && draft[k] != null ? draft[k] : (s && s[k] != null ? s[k] : def));
   // どの予定か：区域係＝全体かどのグループでも／監督＝自分のグループか全体／司会者＝全体だけ（2026-11-11）
   const g0 = v('group', admin ? (groups[0] || '') : ov ? myGroup() : '');
-  const loc = v('loc', null);
+  // 地図でえらんだ場所：書きかけ（draft）に loc があれば、null（「外す」を押した）でもそれを使う（直すときに「外す」が効かなかった直し・2026.13.219）
+  const loc = draft && 'loc' in draft ? draft.loc || null : v('loc', null);
   const rep = Number(v('rep', 0)) || 0;
   const d0 = v('date', date || ymd(new Date()));
   let untilTouched = !!(draft && draft.untilTouched);
   const until0 = v('until', schedMonthEnd(d0));
-  const inp = 'style="width:100%;min-height:54px;border-radius:12px;border:2px solid var(--ink2);padding:0 12px;font-size:18px;background:#fff"';
-  const groupHtml = admin
-    ? `<label class="field"><span>どのグループの予定か</span><select id="scGroup" ${inp}>
-      <option value=""${!g0 ? ' selected' : ''}>全体（会衆の全員）</option>${groups.map(g => `<option value="${esc(g)}"${g === g0 ? ' selected' : ''}>${esc(g)}グループ</option>`).join('')}</select></label>`
-    : ov
-      // 全体にできるのは、新しく入れるときか、自分が入れた予定だけ（全体の予定を直せるのは入れた本人と区域係。サーバーの schedCan_ と同じ）
-      ? `<label class="field"><span>どのグループの予定か</span><select id="scGroup" ${inp}>
-      <option value="${esc(myGroup())}"${g0 ? ' selected' : ''}>${esc(myGroup())}グループ</option>${!s || s.by === me().id ? `<option value=""${!g0 ? ' selected' : ''}>全体（会衆の全員）</option>` : ''}</select></label>`
-      : '<p class="muted">全体の集まりの予定として入れます（全員に届きます）。</p>';
+  /* 画面の形（2026.13.219・R A さんの依頼で見た目を作り直し。動き・保存するデータは今までと同じ）：
+     「いつ・どこで・どのグループの予定か・ひとこと」の白い面に分け、上に今いるまとまりの印、下に「もどる・保存する」と入れる内容のまとめをいつも出す。
+     日にち・時刻は本物の入力欄を透明にして板に重ね、押すとスマホの日付・時刻のダイヤルが開く（見えるのは曜日つきの字）。
+     見た目は index.html の .sf-* と #sheet.sf-sheet（この画面を開いている間だけ。setSheet で外れる） */
+  const SV = p => `<svg class="sf-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const IC = {
+    cal: SV('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+    clock: SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+    pin: SV('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
+    ppl: SV('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.6c2.4.2 4 1.7 4.5 4.4"/>'),
+    msg: SV('<path d="M4 5.5h16v10H9l-5 4z"/>'),
+    chev: SV('<path d="M9 5l7 7-7 7"/>'),
+    x: SV('<path d="M6 6l12 12M18 6L6 18"/>'),
+    check: SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    info: SV('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/>'),
+    trash: SV('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'),
+    pinFill: '<svg class="sf-ic" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12zm0-9.2a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z"/></svg>',
+    thumb: '<svg viewBox="0 0 56 56" width="52" height="52" aria-hidden="true"><rect width="56" height="56" fill="#E5EEE7"/><path d="M-4 38L60 18M14 -4l10 64M38 -4L30 60" stroke="#fff" stroke-width="5"/><path d="M6 8h14v12H6zM34 32h14v14H34z" fill="#D5E3DA"/><path d="M28 13c-4.4 0-8 3.4-8 7.8 0 6 8 13.2 8 13.2s8-7.2 8-13.2c0-4.4-3.6-7.8-8-7.8z" fill="currentColor"/><circle cx="28" cy="21" r="3" fill="#fff"/></svg>'
+  };
+  const OPT = '<span class="sf-opt">なくてもよい</span>';
+  const hm = t => (t ? t.replace(/^0(\d)/, '$1') : ''); // 09:30 → 9:30
+  // 日にち・時刻の板（id の入力欄はそのまま。見える字は id + 'V'）
+  const tile = (id, label, type, val, empty, extra) => `<label class="sf-tile" for="${id}">
+      <span class="sf-tv"><span class="sf-tl">${label}</span><span class="sf-tt${val ? '' : ' none'}" id="${id}V">${val ? esc(type === 'date' ? fmtYmd(val) : hm(val)) : empty}</span></span>
+      ${extra || `<span class="sf-ti">${type === 'date' ? IC.cal : IC.clock}</span>`}
+      <input type="${type}" id="${id}" value="${esc(val)}" aria-label="${label}"></label>`;
+  // どのグループの予定か：えらぶ板（押せば決まる・今の値はチェックの印でも分かる）。グループが多い会衆（10以上）は今までのプルダウン
+  const gChoices = admin ? [''].concat(groups) : ov ? [myGroup()].concat(!s || s.by === me().id ? [''] : []) : null;
+  const gLabel = g => (g ? `${esc(g)}グループ` : '全体');
+  const gSel = gChoices && !gChoices.includes(g0) ? gChoices[0] : g0; // えらべる値にない（消えたグループ）ときは、今までのプルダウンと同じく先頭をえらんだ形にする
+  const groupHtml = !gChoices ? `<div class="sf-note">${IC.info}<span>全体の集まりの予定として入れます（全員に届きます）。</span></div>`
+    : gChoices.length > 10 ? `<label class="sf-lab" for="scGroup">どのグループの予定か</label><select id="scGroup" class="sf-in">
+      ${gChoices.map(g => `<option value="${esc(g)}"${g === gSel ? ' selected' : ''}>${g ? `${esc(g)}グループ` : '全体（会衆の全員）'}</option>`).join('')}</select>`
+    : `<div class="sf-choices" role="radiogroup" aria-labelledby="scHWho">${gChoices.map(g => `<button type="button" class="sf-choice${g ? '' : ' wide'}" role="radio" aria-checked="${g === gSel}" tabindex="${g === gSel ? 0 : -1}" data-g="${esc(g)}">
+        <span class="sf-rd">${IC.check}</span><span>${gLabel(g)}${g ? '' : '<small>会衆の全員</small>'}</span></button>`).join('')}</div>`;
   // 司会者：全体の予定のときだけ。はじめは入れる人の名前（直すときは今の名前）
-  const hostHtml = `<label class="field" id="scHostRow"${g0 ? ' hidden' : ''}><span>司会者</span>
-      <input type="text" id="scHost" maxlength="30" list="scHostList" autocomplete="off" value="${esc(v('host', s ? '' : me().name))}" ${inp}>
-      <datalist id="scHostList">${schedHostCands().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist></label>
-    <p class="hint" id="scHostHint"${g0 ? ' hidden' : ''}>${s ? '司会する人の名前です。ほかの人が司会するときは書きかえてください。' : 'はじめは入れた人の名前です。ほかの人が司会するときは書きかえてください。'}</p>`;
+  const hostHtml = `<div id="scHostRow"${g0 ? ' hidden' : ''}><label class="sf-lab" for="scHost">司会者</label>
+      <input class="sf-in" type="text" id="scHost" maxlength="30" list="scHostList" autocomplete="off" value="${esc(v('host', s ? '' : me().name))}">
+      <datalist id="scHostList">${schedHostCands().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      <p class="hint" id="scHostHint">${s ? '司会する人の名前です。ほかの人が司会するときは書きかえてください。' : 'はじめは入れた人の名前です。ほかの人が司会するときは書きかえてください。'}</p></div>`;
   // くり返し：しない／毎週／2週ごと、いつまで（はじめはその月の終わり）。新しく入れるときだけ
-  const repHtml = s ? '' : `<div class="field"><span>くり返し</span>
-      <div class="seg repseg" role="group" aria-label="くり返し">${[[0, 'しない'], [7, '毎週'], [14, '2週ごと']].map(([n, l]) =>
-        `<button type="button" data-rep="${n}" aria-pressed="${rep === n}">${l}</button>`).join('')}</div></div>
-    <label class="field" id="scUntilRow"${rep ? '' : ' hidden'}><span>いつまで</span><input type="date" id="scUntil" value="${esc(until0)}" ${inp}></label>
-    <p class="muted" id="scRepN" aria-live="polite"${rep ? '' : ' hidden'}></p>`;
-  setSheet(headHtml(null, s ? '集まりの予定を直す' : '集まりの予定を入れる', '') + `
-    <label class="field"><span>日にち</span><input type="date" id="scDate" value="${esc(d0)}" ${inp}></label>
-    <div class="inline"><label class="field" style="flex:1"><span>はじまり</span><input type="time" id="scTime" value="${esc(v('time', '09:30'))}" ${inp}></label>
-      <label class="field" style="flex:1"><span>おわり（なくてもよい）</span><input type="time" id="scEnd" value="${esc(v('end', ''))}" ${inp}></label></div>
-    <label class="field"><span>場所</span><input type="text" id="scPlace" maxlength="60" value="${esc(v('place', ''))}" placeholder="例：〇〇さん宅、会館"></label>
-    <p class="hint">施設の名前や住所を入れると、Googleマップで探せます。住所で出てこない場所は、下のどちらかで場所をのこせます。</p>
-    <label class="field"><span>GoogleマップのピンのURL（なくてもよい）</span><input type="url" id="scMap" maxlength="300" value="${esc(v('mapUrl', ''))}" placeholder="https://maps.app.goo.gl/…" ${inp}></label>
-    <div class="inline"><button type="button" class="btn small" id="scPick">区域マップの地図でえらぶ</button>
-      ${loc ? `<span class="muted">地図でえらんだ場所があります</span><button type="button" class="btn small" id="scLocClear">外す</button>` : ''}</div>
-    <label class="field"><span>ひとこと（なくてもよい）</span><input type="text" id="scNote" maxlength="160" value="${esc(v('note', ''))}" placeholder="例：区域12を回ります"></label>
-    ${groupHtml}
-    ${hostHtml}
-    ${repHtml}
-    <button class="btn primary block" id="scSave">保存する</button>
-    ${s ? '<button class="btn danger block" id="scDel">この予定を消す</button>' : ''}
-    <button class="btn block" id="scBack">もどる</button>`);
+  const repHtml = s ? '' : `<div><div class="sf-lab" id="scLRep">くり返し</div>
+      <div class="sf-seg" role="group" aria-labelledby="scLRep">${[[0, 'しない'], [7, '毎週'], [14, '2週ごと']].map(([n, l]) =>
+        `<button type="button" data-rep="${n}" aria-pressed="${rep === n}"><span class="sf-ck">${IC.check}</span>${l}</button>`).join('')}</div>
+      <div class="sf-repbox" id="scUntilRow"${rep ? '' : ' hidden'}>${tile('scUntil', 'いつまで', 'date', until0, 'えらぶ')}
+        <p class="sf-repn" id="scRepN" aria-live="polite"></p></div></div>`;
+  const locHtml = loc
+    ? `<div class="sf-picked"><span class="sf-pi">${IC.pinFill}</span><span class="sf-pt">地図でえらんだ場所があります<small>道順は、この場所で出ます</small></span></div>
+      <div class="sf-picked-acts"><button type="button" class="sf-btn2" id="scPick">えらび直す</button><button type="button" class="sf-btn2" id="scLocClear" data-keep>外す</button></div>`
+    : `<button type="button" class="sf-map" id="scPick"><span class="sf-thumb">${IC.thumb}</span><span class="sf-mt"><b>区域マップの地図でえらぶ</b><small>地図を開いて、場所をタップします</small></span><span class="sf-chev">${IC.chev}</span></button>`;
+  const end0 = v('end', '');
+  setSheet(`<div class="sf-top"><span class="grab" aria-hidden="true"></span>${headHtml(null, s ? '集まりの予定を直す' : '集まりの予定を入れる', '')}
+      <nav class="sf-steps" aria-label="入力のまとまり">${[['scSWhen', 'いつ'], ['scSWhere', 'どこで'], ['scSWho', 'どのグループ'], ['scSNote', 'ひとこと']].map(([id, l], i) =>
+        `<button type="button" data-sfgo="${id}" aria-current="${i === 0}">${l}</button>`).join('')}</nav></div>
+    <section class="sf-sec" id="scSWhen" aria-labelledby="scHWhen"><h3 class="sf-sech" id="scHWhen">${IC.cal}いつ</h3><div class="sf-card">
+      ${tile('scDate', '日にち', 'date', d0, 'えらぶ')}
+      <div class="sf-times">${tile('scTime', 'はじまり', 'time', v('time', '09:30'), '—')}
+        ${tile('scEnd', 'おわり', 'time', end0, 'なくてもよい', `<button type="button" class="sf-tclear" id="scEndClear" aria-label="おわりの時間を消す"${end0 ? '' : ' hidden'}>${IC.x}</button><span class="sf-ti" id="scEndIc"${end0 ? ' hidden' : ''}>${IC.clock}</span>`)}</div>
+      ${repHtml}</div></section>
+    <section class="sf-sec" id="scSWhere" aria-labelledby="scHWhere"><h3 class="sf-sech" id="scHWhere">${IC.pin}どこで</h3><div class="sf-card">
+      <div><label class="sf-lab" for="scPlace">場所</label><input class="sf-in" type="text" id="scPlace" maxlength="60" value="${esc(v('place', ''))}" placeholder="例：〇〇さん宅、会館">
+        <p class="hint">施設の名前や住所を入れると、Googleマップで探せます。住所で出てこない場所は、下のどちらかで場所をのこせます。</p></div>
+      <div>${locHtml}</div>
+      <div class="sf-or">または</div>
+      <div><label class="sf-lab" for="scMap">GoogleマップのピンのURL${OPT}</label><input class="sf-in" type="url" id="scMap" maxlength="300" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(v('mapUrl', ''))}" placeholder="https://maps.app.goo.gl/…">
+        <p class="sf-err" id="scMapErr" hidden>GoogleマップのURL（https://maps.app.goo.gl/… など）を貼ってください</p></div></div></section>
+    <section class="sf-sec" id="scSWho" aria-labelledby="scHWho"><h3 class="sf-sech" id="scHWho">${IC.ppl}どのグループの予定か</h3><div class="sf-card">
+      ${groupHtml}${hostHtml}</div></section>
+    <section class="sf-sec" id="scSNote" aria-labelledby="scHNote"><h3 class="sf-sech" id="scHNote">${IC.msg}ひとこと</h3><div class="sf-card">
+      <div><label class="sf-lab" for="scNote">ひとこと${OPT}</label><input class="sf-in" type="text" id="scNote" maxlength="160" value="${esc(v('note', ''))}" placeholder="例：区域12を回ります"></div></div></section>
+    ${s ? `<button type="button" class="sf-del" id="scDel">${IC.trash}この予定を消す</button>` : ''}
+    <div class="sf-foot"><p class="sf-sum" id="scSum"></p>
+      <div class="sf-acts"><button type="button" class="sf-btnb" id="scBack">もどる</button><button type="button" class="sf-btnb save" id="scSave">保存する</button></div></div>`);
+  $('#sheet').classList.add('sf-sheet');
   const done = () => (back ? back() : closeSheet());
   const curRep = () => { const b = $('#sheet [data-rep][aria-pressed="true"]'); return b ? Number(b.dataset.rep) || 0 : 0; };
-  const curGroup = () => ($('#scGroup') ? $('#scGroup').value : '');
+  const curGroup = () => { // えらぶ板（role="radio"）か、グループが多いときのプルダウン。司会者（えらべない人）は全体
+    if ($('#scGroup')) return $('#scGroup').value;
+    const c = $('#sheet [data-g][aria-checked="true"]'); return c ? c.dataset.g : '';
+  };
   const read = () => ({ date: $('#scDate').value, time: $('#scTime').value || '', end: $('#scEnd').value || '', place: $('#scPlace').value.trim(),
     note: $('#scNote').value.trim(), group: curGroup(), mapUrl: $('#scMap').value.trim(), loc,
     host: $('#scHost').value.trim().slice(0, 30), rep: s ? 0 : curRep(), until: $('#scUntil') ? $('#scUntil').value : '', untilTouched });
@@ -15909,19 +15956,90 @@ function openSchedForm(s, date, back, draft) {
       : `${x.dates.length}件入ります（${x.dates.slice(0, 6).map(md).join('、')}${x.dates.length > 6 ? '、…' : ''}）` // 区切りは「、」（「・」はカタカナの範囲で、スペイン語の置きかえが効かない）
         + (x.cut ? '。いちどに入れられるのは半年・26件までです。' : '');
   };
-  $$('#sheet [data-rep]').forEach(b => { b.onclick = () => { $$('#sheet [data-rep]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); paintRep(); }; });
-  if (!s) {
-    // input と change の両方を聞く（日付の欄で change しか来ないブラウザもあるため）
-    const onDate = () => { if (!untilTouched && $('#scDate').value) $('#scUntil').value = schedMonthEnd($('#scDate').value); paintRep(); };
-    const onUntil = () => { untilTouched = true; paintRep(); };
-    ['input', 'change'].forEach(ev => { $('#scDate').addEventListener(ev, onDate); $('#scUntil').addEventListener(ev, onUntil); });
-    paintRep();
-  }
-  if ($('#scGroup')) $('#scGroup').onchange = () => {
-    const all = !curGroup();
-    $('#scHostRow').hidden = !all; $('#scHostHint').hidden = !all;
-    if (all && !$('#scHost').value.trim() && !s) $('#scHost').value = me().name;
+  /* 板に見える字（曜日つきの日にち・9:30）と、下の「入れる内容」のまとめ */
+  const paintTile = id => {
+    const e = $('#' + id), t = $('#' + id + 'V'); if (!e || !t) return;
+    const val = e.value, date = e.type === 'date';
+    t.classList.toggle('none', !val);
+    t.textContent = val ? (date ? fmtYmd(val) : hm(val)) : ({ scEnd: 'なくてもよい', scTime: '—' }[id] || 'えらぶ');
+    if (id === 'scEnd') { $('#scEndClear').hidden = !val; $('#scEndIc').hidden = !!val; }
   };
+  const paintSum = () => {
+    const d = $('#scDate').value, t = $('#scTime').value, e = $('#scEnd').value, g = curGroup(), r = s ? 0 : curRep();
+    const n = r ? schedRepeatDates(d, r, $('#scUntil').value).dates.length : 0;
+    // 文のかたまりごとに分ける（スペイン語の置きかえが、かたまりごとに効くように）
+    $('#scSum').innerHTML = IC.cal + (d ? `<span class="sf-sd">${esc(fmtYmd(d))}</span>` : '<span class="sf-sd none">日にちが入っていません</span>')
+      + (t || e ? `<span>${esc(hm(t))}〜${esc(hm(e))}</span>` : '')
+      + `<span>${g ? `${esc(g)}グループ` : '全体'}</span>`
+      + (r ? `<span>${r === 7 ? '毎週' : '2週ごと'}</span><span>${n === 1 ? '1回' : n + '回'}</span>` : '');
+  };
+  const paintAll = () => { ['scDate', 'scTime', 'scEnd', 'scUntil'].forEach(paintTile); paintRep(); paintSum(); };
+  ['scDate', 'scTime', 'scEnd', 'scUntil'].forEach(id => {
+    const e = $('#' + id); if (!e) return;
+    // input と change の両方を聞く（日付の欄で change しか来ないブラウザもあるため）
+    ['input', 'change'].forEach(ev => e.addEventListener(ev, () => {
+      if (id === 'scDate' && !s && !untilTouched && e.value) $('#scUntil').value = schedMonthEnd(e.value);
+      if (id === 'scUntil') untilTouched = true;
+      paintAll();
+    }));
+    // PC：板のどこを押しても、日付・時刻のえらぶ画面を開く（スマホは、押せばそのまま開く）
+    e.addEventListener('click', () => { if (!matchMedia('(pointer: coarse)').matches && e.showPicker) { try { e.showPicker(); } catch (er) { /* 開けないブラウザは、そのまま */ } } });
+  });
+  $('#scEndClear').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); $('#scEnd').value = ''; paintAll(); $('#scEnd').focus({ preventScroll: true }); }; // 押したボタンが消えるので、フォーカスはおわりの欄へ
+  $$('#sheet [data-rep]').forEach(b => { b.onclick = () => { $$('#sheet [data-rep]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); paintAll(); }; });
+  const onGroup = () => {
+    const all = !curGroup();
+    $('#scHostRow').hidden = !all;
+    if (all && !$('#scHost').value.trim() && !s) $('#scHost').value = me().name;
+    paintSum();
+  };
+  if ($('#scGroup')) $('#scGroup').onchange = onGroup;
+  const gBtns = $$('#sheet [data-g]');
+  const pickG = b => { gBtns.forEach(x => { x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1; }); onGroup(); };
+  gBtns.forEach((b, i) => {
+    b.onclick = () => pickG(b);
+    // ラジオボタンと同じく、矢印キーでえらびを動かす（Tab で止まるのは、えらんでいる1つだけ）
+    b.onkeydown = e => {
+      const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], n = gBtns.length;
+      const j = k ? (i + k + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+      if (j < 0) return;
+      e.preventDefault(); pickG(gBtns[j]); gBtns[j].focus();
+    };
+  });
+  /* 上の「いつ・どこで…」：押すとそこへ。スクロールに合わせて、今いるまとまりに印 */
+  const sheetEl = $('#sheet'), secs = ['scSWhen', 'scSWhere', 'scSWho', 'scSNote'];
+  /* 上と下の固定部分の高さ（--sfTop・--sfFoot）：フォーカスや「いつ・どこで…」で動いたとき、固定部分の下に隠れないように（scroll-padding）。
+     文字を大きくしている・画面が小さいときは、固定すると入力する場所が残らないので、固定をやめる（sf-compact）。監査 H-1・I-3 */
+  const fitSheet = () => {
+    if (!sheetEl.classList.contains('sf-sheet') || !$('#scSWhen')) { removeEventListener('resize', fitSheet); return; }
+    const top = $('#sheet .sf-top'), foot = $('#sheet .sf-foot');
+    // 1段目：上の固定をやめ、下のまとめを出さない（sf-compact）。2段目：それでも高すぎれば、下の操作も固定しない（sf-compact2）
+    // 入力中（スマホ）に下の操作が static になっていても数えるように、計算後の position ではなく付けたクラスで見る（再監査 I-A）
+    const tooBig = () => ((sheetEl.classList.contains('sf-compact') ? 0 : top.offsetHeight) + (sheetEl.classList.contains('sf-compact2') ? 0 : foot.offsetHeight)) / Math.max(1, sheetEl.clientHeight) > 0.4;
+    sheetEl.classList.remove('sf-compact', 'sf-compact2');
+    if (tooBig()) { sheetEl.classList.add('sf-compact'); if (tooBig()) sheetEl.classList.add('sf-compact2'); }
+    const c1 = sheetEl.classList.contains('sf-compact'), c2 = sheetEl.classList.contains('sf-compact2');
+    sheetEl.style.setProperty('--sfTop', (c1 ? 0 : top.offsetHeight) + 'px');
+    sheetEl.style.setProperty('--sfFoot', (c2 ? 0 : foot.offsetHeight) + 'px');
+  };
+  if (schedFitFn) removeEventListener('resize', schedFitFn); schedFitFn = fitSheet; addEventListener('resize', fitSheet);
+  $$('#sheet [data-sfgo]').forEach(b => { b.onclick = () => {
+    $('#' + b.dataset.sfgo).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }; });
+  const paintStep = () => {
+    if (!sheetEl.classList.contains('sf-sheet') || !$('#scSWhen')) return;
+    const line = sheetEl.getBoundingClientRect().top + $('#sheet .sf-top').getBoundingClientRect().height + 40;
+    let cur = secs[0];
+    secs.forEach(id => { if ($('#' + id).getBoundingClientRect().top <= line) cur = id; });
+    if (sheetEl.scrollTop + sheetEl.clientHeight >= sheetEl.scrollHeight - 4) cur = secs[secs.length - 1];
+    $$('#sheet [data-sfgo]').forEach(b => b.setAttribute('aria-current', String(b.dataset.sfgo === cur)));
+  };
+  sheetEl.onscroll = paintStep; // 開き直しても1つだけ（setSheet・closeSheet で外す。監査 M-1）
+  // スマホで文字を入れる欄：キーボードが出ても、下のボタンに隠れないように真ん中へ（PC では動かさない・監査 M-8）
+  if (matchMedia('(pointer: coarse)').matches) $$('#sheet input.sf-in').forEach(e => e.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300)));
+  $('#scMap').addEventListener('input', () => { $('#scMap').removeAttribute('aria-invalid'); $('#scMap').removeAttribute('aria-describedby'); $('#scMapErr').hidden = true; });
+  paintAll();
+  fitSheet(); requestAnimationFrame(fitSheet); // 下のまとめを書いてから、上下の高さをはかる。スペイン語の置きかえのあとにもう一度
   $('#scBack').onclick = done;
   $('#scPick').onclick = () => {
     const d = read();
@@ -15929,11 +16047,15 @@ function openSchedForm(s, date, back, draft) {
     pickPlace = ll => { d.loc = [Math.round(ll.lat * 1e6) / 1e6, Math.round(ll.lng * 1e6) / 1e6]; openSchedForm(s, date, back, d); toast('場所をえらびました'); };
     toast('集まりの場所をタップしてください（地図を大きくしてから）');
   };
-  if ($('#scLocClear')) $('#scLocClear').onclick = () => { const d = read(); d.loc = null; openSchedForm(s, date, back, Object.assign(d, { loc: undefined })); };
+  if ($('#scLocClear')) $('#scLocClear').onclick = () => { const d = read(); d.loc = null; openSchedForm(s, date, back, d); $('#scPick').focus({ preventScroll: true }); };
   $('#scSave').onclick = () => {
     const d = read();
     if (!d.date) { toast('日にちを入れてください'); return; }
-    if (d.mapUrl && !GMAP_RE.test(d.mapUrl)) { toast('GoogleマップのURL（https://maps.app.goo.gl/… など）を貼ってください'); return; }
+    if (d.mapUrl && !GMAP_RE.test(d.mapUrl)) {
+      toast('GoogleマップのURL（https://maps.app.goo.gl/… など）を貼ってください');
+      $('#scMap').setAttribute('aria-invalid', 'true'); $('#scMap').setAttribute('aria-describedby', 'scMapErr'); $('#scMapErr').hidden = false; $('#scMap').focus();
+      return;
+    }
     const dates = s ? [d.date] : schedRepeatDates(d.date, d.rep, d.until).dates;
     if (!dates.length) { toast('いつまでの日を、日にちと同じか後にしてください'); return; }
     const base = { time: d.time, end: d.end, place: d.place, note: d.note, group: d.group, host: d.group ? '' : d.host,
