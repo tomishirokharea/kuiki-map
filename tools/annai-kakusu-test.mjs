@@ -50,6 +50,16 @@ async function run(vp, tag, touch, big) {
     const r = bar.getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect();
     return { barShown: !bar.hidden && r.height > 0, barH: Math.round(r.height), mapH: Math.round(m.height), hasbar: lb.classList.contains('hasbar'), legend: !lg.hidden, txt: bar.hidden ? '' : bar.textContent.replace(/\s+/g, ' ') }; });
 
+  // AK-6a 留守宅カードを開く前：ふつうの区域・再訪問の地図で、1回目の「?」で印の見かたが開く（2026.13.212 監査）
+  for (const how of ['terr', 'follow']) {
+    await pg.evaluate(([how, tid]) => { showView('map'); if (how === 'terr') selectTerr(tid); else openFollowMap(); }, [how, zs.tids[0]]);
+    await pg.waitForTimeout(250);
+    await pg.evaluate(() => { if (!document.getElementById('legend').hidden) toggleLegend(false); });
+    await pg.click('#legendBtn'); await pg.waitForTimeout(200);
+    const s0 = await state();
+    ok(s0.legend && !s0.barShown, `${tag}：AK-6a ${how === 'terr' ? '区域の地図' : '再訪問の地図'}では、1回目の「?」で印の見かたが開く`, s0);
+    await pg.evaluate(() => { if (!document.getElementById('legend').hidden) toggleLegend(false); });
+  }
   // AK-1
   await pg.evaluate(() => { showView('map'); openAwayCard('akc0'); });
   await pg.waitForTimeout(300);

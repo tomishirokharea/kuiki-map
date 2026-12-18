@@ -17979,7 +17979,7 @@ function bindStatic() {
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
   $('#legendBtn').onclick = () => {
-    if (barHidden && (followMap || focusCard || roundTerr)) { barHidden = false; renderCardBar(); return; }
+    if (barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
     toggleLegend();
   };
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
