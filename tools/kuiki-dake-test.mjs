@@ -9,8 +9,14 @@
 //  KD-8     「表示を戻す」（おすすめ・留守宅カード）で決まりが外れる
 //  KD-9     家を地図で見る（goTo）では決まりをかけない／区域カードの地図に入り直すと、またかかる
 //  KD-10    ふつうに地図を開いたときは、今までどおり押した区域がえらばれる（もらえる区域は、くわしい情報の画面が出る）
-//  KD-11    区域係が、自分の区域でない区域を開いたときはかけない
+//  KD-11    自分の区域でない区域を見るだけで開いたとき（区域係・もらう前の区域）はかけない。自分の区域なら係でもかける
 //  KD-12    画面のエラーがない
+//  KD-13    係の設定「ほかの区域を押せない」がオフ（ほかの人の区域も押せる）でも、区域カードから入ったら、ほかの人の区域はえらばれない
+//  KD-14    家の点に当たらなかったタップ（terrTapAt）でも、ほかの区域はえらばれない
+//  KD-15    おすすめが2つの区域をまたぐとき：どちらを押してもおすすめの表示のまま・ほかの区域はえらばれない
+//  KD-16    留守宅カードが終わったら、決まりは外れ、押してえらべる（押しても何も起きなくならない）
+//  KD-17    区域を返したら（自分の区域でなくなったら）、決まりは外れる
+//  KD-18    もらう前の区域を見るだけで開いたときは、今までどおり、となりの区域を押してえらべる
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
 const CFG = "window.KUIKI_CONFIG={apiUrl:'',lang:'ja',homeView:[26.18,127.68],homeZoom:16,ageData:true};";
@@ -61,7 +67,7 @@ async function run(vp, tag, touch) {
     if (touch) await pg.touchscreen.tap(p.x, p.y); else await pg.mouse.click(p.x, p.y);
     await pg.waitForTimeout(500); return true;
   };
-  const st = () => pg.evaluate(() => ({ sel: selTerrId(), card: focusCard, lock: mapLock ? [...mapLock] : null, kf: ($('#terrJump') || {}).value }));
+  const st = () => pg.evaluate(() => ({ sel: selTerrId(), card: focusCard, lock: typeof mapLock !== 'undefined' && mapLock ? [...mapLock] : null, kf: ($('#terrJump') || {}).value }));
   const reset = () => pg.evaluate(() => { try { closeSheet(); } catch (e) { /* なにもしない */ } });
   const sheetShown = () => pg.evaluate(() => document.body.classList.contains('sheet-open'));
 
@@ -148,7 +154,56 @@ async function run(vp, tag, touch) {
   {
     await reset();
     const s = await pg.evaluate(id => { const r0 = me().role; me().role = 'admin'; openTerr(id); const l = mapLock; openTerr(D().territories.find(t => t.holder === me().id).id); const l2 = mapLock ? [...mapLock] : null; me().role = r0; return { l, l2 }; }, ids.other);
-    ok(s.l === null && s.l2 && s.l2.length === 1, `KD-11 [${tag}] 係が自分の区域でない区域を開いたときはかけない（自分の区域ならかける）`, s);
+    const s3 = await pg.evaluate(id => { openTerr(id); return mapLock; }, ids.free);
+    ok(s.l === null && s.l2 && s.l2.length === 1 && s3 === null, `KD-11 [${tag}] 見るだけで開いたときはかけない（係・もらう前の区域）。自分の区域なら係でもかける`, { s, s3 });
+    await pg.evaluate(() => selectTerr(null));
+  }
+  // KD-13：係の設定で、ほかの人の区域も押せるようにしているとき
+  {
+    await reset(); await pg.evaluate(() => { D().settings.lockOthers = 0; selectTerr(null); renderTerrs(); });
+    await tap(ids.other); const s0 = await st(); // 決まりがないときは、ほかの人の区域もえらべる（前提）
+    await pg.evaluate(() => selectTerr(null));
+    await pg.evaluate(id => openTerr(id), ids.mine); await pg.waitForTimeout(700);
+    const tapped = await tap(ids.other); const s1 = await st();
+    ok(s0.sel === ids.other && tapped && s1.sel === ids.mine, `KD-13 [${tag}] ほかの人の区域も押せる設定でも、区域カードから入ったら、ほかの人の区域はえらばれない`, { s0, s1 });
+    // KD-14：家の点に当たらなかったタップ（terrTapAt）を、直接呼ぶ
+    const s2 = await pg.evaluate(id => { const t = terrById(id), c = L.latLngBounds(t.polygon).getCenter(); let p = c; if (!inPoly(c.lat, c.lng, t.polygon)) { const v = t.polygon[0]; p = L.latLng(v[0], v[1]); } const r = terrTapAt({ latlng: p }); return { r, sel: selTerrId() }; }, ids.other);
+    ok(s2.r === true && s2.sel === ids.mine, `KD-14 [${tag}] 家の点に当たらなかったタップでも、ほかの区域はえらばれない`, s2);
+    // KD-15：おすすめが2つの区域（自分の区域と、ほかの人の区域）をまたぐ
+    await reset();
+    await pg.evaluate(([a, b]) => { const ka = D().houses.filter(h => h.terrId === a).slice(0, 2), kb = D().houses.filter(h => h.terrId === b).slice(0, 2); KGReco.openKF({ keys: [...ka, ...kb].map(h => K(h.id, '')) }); }, [ids.mine, ids.other]);
+    await pg.waitForTimeout(900);
+    const r15 = [];
+    for (const k of ['mine', 'other', 'free']) { await tap(ids[k]); r15.push(await st()); }
+    ok(r15.every(x => x.kf === '__kf' && x.lock && x.lock.length === 2), `KD-15 [${tag}] おすすめが2つの区域をまたぐとき：どちらを押しても、ほかを押しても、おすすめの表示のまま`, r15);
+    await pg.evaluate(() => { const b = $('#kfClose'); if (b) b.click(); selectTerr(null); D().settings.lockOthers = 1; renderTerrs(); });
+  }
+  // KD-16：留守宅カードが終わったら、決まりは外れる
+  {
+    await reset();
+    await pg.evaluate(tid => {
+      const keys = D().houses.filter(h => h.terrId === tid).slice(0, 4).map(h => K(h.id, ''));
+      D().awayCards.push({ id: 'kdcard2', terrId: tid, slot: 'am', by: me().id, at: new Date().toISOString(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), keys, rl: awayRule(), all: 1 });
+      openAwayCard('kdcard2');
+    }, ids.free); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { const c = D().awayCards.find(x => x.id === 'kdcard2'); c.endedAt = new Date().toISOString(); renderTerrs(); renderHouses(); renderCardBar(); });
+    await tap(ids.mine); const s1 = await st();
+    ok(s1.sel === ids.mine, `KD-16 [${tag}] 留守宅カードが終わったら、押した区域がえらばれる（何も起きなくならない）`, s1);
+    await pg.evaluate(() => { D().awayCards = D().awayCards.filter(c => c.id !== 'kdcard2'); selectTerr(null); });
+  }
+  // KD-17：区域を返したら（自分の区域でなくなったら）、決まりは外れる
+  {
+    await reset(); await pg.evaluate(id => openTerr(id), ids.mine); await pg.waitForTimeout(600);
+    await pg.evaluate(id => { const t = terrById(id); window.__kdH = t.holder; t.holder = null; t.lentAt = null; t.free = true; renderTerrs(); }, ids.mine);
+    await tap(ids.free); const s1 = await st();
+    ok(s1.sel === ids.free && s1.lock === null, `KD-17 [${tag}] 区域を返したら、となりの区域を押してえらべる`, s1);
+    await pg.evaluate(id => { const t = terrById(id); t.holder = window.__kdH; t.free = false; t.lentAt = new Date().toISOString(); selectTerr(null); renderTerrs(); }, ids.mine);
+  }
+  // KD-18：もらう前の区域を見るだけで開いたとき
+  {
+    await reset(); await pg.evaluate(id => openTerr(id), ids.free); await pg.waitForTimeout(700); await reset();
+    await tap(ids.mine); const s1 = await st();
+    ok(s1.sel === ids.mine, `KD-18 [${tag}] もらう前の区域を見るだけで開いたときは、となりの区域を押してえらべる（今までどおり）`, s1);
     await pg.evaluate(() => selectTerr(null));
   }
   ok(!errs.length, `KD-12 [${tag}] 画面のエラーがない`, errs);
