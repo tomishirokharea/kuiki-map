@@ -396,6 +396,7 @@
   function simpleHome() {
     const view = document.getElementById('view-home'), cal = document.getElementById('homeCal');
     if (!view || view.hidden || !cal) return;
+    if (typeof calSkipped !== 'undefined' && calSkipped) return; // 奉仕時間を打っている途中（app.js が描き直しをとばした）：中身はそのまま
     const calInner = cal.innerHTML; // 今のカレンダー（「カレンダーで見る」を押したときだけ出す）
     const now = new Date(), today = ymd(now), until = new Date(); until.setDate(until.getDate() + 14);
     const last = ymd(until), hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;

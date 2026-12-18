@@ -15280,13 +15280,6 @@ function openSchedActions(s, back) {
 }
 const schedLine = s => `${s.time ? `${s.time}${s.end ? '〜' + s.end : ''}` : '時間未定'}　${esc(s.place || '場所未定')}`;
 const pad2 = n => String(n).padStart(2, '0');
-function schedListHtml() {
-  const today = ymd(new Date()), until = new Date(); until.setDate(until.getDate() + 60);
-  const list = D().schedules.filter(s => s.date >= today && s.date <= ymd(until) && (!s.group || s.group === myGroup() || isAdmin()))
-    .sort((a, b) => (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1);
-  if (!list.length) return '<div class="empty">これから60日の、奉仕の集まりの予定はありません。</div>';
-  return swipeHint(list) + list.map(s => schedRow(s, true)).join('');
-}
 /* この日の奉仕時間：「時間」「分」の欄（数字を押すと直接入れられる）。−／＋は15分ずつ。1日は24時間まで（2026.13.86） */
 const DAY_MAX_MIN = 24 * 60;
 const dminUnits = () => (window.KI && KI.lang && KI.lang !== 'ja' ? ['h', 'min'] : ['時間', '分']);
@@ -15304,6 +15297,7 @@ function dminHtml(min) {
    ・予定を入れる入口は、下の「この日に予定を入れる」と、日の長押しの2つだけ（どちらも同じ画面へ）。
      集まりを入れられる人（区域係・監督・司会者）は、はじめに「自分だけの予定／奉仕の集まり」をえらぶ */
 let calSel = null; // えらんでいる日（はじめは今日）
+let calSkipped = false, calStale = false; // 時間を打っている途中で、カレンダーの描き直しをとばした（kantan.js も見る）／あとで描き直す
 let calMinDraft = null; // その日の奉仕時間の、保存する前の値 { date, min, base }（同期で描き直しても残す）。base＝下書きを作ったときに保存してあった値
 /* 下書きの値（なければ null）。保存した値が下書きを作ったあとに変わったら（タイマーの「奉仕終了」・今日のダイヤル・ほかの端末からの同期）、下書きは捨てて保存した値を出す */
 function calDraftMin(o, date) {
@@ -15317,16 +15311,24 @@ function calSetDraft(date, min) {
   calMinDraft = date && min !== base ? { date, min, base } : null;
 }
 /* 日・月を変える前に：時間の欄を打っている途中なら欄を離れ（打った数字を下書きに）、下書きがあれば保存する（だまって捨てない） */
-function calLeave(nextDate) {
+function calLeave(nextDate, quiet) {
   const a = document.activeElement;
   if (a && (a.id === 'dMinH' || a.id === 'dMinM') && a.closest('#kcDay')) a.blur();
-  if (!calMinDraft || calMinDraft.date === nextDate) return;
-  const d = calMinDraft.date, x = myData(), min = calDraftMin(x, d);
+  if (!calMinDraft || calMinDraft.date === nextDate) return null;
+  const d = calMinDraft.date, x = myData(), min = calDraftMin(x, d), prev = x.log[d] || 0;
   calMinDraft = null;
-  if (min == null) return;
+  if (min == null) return null;
   if (min) x.log[d] = min; else delete x.log[d];
   mySave(x);
-  toast(`${fmtYmd(d)}の奉仕時間を保存しました（${min ? fmtMin(min) : '0分'}）`);
+  const sv = { d, min, prev };
+  if (!quiet) calSavedToast(sv);
+  return sv;
+}
+/* 自動で保存した知らせ：「取り消す」で前の時間にもどす（うっかり＋を押したまま、ほかの日を押したとき） */
+function calSavedToast(sv, before) {
+  toast(`${before ? before + '　' : ''}${fmtYmd(sv.d)}の奉仕時間を保存しました（${sv.min ? fmtMin(sv.min) : '0分'}）`, () => {
+    const x = myData(); if (sv.prev) x.log[sv.d] = sv.prev; else delete x.log[sv.d]; mySave(x); renderHome();
+  });
 }
 /* 下の欄が今日なら、保存した値を欄に出しなおす（今日のダイヤルで入れたとき）。下書きがあるときや、打っている途中は変えない */
 function calDayMinSync() {
@@ -15404,7 +15406,7 @@ function dayPanelHtml(o, date) {
   const rows = items.map(it => {
     if (it.s) {
       const s = it.s, c = schedColor(s.group);
-      const body = `<article class="kc-row${canEditSched(s) ? ' swipe-body' : ''}" data-sopen="${esc(s.id)}" role="button" tabindex="0" aria-label="${esc((s.time ? hm0(s.time) + ' ' : '') + (s.place || '場所未定'))}の集まり。押すと操作が出ます">
+      const body = `<article class="kc-row${canEditSched(s) ? ' swipe-body' : ''}" data-sopen="${esc(s.id)}" role="button" tabindex="0" aria-label="${esc(jaUi() ? `${(s.time ? hm0(s.time) + ' ' : '') + (s.place || '場所未定')}の集まり。押すと操作が出ます` : `${Tr('集まり')}: ${s.time ? hm0(s.time) + ' ' : ''}${s.place || Tr('場所未定')}`)}">
         ${tm(s.time, s.end, '時間未定')}<span class="kc-bar" style="background:${c}"></span>
         <span class="kc-tt">${esc(s.place || '場所未定')}<span class="kc-sub"><span class="kc-tag" style="background:${c}">${esc(schedGroupName(s.group))}</span>${schedHost(s) ? `<span>司会：</span><span data-notr>${esc(schedHost(s))}</span>　` : ''}${esc(s.note || '')}</span></span>
         <span class="chev" aria-hidden="true">›</span></article>`;
@@ -15445,7 +15447,12 @@ function bindDayMin() {
   home.addEventListener('input', e => { if (inMin(e.target)) readIn(); });
   home.addEventListener('focusin', e => { if (!inMin(e.target)) return; fresh = e.target; setTimeout(() => { if (fresh === e.target) pickAll(e.target); }, 0); });
   home.addEventListener('mouseup', e => { if (inMin(e.target) && fresh === e.target) { e.preventDefault(); fresh = null; pickAll(e.target); } });
-  home.addEventListener('focusout', e => { if (inMin(e.target)) { fresh = null; show(readIn()); } }); // 「90分」は「1時間30分」に直して見せる
+  home.addEventListener('focusout', e => {
+    if (!inMin(e.target)) return;
+    fresh = null; show(readIn()); // 「90分」は「1時間30分」に直して見せる
+    // 打っている途中にとばした描き直しは、少し待ってから（すぐだと、押そうとしている＋や保存のボタンが入れかわる）
+    if (calStale) setTimeout(() => { const a = document.activeElement; if (calStale && !(a && (a.id === 'dMinH' || a.id === 'dMinM'))) renderHome(); }, 450);
+  });
   home.addEventListener('keydown', e => { if (inMin(e.target) && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
   home.addEventListener('click', e => {
     if (inMin(e.target) && fresh === e.target) { fresh = null; pickAll(e.target); return; }
@@ -15486,8 +15493,9 @@ function openDay(date) { closeSheet(); if (calMinDraft && calMinDraft.date === d
 /* 予定を入れる入口（下のボタン・日の長押し） */
 function openAddFor(date) {
   if (!isYmd(date)) return;
+  const sv = calLeave(date, true); // ほかの日の入れかけの時間は保存（知らせは画面を開いたあとに出す。開くと前の知らせが消えるため）
   calSel = date;
-  if (!canAddSched()) { openEventForm(date); return; }
+  if (!canAddSched()) { openEventForm(date); if (sv) calSavedToast(sv); return; }
   setSheet(headHtml(null, 'どんな予定を入れますか', esc(fmtYmd(date))) + `
     <div class="kc-pick">
       <button type="button" id="kcPickMine"><span class="kc-pic" style="background:var(--met)" aria-hidden="true" data-notr>${jaUi() ? '私' : 'M'}</span><span>自分だけの予定<small>このスマホの中だけ。ほかの人には見えません</small></span><span class="chev" aria-hidden="true">›</span></button>
@@ -15496,6 +15504,7 @@ function openAddFor(date) {
   const again = () => openAddFor(date); // 「もどる」で、この えらぶ画面へ
   $('#kcPickMine').onclick = () => openEventForm(date, again);
   $('#kcPickSched').onclick = () => openSchedForm(null, date, null, null, again);
+  if (sv) calSavedToast(sv);
 }
 /* 自分の予定を入れる（集まりの予定の画面と同じ作り：いつ・なにをする・下にまとめと もどる／保存する） */
 function openEventForm(date, cancel) {
@@ -15540,9 +15549,10 @@ function openEventForm(date, cancel) {
       $('#evTitle').setAttribute('aria-invalid', 'true'); $('#evTitle').setAttribute('aria-describedby', 'evTitleErr'); $('#evTitleErr').hidden = false; $('#evTitle').focus();
       return;
     }
+    const sv = calLeave(dt, true);
     const x = myData(); x.events.push({ id: uid(), date: dt, time: $('#evTime').value || '', title }); mySave(x);
     closeSheet(); selectDay(dt, { noScroll: true });
-    toast('自分の予定を入れました');
+    if (sv) calSavedToast(sv, '自分の予定を入れました。'); else toast('自分の予定を入れました');
   };
 }
 /* 自分の予定を押したとき：Googleカレンダーに入れる・地図をひらく（おすすめから入れた予定）・消す */
@@ -15579,7 +15589,7 @@ function bindCalLongPress() {
       const day = c.dataset.day; stopLp(); calLpAt = Date.now();
       fired = true; uneat(); document.addEventListener('click', eat, true); eatT = setTimeout(uneat, 5000);
       if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* 何もしない */ } }
-      selectDay(day, { noScroll: true }); openAddFor(day);
+      const sv = calLeave(day, true); selectDay(day, { noScroll: true }); openAddFor(day); if (sv) calSavedToast(sv);
     }, 500);
   });
   home.addEventListener('pointermove', e => { if (cell && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stopLp(); });
@@ -15915,8 +15925,10 @@ function renderHome() {
   {
     const hc = $('#homeCal'), fa = document.activeElement;
     const inHc = fa && hc && fa !== document.body && hc.contains(fa);
-    if (inHc && (fa.id === 'dMinH' || fa.id === 'dMinM')) { /* 打っている途中（同期など）：キーボードが閉じないよう、ここは描き直さない */ }
+    calSkipped = false;
+    if (inHc && (fa.id === 'dMinH' || fa.id === 'dMinM')) { calSkipped = calStale = true; /* 打っている途中（同期など）：キーボードが閉じないよう、ここは描き直さない。欄を離れたら描き直す */ }
     else {
+      calStale = false;
       const sel = !inHc ? '' : fa.dataset.day ? `[data-day="${fa.dataset.day}"]` : fa.id ? '#' + fa.id : fa.dataset.cm ? `[data-cm="${fa.dataset.cm}"]` : fa.hasAttribute('data-cmtoday') ? '[data-cmtoday]' : '';
       hc.innerHTML = calHtml(o);
       if (sel) { const el = hc.querySelector(sel); if (el) el.focus({ preventScroll: true }); }

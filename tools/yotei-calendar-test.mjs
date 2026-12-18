@@ -223,6 +223,20 @@ for (const role of ['lead', 'ov', 'admin']) {
   await pg.evaluate(() => closeSheet());
   await as(pg, 'pub');
   ok(await pg.evaluate(() => !document.querySelector('#kcTopAdd')), 'YC-12 かんたん：伝道者には上のボタンは出ない（今までどおり）', await pg.evaluate(() => [isSimple(), canAddSched(), me().role, me().leader, me().overseer]));
+  // YC-27 かんたん：時間を打っている途中に描き直しても、上の中身が2つにならず、欄から外れない。離れたら描き直す
+  await pg.evaluate(() => { if (!document.querySelector('#kcDay')) document.querySelector('#kCalBtn').click(); });
+  await pg.click('.kc-d[data-day="2026-12-18"]'); await wait(300);
+  await pg.focus('#dMinH'); await wait(80); await pg.keyboard.type('2');
+  await pg.evaluate(() => { D().schedules.push({ id: 'tLate', date: '2026-12-18', time: '18:00', group: '', place: '遅い集まり', by: 'x', at: '' }); renderHome(); });
+  ok(await pg.evaluate(() => document.querySelectorAll('#homeCal .khome').length === 1 && document.querySelectorAll('#kCalBtn').length === 1 && document.activeElement.id === 'dMinH'), 'YC-27 かんたん：打っている途中の描き直しで、上が2つにならず欄から外れない', await pg.evaluate(() => [document.querySelectorAll('#homeCal .khome').length, document.activeElement.id]));
+  await pg.evaluate(() => document.activeElement.blur()); await wait(700);
+  ok(await pg.evaluate(() => /遅い集まり/.test(document.querySelector('#kcDay').textContent) && document.querySelectorAll('#homeCal .khome').length === 1), 'YC-27 かんたん：欄を離れると、とばした描き直しをする（入れかけの時間は残る）', await pg.evaluate(() => [document.querySelector('#dMinH').value, calMinDraft]));
+  ok(await pg.evaluate(() => document.querySelector('#dMinH').value === '2'), 'YC-27 かんたん：描き直しても入れかけの時間が残る', await pg.evaluate(() => document.querySelector('#dMinH').value));
+  // YC-28 ほかの日を押して自動で保存したら「取り消す」で前にもどせる
+  await pg.click('.kc-d[data-day="2026-12-17"]'); await wait(300);
+  ok(await pg.evaluate(() => myData().log['2026-12-18'] === 120 && !!document.querySelector('#toast .tact')), 'YC-28 自動で保存した知らせに「取り消す」', await pg.evaluate(() => [myData().log['2026-12-18'], document.querySelector('#toast').textContent]));
+  await pg.click('#toast .tact'); await wait(200);
+  ok(await pg.evaluate(() => myData().log['2026-12-18'] === undefined), 'YC-28 「取り消す」で前の時間（なし）にもどる', await pg.evaluate(() => myData().log['2026-12-18']));
   ok(!pg.errs.length, 'YC-15 かんたん：画面のエラーがない', pg.errs);
   await pg.context().close();
 }
@@ -281,7 +295,7 @@ for (const role of ['lead', 'ov', 'admin']) {
   ok(await pg.evaluate(() => myData().log['2026-12-19'] === 90), 'YC-17 そのあと保存しても、ほかで入れた時間は消えない', await pg.evaluate(() => myData().log['2026-12-19']));
 
   // YC-21 描き直しても、打っている欄・押した日から目印（フォーカス）が外れない
-  await pg.focus('#dMinH'); await pg.keyboard.type('2');
+  await pg.focus('#dMinH'); await wait(80); await pg.keyboard.type('2');
   await pg.evaluate(() => renderHome()); // 同期のあとの描き直し
   ok(await pg.evaluate(() => document.activeElement && document.activeElement.id === 'dMinH'), 'YC-21 打っている途中に描き直しても、欄から外れない（キーボードが閉じない）', await pg.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.tagName)));
   await pg.evaluate(() => document.activeElement.blur());
