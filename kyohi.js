@@ -1701,5 +1701,6 @@
   window.dncPickHouse = dncPickHouse;
   window.dncPickClick = dncPickClick;
   window.dncPickEnd = dncPickEnd;
+  window.dncPicking = () => !!pick; // 拒否の場所を地図でえらんでいる間（app.js の「現在地を追いかける」が地図を動かさないように）
   if (typeof currentView !== 'undefined' && currentView === 'map' && typeof map !== 'undefined' && map) renderDncPins();
 })();
