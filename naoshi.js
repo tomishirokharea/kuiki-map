@@ -50,6 +50,17 @@
   .fixrow{display:flex;align-items:center;gap:10px;border-bottom:1px solid #E1E5EA;padding:10px 2px}
   .fixrow .ft{flex:1;line-height:1.4}
   .fixrow .ft small{display:block;color:#5E6E77}
+  .fixrow button.ft{border:0;background:none;font:inherit;color:inherit;text-align:left;padding:4px 0;min-height:52px;cursor:pointer}
+  .fixrow .ft .fxgo{display:inline-flex;align-items:center;gap:3px;color:var(--brand,#17324D);font-weight:700;margin-top:2px}
+  .fixrow .ft .fxgo svg{width:16px;height:16px}
+  .fixrow.fxsel{background:#FFF4E0}
+  body.simple .fixrow .ft .fxgo{font-size:17px}
+  #fixBar .fxwhat{font-size:17px}
+  #fixBar .legendhead{margin-bottom:2px}
+  #fixBar .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  #fixBar .row .btn{flex:1}
+  body.simple #fixBar .btn.small{min-height:52px;font-size:18px}
+  #view-map.fixing #cardBar,#view-map.fixing #nextPanel{display:none!important}
   .fixacts .btn{margin-top:10px}
   .dupx{display:grid;gap:8px;margin:10px 0}
   .dupx.ud{grid-template-columns:1fr}
@@ -142,7 +153,7 @@
   }
 
   /* 直す画面 */
-  function openFixVisit(v, back) {
+  function openFixVisit(v, back, done) { // done：直したあと（なければ back）
     if (!canFixVisit(v)) { toast(denyMsg(v)); return; }
     const mine = v.by === me().id;
     setSheet(headHtml(null, '記録を直す', `${isToday(v.at) ? '今日 ' + hhmmV(v) : hjBand(v) ? fmtWhenV(v) : fmtDate(v.at) + ' ' + hhmm(v.at)}　${RESULT_LABEL[v.result]}`) + `
@@ -158,7 +169,7 @@
     $$('[data-fx]', $('#sheet')).forEach(b => b.onclick = async () => {
       const a = b.dataset.fx;
       if (a === 'cancel' && !await ask(`${isToday(v.at) ? hhmmV(v) : fmtWhenV(v)}の「${RESULT_LABEL[v.result]}」の記録を取り消します。よろしいですか？`)) return;
-      doFix(v, a, back || closeSheet);
+      doFix(v, a, done || back || closeSheet);
     });
     $('#fxBack').onclick = () => (back ? back() : closeSheet());
   }
@@ -171,7 +182,8 @@
     const list = D().visits.filter(v => v.at >= since && isToday(v.at) && (scope.tid
       ? (() => { const h = houseById(v.houseId); return h && h.terrId === scope.tid; })()
       : v.by === me().id)).sort((a, b) => (a.at < b.at ? 1 : -1));
-    const rows = list.map(v => `<div class="fixrow"><div class="ft"><b>${hhmmV(v)}　${RESULT_LABEL[v.result]}</b><small>${placeOf(v)}</small></div>
+    // 行を押すと、その家を地図に目印（四すみの枠）で出す。記録が多くても、どの家か分かるように（2026-12-18 R A さんの声）
+    const rows = list.map(v => `<div class="fixrow${fixSel === v.id ? ' fxsel' : ''}"><button type="button" class="ft" data-fxmap="${esc(v.id)}"><b>${hhmmV(v)}　${RESULT_LABEL[v.result]}</b><small>${placeOf(v)}</small><small class="fxgo">${typeof MAP_ICON === 'string' ? MAP_ICON : ''}地図で見る</small></button>
       ${canFixVisit(v) ? `<button class="btn small" data-fxv="${esc(v.id)}">直す</button>` : '<small class="muted">係が直します</small>'}</div>`).join('');
     setSheet(headHtml(t, scope.tid ? '今日の記録を直す' : '今日の記録', scope.tid ? `区域${t ? esc(t.no) : ''}　${list.length}件（名前は出ません）` : `${list.length}件`) +
       (rows || '<p class="muted">今日の記録はまだありません。</p>') +
@@ -180,8 +192,109 @@
       const v = D().visits.find(x => x.id === b.dataset.fxv);
       if (v) openFixVisit(v, () => openFixList(scope));
     });
+    $$('[data-fxmap]', $('#sheet')).forEach(b => b.onclick = () => {
+      const v = D().visits.find(x => x.id === b.dataset.fxmap);
+      if (v) showFixOnMap(v, scope); else { toast('この記録は、もう取り消されています'); openFixList(scope); }
+    });
+    if (fixSel) { const r = $('#sheet .fixrow.fxsel'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); }
   }
   window.openFixList = openFixList;
+
+  /* 一覧の記録を地図で見る（2026-12-18 R A さんの声：記録が多いと、どれがどの家か分からない）
+     ・その家まで地図が飛び、四すみの枠（「地図で見る」と同じ目印）と「10:12　留守」の札を出す。目印は、この表示のあいだ消えない
+     ・下の案内（#fixBar）：記録・場所と［直す］［一覧にもどる］［閉じる］。札を押しても直す画面が開く
+     ・一覧にもどる：一覧を開いた画面にもどり、見ていた行に色を付ける。直したあとも一覧にもどる
+     ・えらんでいる区域・留守宅カードなど、地図の状態は変えない（地図を離れる・閉じるで目印と案内を消す） */
+  let fixMap = null, fixMarker = null, fixSel = null;
+  function fixBarEl() {
+    let bar = document.getElementById('fixBar');
+    if (!bar) {
+      const vm = document.getElementById('view-map'); if (!vm) return null;
+      bar = document.createElement('div');
+      bar.className = 'cardbar'; bar.id = 'fixBar'; bar.hidden = true;
+      bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', '直す記録');
+      vm.appendChild(bar);
+    }
+    return bar;
+  }
+  function endFixMap() {
+    if (fixMarker && typeof map !== 'undefined' && map) map.removeLayer(fixMarker);
+    fixMarker = null;
+    if (fixMap && target && target.fix) clearTarget();
+    fixMap = null;
+    const bar = document.getElementById('fixBar'); if (bar) { bar.hidden = true; bar.innerHTML = ''; }
+    const vm = document.getElementById('view-map'); if (vm) vm.classList.remove('fixing');
+  }
+  function backToList() {
+    const f = fixMap; if (!f) return;
+    endFixMap();
+    if (f.from && f.from !== 'map' && currentView !== f.from) showView(f.from);
+    openFixList(f.scope);
+  }
+  const curFix = () => (fixMap ? D().visits.find(x => x.id === fixMap.id) : null);
+  function fixFromMap() {
+    const v = curFix();
+    if (!v) { toast('この記録は、もう取り消されています'); backToList(); return; }
+    if (!canFixVisit(v)) { toast(denyMsg(v)); return; }
+    openFixVisit(v, closeSheet, backToList); // もどる：地図（目印のまま）／直したら：一覧へ
+  }
+  function drawFixMarker(v, h) {
+    if (fixMarker) map.removeLayer(fixMarker);
+    fixMarker = L.marker([h.lat, h.lng], {
+      icon: L.divIcon({ className: '', iconSize: [0, 0],
+        html: `<div class="tgt"><div class="rt"><span></span><span></span><span></span><span></span></div><div class="ring"></div><b>${hhmmV(v)}　${RESULT_LABEL[v.result]}</b></div>` }),
+      interactive: true, keyboard: false, zIndexOffset: 3000
+    }).addTo(map);
+    fixMarker.on('click', fixFromMap);
+  }
+  function renderFixBar(v) {
+    const bar = fixBarEl(); if (!bar) return;
+    const fx = canFixVisit(v);
+    bar.innerHTML = `<div class="legendhead"><b class="fxwhat">${isToday(v.at) ? '今日 ' + hhmmV(v) : fmtWhenV(v)}　${RESULT_LABEL[v.result]}</b><button type="button" class="foldbtn" id="fxbClose">閉じる</button></div>
+      <p>${placeOf(v)}</p>
+      ${fx ? '' : '<p class="muted">この記録は、区域係が直します</p>'}
+      <div class="row">${fx ? '<button type="button" class="btn small primary" id="fxbFix">直す</button>' : ''}<button type="button" class="btn small" id="fxbList">一覧にもどる</button></div>`;
+    bar.hidden = false;
+    const fb = $('#fxbFix'); if (fb) fb.onclick = fixFromMap;
+    $('#fxbList').onclick = backToList;
+    $('#fxbClose').onclick = endFixMap;
+  }
+  function showFixOnMap(v, scope) {
+    const h = houseById(v.houseId);
+    if (!h || !isFinite(h.lat) || !isFinite(h.lng)) { toast('この家は、地図に場所がありません'); return; }
+    const from = currentView === 'map' && fixMap ? fixMap.from : currentView;
+    endFixMap();
+    closeSheet();
+    fixSel = v.id;
+    if (currentView !== 'map') showView('map');
+    fixMap = { id: v.id, scope, from };
+    // その家は、ほかの区域でもタップして記録を見られるようにする（goTo と同じ。区域のえらび方・決まりは変えない）
+    clearTarget(); target = { hid: h.id, unit: v.unit || '', fix: true };
+    const vm = document.getElementById('view-map'); if (vm) vm.classList.add('fixing');
+    renderFixBar(v);
+    setTimeout(() => {
+      if (!fixMap || fixMap.id !== v.id) return;
+      map.invalidateSize();
+      if (typeof stopFollowJump === 'function') stopFollowJump();
+      const bar = document.getElementById('fixBar');
+      const bottom = bar && !bar.hidden ? bar.offsetHeight + 30 : 0;
+      // 下の案内に隠れないよう、家を少し上に出す
+      const z = Math.max(map.getZoom(), 19);
+      const c = map.unproject(map.project([h.lat, h.lng], z).add([0, bottom / 2]), z);
+      let shown = false;
+      const show = () => { if (shown || !fixMap || fixMap.id !== v.id) return; shown = true; renderHouses(); drawFixMarker(v, h); };
+      map.once('moveend', show);
+      map.flyTo(c, z, { duration: 0.8 });
+      setTimeout(show, 1300); // 同じ場所のときなど、動かなかった場合
+    }, 80);
+  }
+  window.showFixOnMap = showFixOnMap;
+  // 地図を離れたら、目印と案内を消す
+  const _showView = window.showView;
+  if (typeof _showView === 'function') window.showView = function (name) {
+    if (name !== 'map' && fixMap) endFixMap();
+    return _showView.apply(this, arguments);
+  };
 
   document.addEventListener('click', e => {
     const x = e.target.closest && e.target.closest('[data-fixday],[data-fixmine]');
