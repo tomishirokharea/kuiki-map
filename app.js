@@ -16072,7 +16072,7 @@ let pickPlace = null; // 区域マップの地図で場所をえらんでいる�
 let schedFitFn = null; // 集まりの予定の画面：画面の大きさが変わったときの合わせ（開き直しても1つだけ）
 /* 全体の集まりの司会者の候補：監督・司会者（グループのある人）の名前（あいうえお順） */
 const schedHostCands = () => D().users.filter(u => !u.inactive && u.group && (u.overseer || u.leader)).sort(byKana).map(u => u.name);
-/* 集まりの予定・自分の予定の入力画面（.sf-*）で使う印・日にち時刻の板・上下の固定と「いつ…」の印（2026.13.220 で openSchedForm から外に出した。中身は同じ） */
+/* 集まりの予定・自分の予定の入力画面（.sf-*）で使う印・日にち時刻の板・上下の固定と「いつ…」の印（2026.13.221 で openSchedForm から外に出した。中身は同じ） */
 const SF_SV = p => `<svg class="sf-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const SF_IC = {
   cal: SF_SV('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
