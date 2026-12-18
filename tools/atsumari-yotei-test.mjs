@@ -13,6 +13,8 @@
 //  AY-8   グループが多い会衆（10より多い）では、プルダウンで選ぶ（値は同じ）
 //  AY-9   ほかの画面（下から出る画面）に、この画面の見た目が残らない
 //  AY-10  画面のエラーがない
+//  AY-12  グループのえらぶ板は、矢印キーでえらびが動き、Tab で止まるのはえらんでいる1つだけ
+//  AY-13  上下の固定部分は、画面の高さの4割まで（文字を大きくしても・横向きでも、入力する場所が残る）。開き直してもスクロールを聞く処理は1つ
 //  AY-11  直すときも、地図でえらんだ場所を「外す」で外せる（前は外れなかった・2026.13.218 で直した）／えらび直すと新しい場所になる
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -209,12 +211,12 @@ ok(!R.errs.length, 'AY-10 動きの試験で画面のエラーがない', R.errs
 const layout = async (vp, touch, z, label) => {
   const pg = await newPage(vp, touch);
   for (const [role, mode] of [['admin', 'new'], ['admin', 'rep'], ['ov', 'edit'], ['lead', 'new']]) {
+    await pg.evaluate(z => { document.documentElement.style.setProperty('--z', z); }, String(z)); // 文字の大きさは、開く前に決まっている
     if (mode === 'edit') {
       const sid = await pg.evaluate(() => { const s = { id: 'sL', date: '2027-02-01', time: '09:30', end: '11:00', place: 'P', note: 'n', group: '', host: 'h', mapUrl: '', loc: [26.18, 127.68], by: me().id, at: '' }; D().schedules.push(s); return s.id; });
       await open(pg, role, sid);
     } else await open(pg, role);
     if (mode === 'rep') await click(pg, '[data-rep="7"]');
-    await pg.evaluate(z => { document.documentElement.style.setProperty('--z', z); }, String(z));
     await pg.waitForTimeout(200);
     const r = await pg.evaluate(() => {
       const s = document.getElementById('sheet');
@@ -231,12 +233,15 @@ const layout = async (vp, touch, z, label) => {
         if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.hit.push([boxes[i].id || boxes[i].className, boxes[j].id || boxes[j].className]);
       }
       const save = document.getElementById('scSave').getBoundingClientRect();
-      out.saveSeen = save.bottom <= innerHeight + 1 && save.top >= 0;
+      out.saveSeen = s.classList.contains('sf-compact2') || (save.bottom <= innerHeight + 1 && save.top >= 0); // 固定をやめた（とても小さい画面）ときは、いちばん下にある
+      const fx = e => (getComputedStyle(e).position === 'sticky' ? e.offsetHeight : 0);
+      out.fixed = (fx(s.querySelector('.sf-top')) + fx(s.querySelector('.sf-foot'))) / s.clientHeight;
       return out;
     });
     ok(!r.over.length, `AY-5 ${label} ${role}/${mode} 横にはみ出さない`, r.over);
     ok(!r.hit.length, `AY-5 ${label} ${role}/${mode} 入力欄が重ならない`, r.hit);
     ok(r.saveSeen, `AY-7 ${label} ${role}/${mode} 保存するがスクロールしなくても見える`, r);
+    ok(r.fixed <= 0.4, `AY-13 ${label} ${role}/${mode} 上下の固定部分は4割まで`, r.fixed);
   }
   ok(!pg.errs.length, `AY-10 ${label} 画面のエラーがない`, pg.errs);
   await pg.context().close();
@@ -246,6 +251,8 @@ await layout({ width: 390, height: 844 }, true, 1.3, 'iPhone390・もっと大�
 await layout({ width: 320, height: 568 }, true, 1, 'iPhone320');
 await layout({ width: 320, height: 640 }, true, 1.15, 'iPhone320・大きい');
 await layout({ width: 1280, height: 800 }, false, 1, 'PC');
+await layout({ width: 320, height: 568 }, true, 1.6, 'iPhone320・いちばん大きい');
+await layout({ width: 844, height: 390 }, true, 1.3, '横向き・もっと大きい');
 
 {
   const pg = await newPage();
@@ -291,7 +298,21 @@ await layout({ width: 1280, height: 800 }, false, 1, 'PC');
   await pg.evaluate(() => { const f = pickPlace; pickPlace = null; f({ lat: 26.2, lng: 127.7 }); });
   await click(pg, '#scSave');
   ok(await pg.evaluate(() => JSON.stringify(D().schedules.find(x => x.id === 'sLoc').loc) === '[26.2,127.7]'), 'AY-11 直す画面で地図でえらぶと、その場所で保存される');
-  ok(!pg.errs.length, 'AY-10 AY-11 で画面のエラーがない', pg.errs);
+  // AY-12 矢印キー
+  await open(pg, 'admin');
+  const k0 = await pg.evaluate(() => [...document.querySelectorAll('#sheet [data-g]')].map(b => [b.dataset.g, b.tabIndex, b.getAttribute('aria-checked')]));
+  ok(k0.filter(x => x[1] === 0).length === 1 && k0.find(x => x[1] === 0)[2] === 'true', 'AY-12 Tab で止まるのは、えらんでいる1つだけ', k0);
+  await pg.focus('#sheet [data-g][aria-checked="true"]'); await pg.keyboard.press('ArrowRight');
+  const k1 = await pg.evaluate(() => { const c = document.querySelector('#sheet [data-g][aria-checked="true"]'); return [c.dataset.g, document.activeElement === c, c.tabIndex]; });
+  ok(k1[1] && k1[2] === 0 && k1[0] !== k0.find(x => x[1] === 0)[0], 'AY-12 →キーで次をえらび、フォーカスも動く', k1);
+  await pg.keyboard.press('Home');
+  ok(await pg.evaluate(() => document.querySelector('#sheet [data-g][aria-checked="true"]').dataset.g === '' && !document.getElementById('scHostRow').hidden), 'AY-12 Home で「全体」になり、司会者の欄が出る');
+  // AY-13 開き直してもスクロールを聞く処理は1つ（onscroll）・ほかの画面では外れる
+  await open(pg, 'admin'); await open(pg, 'admin');
+  ok(await pg.evaluate(() => typeof document.getElementById('sheet').onscroll === 'function'), 'AY-13 開いている間はスクロールを聞く');
+  await pg.evaluate(() => { closeSheet(); });
+  ok(await pg.evaluate(() => { const s = document.getElementById('sheet'); return s.onscroll === null && !s.classList.contains('sf-sheet'); }), 'AY-13 閉じたら外れる');
+  ok(!pg.errs.length, 'AY-10 AY-11〜13 で画面のエラーがない', pg.errs);
   await pg.context().close();
 }
 

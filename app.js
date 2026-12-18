@@ -1147,9 +1147,9 @@ async function openHomeGuide() {
     <div class="iconprev"><canvas id="hgPrev" width="180" height="180" aria-label="アイコンの見本"></canvas><p class="hint hint-must">えらばなくても、このまま進めてかまいません。</p></div>
     <div class="iconpick" role="group" aria-label="アイコンの絵">${ICONS.map(v => `<button type="button" data-hicon="${esc(v)}" data-notr aria-pressed="${v === curIc}">${esc(v)}</button>`).join('')}</div>
     <details class="more iconown"${ownIc || curTx ? ' open' : ''}><summary>好きな絵文字や文字を入れる</summary>
-      <label class="field"><span>好きな絵文字</span><input type="text" id="hgIc" maxlength="16" value="${ownIc ? esc(curIc) : ''}" placeholder="例：❤️" autocomplete="off" autocapitalize="off" enterkeyhint="done"></label>
+      <label class="field"><span>好きな絵文字</span><input type="text" id="hgIc" maxlength="16" value="${ownIc ? esc(curIc) : ''}" placeholder="例：❤️" autocomplete="off" autocapitalize="off"></label>
       <p class="hint hint-must">「はーと」「さくら」などと打って変換すると、❤️ や 🌸 などの絵文字が出ます。</p>
-      <label class="field"><span>絵の下に入れる文字（4文字まで・なくてもかまいません）</span><input type="text" id="hgTx" maxlength="12" value="${esc(curTx)}" placeholder="例：りょう" autocomplete="off" enterkeyhint="done"></label>
+      <label class="field"><span>絵の下に入れる文字（4文字まで・なくてもかまいません）</span><input type="text" id="hgTx" maxlength="12" value="${esc(curTx)}" placeholder="例：りょう" autocomplete="off"></label>
     </details>`;
   const NAME_HINT = '<p class="hint hint-must">アイコンの下の名前は、この画面で好きな名前に変えられます。</p>';
   // 文は、スペイン語の辞書で1文ずつ置きかえられるよう、手順ごとに1つの文にする
@@ -3935,7 +3935,7 @@ function setSheet(html) {
   flushSheetSave(true);
   sheetGuard = null;
   const s = $('#sheet');
-  s.classList.remove('asking', 'sf-sheet'); s.onclick = null; // sf-sheet：集まりの予定の画面だけの見た目（2026.13.218）。長押しの質問（bindAskOutside）の暗さと「枠の外」の受け付けは、画面を入れかえるたびに外す（監査 C-1・2026.13.200）
+  s.classList.remove('asking', 'sf-sheet', 'sf-compact', 'sf-compact2'); s.onclick = null; s.onscroll = null; // sf-sheet：集まりの予定の画面だけの見た目（2026.13.218）。長押しの質問（bindAskOutside）の暗さと「枠の外」の受け付けは、画面を入れかえるたびに外す（監査 C-1・2026.13.200）
   document.body.classList.add('sheet-open');
   // ただのお知らせ（取り消すボタンのないもの）は、画面の下のボタンを隠さないように消す
   const tt = $('#toast');
@@ -3969,7 +3969,7 @@ let followOnClose = false; // 設定で「現在地を追いかける」を入�
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
-  { const s = $('#sheet'); s.classList.remove('asking'); s.onclick = null; } // 監査 C-1
+  { const s = $('#sheet'); s.classList.remove('asking', 'sf-sheet', 'sf-compact', 'sf-compact2'); s.onclick = null; s.onscroll = null; } // 監査 C-1・集まりの予定の画面の形も外す（2026.13.218）
   hideWheel();
   qrWatching = false;
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
@@ -15844,6 +15844,7 @@ function coordsFromUrl(u) {
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
 let pickPlace = null; // 区域マップの地図で場所をえらんでいるとき
+let schedFitFn = null; // 集まりの予定の画面：画面の大きさが変わったときの合わせ（開き直しても1つだけ）
 /* 全体の集まりの司会者の候補：監督・司会者（グループのある人）の名前（あいうえお順） */
 const schedHostCands = () => D().users.filter(u => !u.inactive && u.group && (u.overseer || u.leader)).sort(byKana).map(u => u.name);
 function openSchedForm(s, date, back, draft) {
@@ -15874,7 +15875,7 @@ function openSchedForm(s, date, back, draft) {
     info: SV('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/>'),
     trash: SV('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'),
     pinFill: '<svg class="sf-ic" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12zm0-9.2a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z"/></svg>',
-    thumb: '<svg viewBox="0 0 56 56" width="52" height="52" aria-hidden="true"><rect width="56" height="56" fill="#E5EEE7"/><path d="M-4 38L60 18M14 -4l10 64M38 -4L30 60" stroke="#fff" stroke-width="5"/><path d="M6 8h14v12H6zM34 32h14v14H34z" fill="#D5E3DA"/><path d="M28 13c-4.4 0-8 3.4-8 7.8 0 6 8 13.2 8 13.2s8-7.2 8-13.2c0-4.4-3.6-7.8-8-7.8z" fill="#0E7C66"/><circle cx="28" cy="21" r="3" fill="#fff"/></svg>'
+    thumb: '<svg viewBox="0 0 56 56" width="52" height="52" aria-hidden="true"><rect width="56" height="56" fill="#E5EEE7"/><path d="M-4 38L60 18M14 -4l10 64M38 -4L30 60" stroke="#fff" stroke-width="5"/><path d="M6 8h14v12H6zM34 32h14v14H34z" fill="#D5E3DA"/><path d="M28 13c-4.4 0-8 3.4-8 7.8 0 6 8 13.2 8 13.2s8-7.2 8-13.2c0-4.4-3.6-7.8-8-7.8z" fill="currentColor"/><circle cx="28" cy="21" r="3" fill="#fff"/></svg>'
   };
   const OPT = '<span class="sf-opt">なくてもよい</span>';
   const hm = t => (t ? t.replace(/^0(\d)/, '$1') : ''); // 09:30 → 9:30
@@ -15886,14 +15887,15 @@ function openSchedForm(s, date, back, draft) {
   // どのグループの予定か：えらぶ板（押せば決まる・今の値はチェックの印でも分かる）。グループが多い会衆（10以上）は今までのプルダウン
   const gChoices = admin ? [''].concat(groups) : ov ? [myGroup()].concat(!s || s.by === me().id ? [''] : []) : null;
   const gLabel = g => (g ? `${esc(g)}グループ` : '全体');
+  const gSel = gChoices && !gChoices.includes(g0) ? gChoices[0] : g0; // えらべる値にない（消えたグループ）ときは、今までのプルダウンと同じく先頭をえらんだ形にする
   const groupHtml = !gChoices ? `<div class="sf-note">${IC.info}<span>全体の集まりの予定として入れます（全員に届きます）。</span></div>`
     : gChoices.length > 10 ? `<label class="sf-lab" for="scGroup">どのグループの予定か</label><select id="scGroup" class="sf-in">
-      ${gChoices.map(g => `<option value="${esc(g)}"${g === g0 ? ' selected' : ''}>${g ? `${esc(g)}グループ` : '全体（会衆の全員）'}</option>`).join('')}</select>`
-    : `<div class="sf-choices" role="radiogroup" aria-labelledby="scHWho">${gChoices.map(g => `<button type="button" class="sf-choice${g ? '' : ' wide'}" role="radio" aria-checked="${g === g0}" data-g="${esc(g)}">
+      ${gChoices.map(g => `<option value="${esc(g)}"${g === gSel ? ' selected' : ''}>${g ? `${esc(g)}グループ` : '全体（会衆の全員）'}</option>`).join('')}</select>`
+    : `<div class="sf-choices" role="radiogroup" aria-labelledby="scHWho">${gChoices.map(g => `<button type="button" class="sf-choice${g ? '' : ' wide'}" role="radio" aria-checked="${g === gSel}" tabindex="${g === gSel ? 0 : -1}" data-g="${esc(g)}">
         <span class="sf-rd">${IC.check}</span><span>${gLabel(g)}${g ? '' : '<small>会衆の全員</small>'}</span></button>`).join('')}</div>`;
   // 司会者：全体の予定のときだけ。はじめは入れる人の名前（直すときは今の名前）
   const hostHtml = `<div id="scHostRow"${g0 ? ' hidden' : ''}><label class="sf-lab" for="scHost">司会者</label>
-      <input class="sf-in" type="text" id="scHost" maxlength="30" list="scHostList" autocomplete="off" enterkeyhint="next" value="${esc(v('host', s ? '' : me().name))}">
+      <input class="sf-in" type="text" id="scHost" maxlength="30" list="scHostList" autocomplete="off" value="${esc(v('host', s ? '' : me().name))}">
       <datalist id="scHostList">${schedHostCands().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
       <p class="hint" id="scHostHint">${s ? '司会する人の名前です。ほかの人が司会するときは書きかえてください。' : 'はじめは入れた人の名前です。ほかの人が司会するときは書きかえてください。'}</p></div>`;
   // くり返し：しない／毎週／2週ごと、いつまで（はじめはその月の終わり）。新しく入れるときだけ
@@ -15916,18 +15918,18 @@ function openSchedForm(s, date, back, draft) {
         ${tile('scEnd', 'おわり', 'time', end0, 'なくてもよい', `<button type="button" class="sf-tclear" id="scEndClear" aria-label="おわりの時間を消す"${end0 ? '' : ' hidden'}>${IC.x}</button><span class="sf-ti" id="scEndIc"${end0 ? ' hidden' : ''}>${IC.clock}</span>`)}</div>
       ${repHtml}</div></section>
     <section class="sf-sec" id="scSWhere" aria-labelledby="scHWhere"><h3 class="sf-sech" id="scHWhere">${IC.pin}どこで</h3><div class="sf-card">
-      <div><label class="sf-lab" for="scPlace">場所</label><input class="sf-in" type="text" id="scPlace" maxlength="60" enterkeyhint="next" value="${esc(v('place', ''))}" placeholder="例：〇〇さん宅、会館">
+      <div><label class="sf-lab" for="scPlace">場所</label><input class="sf-in" type="text" id="scPlace" maxlength="60" value="${esc(v('place', ''))}" placeholder="例：〇〇さん宅、会館">
         <p class="hint">施設の名前や住所を入れると、Googleマップで探せます。住所で出てこない場所は、下のどちらかで場所をのこせます。</p></div>
       <div>${locHtml}</div>
       <div class="sf-or">または</div>
-      <div><label class="sf-lab" for="scMap">GoogleマップのピンのURL${OPT}</label><input class="sf-in" type="url" id="scMap" maxlength="300" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(v('mapUrl', ''))}" placeholder="https://maps.app.goo.gl/…">
+      <div><label class="sf-lab" for="scMap">GoogleマップのピンのURL${OPT}</label><input class="sf-in" type="url" id="scMap" aria-describedby="scMapErr" maxlength="300" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(v('mapUrl', ''))}" placeholder="https://maps.app.goo.gl/…">
         <p class="sf-err" id="scMapErr" hidden>GoogleマップのURL（https://maps.app.goo.gl/… など）を貼ってください</p></div></div></section>
     <section class="sf-sec" id="scSWho" aria-labelledby="scHWho"><h3 class="sf-sech" id="scHWho">${IC.ppl}どのグループの予定か</h3><div class="sf-card">
       ${groupHtml}${hostHtml}</div></section>
     <section class="sf-sec" id="scSNote" aria-labelledby="scHNote"><h3 class="sf-sech" id="scHNote">${IC.msg}ひとこと</h3><div class="sf-card">
-      <div><label class="sf-lab" for="scNote">ひとこと${OPT}</label><input class="sf-in" type="text" id="scNote" maxlength="160" enterkeyhint="done" value="${esc(v('note', ''))}" placeholder="例：区域12を回ります"></div></div></section>
+      <div><label class="sf-lab" for="scNote">ひとこと${OPT}</label><input class="sf-in" type="text" id="scNote" maxlength="160" value="${esc(v('note', ''))}" placeholder="例：区域12を回ります"></div></div></section>
     ${s ? `<button type="button" class="sf-del" id="scDel">${IC.trash}この予定を消す</button>` : ''}
-    <div class="sf-foot"><p class="sf-sum" id="scSum" aria-live="polite"></p>
+    <div class="sf-foot"><p class="sf-sum" id="scSum"></p>
       <div class="sf-acts"><button type="button" class="sf-btnb" id="scBack">もどる</button><button type="button" class="sf-btnb save" id="scSave">保存する</button></div></div>`);
   $('#sheet').classList.add('sf-sheet');
   const done = () => (back ? back() : closeSheet());
@@ -15964,9 +15966,9 @@ function openSchedForm(s, date, back, draft) {
     const n = r ? schedRepeatDates(d, r, $('#scUntil').value).dates.length : 0;
     // 文のかたまりごとに分ける（スペイン語の置きかえが、かたまりごとに効くように）
     $('#scSum').innerHTML = IC.cal + (d ? `<span class="sf-sd">${esc(fmtYmd(d))}</span>` : '<span class="sf-sd none">日にちが入っていません</span>')
-      + (t || e ? `<span>${esc(hm(t))}〜${esc(hm(e))}</span>` : '')
+      + (t || e ? `<span>${esc(hm(t))}–${esc(hm(e))}</span>` : '')
       + `<span>${g ? `${esc(g)}グループ` : '全体'}</span>`
-      + (r ? `<span>${r === 7 ? '毎週' : '2週ごと'}</span><span>${n}件</span>` : '');
+      + (r ? `<span>${r === 7 ? '毎週' : '2週ごと'}</span><span>${n}回</span>` : '');
   };
   const paintAll = () => { ['scDate', 'scTime', 'scEnd', 'scUntil'].forEach(paintTile); paintRep(); paintSum(); };
   ['scDate', 'scTime', 'scEnd', 'scUntil'].forEach(id => {
@@ -15980,7 +15982,7 @@ function openSchedForm(s, date, back, draft) {
     // PC：板のどこを押しても、日付・時刻のえらぶ画面を開く（スマホは、押せばそのまま開く）
     e.addEventListener('click', () => { if (!matchMedia('(pointer: coarse)').matches && e.showPicker) { try { e.showPicker(); } catch (er) { /* 開けないブラウザは、そのまま */ } } });
   });
-  $('#scEndClear').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); $('#scEnd').value = ''; paintAll(); };
+  $('#scEndClear').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); $('#scEnd').value = ''; paintAll(); $('#scEnd').focus({ preventScroll: true }); }; // 押したボタンが消えるので、フォーカスはおわりの欄へ
   $$('#sheet [data-rep]').forEach(b => { b.onclick = () => { $$('#sheet [data-rep]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); paintAll(); }; });
   const onGroup = () => {
     const all = !curGroup();
@@ -15989,31 +15991,51 @@ function openSchedForm(s, date, back, draft) {
     paintSum();
   };
   if ($('#scGroup')) $('#scGroup').onchange = onGroup;
-  $$('#sheet [data-g]').forEach(b => { b.onclick = () => {
-    $$('#sheet [data-g]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-    onGroup();
-  }; });
+  const gBtns = $$('#sheet [data-g]');
+  const pickG = b => { gBtns.forEach(x => { x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1; }); onGroup(); };
+  gBtns.forEach((b, i) => {
+    b.onclick = () => pickG(b);
+    // ラジオボタンと同じく、矢印キーでえらびを動かす（Tab で止まるのは、えらんでいる1つだけ）
+    b.onkeydown = e => {
+      const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], n = gBtns.length;
+      const j = k ? (i + k + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+      if (j < 0) return;
+      e.preventDefault(); pickG(gBtns[j]); gBtns[j].focus();
+    };
+  });
   /* 上の「いつ・どこで…」：押すとそこへ。スクロールに合わせて、今いるまとまりに印 */
   const sheetEl = $('#sheet'), secs = ['scSWhen', 'scSWhere', 'scSWho', 'scSNote'];
-  const topH = () => $('#sheet .sf-top').getBoundingClientRect().height;
+  /* 上と下の固定部分の高さ（--sfTop・--sfFoot）：フォーカスや「いつ・どこで…」で動いたとき、固定部分の下に隠れないように（scroll-padding）。
+     文字を大きくしている・画面が小さいときは、固定すると入力する場所が残らないので、固定をやめる（sf-compact）。監査 H-1・I-3 */
+  const fitSheet = () => {
+    if (!sheetEl.classList.contains('sf-sheet') || !$('#scSWhen')) { removeEventListener('resize', fitSheet); return; }
+    const top = $('#sheet .sf-top'), foot = $('#sheet .sf-foot');
+    // 1段目：上の固定をやめ、下のまとめを出さない（sf-compact）。2段目：それでも高すぎれば、下の操作も固定しない（sf-compact2）
+    const tooBig = () => ((getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0) + (getComputedStyle(foot).position === 'sticky' ? foot.offsetHeight : 0)) / Math.max(1, sheetEl.clientHeight) > 0.4;
+    sheetEl.classList.remove('sf-compact', 'sf-compact2');
+    if (tooBig()) { sheetEl.classList.add('sf-compact'); if (tooBig()) sheetEl.classList.add('sf-compact2'); }
+    const c1 = sheetEl.classList.contains('sf-compact'), c2 = sheetEl.classList.contains('sf-compact2');
+    sheetEl.style.setProperty('--sfTop', (c1 ? 0 : top.offsetHeight) + 'px');
+    sheetEl.style.setProperty('--sfFoot', (c2 ? 0 : foot.offsetHeight) + 'px');
+  };
+  if (schedFitFn) removeEventListener('resize', schedFitFn); schedFitFn = fitSheet; addEventListener('resize', fitSheet);
   $$('#sheet [data-sfgo]').forEach(b => { b.onclick = () => {
-    const sec = $('#' + b.dataset.sfgo), z = parseFloat(getComputedStyle(sheetEl).zoom) || 1;
-    const y = sheetEl.scrollTop + (sec.getBoundingClientRect().top - sheetEl.getBoundingClientRect().top) / z - topH() / z - 4;
-    sheetEl.scrollTo({ top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    $('#' + b.dataset.sfgo).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }; });
   const paintStep = () => {
-    if (!sheetEl.classList.contains('sf-sheet') || !$('#scSWhen')) { sheetEl.removeEventListener('scroll', paintStep); return; } // ほかの画面に変わったら外す
-    const line = sheetEl.getBoundingClientRect().top + topH() + 40;
+    if (!sheetEl.classList.contains('sf-sheet') || !$('#scSWhen')) return;
+    const line = sheetEl.getBoundingClientRect().top + $('#sheet .sf-top').getBoundingClientRect().height + 40;
     let cur = secs[0];
     secs.forEach(id => { if ($('#' + id).getBoundingClientRect().top <= line) cur = id; });
     if (sheetEl.scrollTop + sheetEl.clientHeight >= sheetEl.scrollHeight - 4) cur = secs[secs.length - 1];
     $$('#sheet [data-sfgo]').forEach(b => b.setAttribute('aria-current', String(b.dataset.sfgo === cur)));
   };
-  sheetEl.addEventListener('scroll', paintStep, { passive: true });
-  // 文字を入れる欄：キーボードが出ても、下のボタンに隠れないように真ん中へ
-  $$('#sheet input.sf-in').forEach(e => e.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300)));
+  sheetEl.onscroll = paintStep; // 開き直しても1つだけ（setSheet・closeSheet で外す。監査 M-1）
+  // スマホで文字を入れる欄：キーボードが出ても、下のボタンに隠れないように真ん中へ（PC では動かさない・監査 M-8）
+  if (matchMedia('(pointer: coarse)').matches) $$('#sheet input.sf-in').forEach(e => e.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300)));
   $('#scMap').addEventListener('input', () => { $('#scMap').removeAttribute('aria-invalid'); $('#scMapErr').hidden = true; });
   paintAll();
+  fitSheet(); // 下のまとめを書いてから、上下の高さをはかる
   $('#scBack').onclick = done;
   $('#scPick').onclick = () => {
     const d = read();
@@ -16021,13 +16043,13 @@ function openSchedForm(s, date, back, draft) {
     pickPlace = ll => { d.loc = [Math.round(ll.lat * 1e6) / 1e6, Math.round(ll.lng * 1e6) / 1e6]; openSchedForm(s, date, back, d); toast('場所をえらびました'); };
     toast('集まりの場所をタップしてください（地図を大きくしてから）');
   };
-  if ($('#scLocClear')) $('#scLocClear').onclick = () => { const d = read(); d.loc = null; openSchedForm(s, date, back, d); };
+  if ($('#scLocClear')) $('#scLocClear').onclick = () => { const d = read(); d.loc = null; openSchedForm(s, date, back, d); $('#scPick').focus({ preventScroll: true }); };
   $('#scSave').onclick = () => {
     const d = read();
     if (!d.date) { toast('日にちを入れてください'); return; }
     if (d.mapUrl && !GMAP_RE.test(d.mapUrl)) {
       toast('GoogleマップのURL（https://maps.app.goo.gl/… など）を貼ってください');
-      $('#scMap').setAttribute('aria-invalid', 'true'); $('#scMapErr').hidden = false; $('#scMap').scrollIntoView({ block: 'center' });
+      $('#scMap').setAttribute('aria-invalid', 'true'); $('#scMapErr').hidden = false; $('#scMap').focus();
       return;
     }
     const dates = s ? [d.date] : schedRepeatDates(d.date, d.rep, d.until).dates;
