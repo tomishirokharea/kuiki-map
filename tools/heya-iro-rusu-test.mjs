@@ -5,7 +5,9 @@
 //  HI-2  自分の区域（カードなし）：今の巡回の結果だけ（今までどおり・総点検 L5）
 //  HI-3  自分の区域＋自分の留守宅カード：前の結果の色。緑のチェック・見出しの数は今の巡回のまま
 //  HI-4  グループの留守宅カードで一緒に回る人：前の結果の色
-//  HI-5  ほかの区域のカード・終えたカード・ほかの人のカード（一緒に回らない）：今の巡回の結果だけ
+//  HI-5  ほかの区域のカード・終えたカード・ほかの人のカード（一緒に回らない）・期限の切れたカード・一緒に回る期限の切れた人・
+//        この建物の部屋が入っていないカード・カードの画面を開いていない（区域カードとして回る）：今の巡回の結果だけ
+//  HI-8  見本のカード（dummy）・続きから受け取った区域（roundFrom）でも、カードの画面なら前の結果の色
 //  HI-6  受け取る前に会えて、受け取ったあとに留守：今の巡回では「留」・カードのときも前の巡回の「会」にはしない
 //  HI-7  スマホ・PC の幅で、画面のエラーがない
 import { chromium } from 'playwright';
@@ -26,7 +28,7 @@ async function run(vp, tag) {
   await pg.waitForTimeout(800);
   await pg.evaluate(() => { document.querySelectorAll('.splash,#splash').forEach(e => e.remove()); D().settings.groupOn = 1; });
   // 場面：集合住宅の4部屋。u0＝30日前に会えた（ほかの人）・u1＝30日前に留守・u2＝昨日会えた（自分）・u3＝30日前に会えて、昨日留守
-  // card：null／'mine'／'helper'／'other-terr'／'ended'／'other'（ほかの人のカード・一緒に回らない）
+  // card：null／'mine'／'helper'／'other-terr'／'ended'／'other'（ほかの人のカード・一緒に回らない）／'expired'／'helper-old'／'nokeys'／'nofocus'／'dummy'／'cont'
   const scene = (holder, card) => pg.evaluate(([holder, card]) => {
     const my = me().id, DAY = 864e5, now = Date.now(), iso = d => new Date(now - d * DAY).toISOString();
     const h = D().houses.find(x => x.type === 'apt' && x.units.length >= 4 && x.terrId && !hasSkip(x));
@@ -41,14 +43,20 @@ async function run(vp, tag) {
     D().visits.push({ id: 'hi3b', houseId: h.id, unit: u3, result: 'away', at: iso(1), by: my });
     buildIndex();
     t.holder = holder ? my : null; t.lentAt = holder ? iso(10) : null; t.helpers = []; delete t.roundFrom;
+    if (card === 'cont') { t.roundFrom = iso(12); t.cont = 1; }
     if (!holder) { t.returnedAt = iso(5); }
     D().awayCards = [];
     if (card) {
-      const c = { id: 'chi', terrId: card === 'other-terr' ? t2.id : t.id, slot: 'wd-am', by: card === 'mine' || card === 'ended' || card === 'other-terr' ? my : 'other', at: iso(2), expiresAt: new Date(now + 5 * DAY).toISOString(), keys: h.units.map(u => K(h.id, u)), all: 1 };
+      const grp = ['helper', 'other', 'helper-old'].includes(card);
+      const other = h.units.length ? D().houses.find(x => x.id !== h.id && x.terrId === t.id) : null;
+      const c = { id: 'chi', terrId: card === 'other-terr' ? t2.id : t.id, slot: 'wd-am', by: grp ? 'other' : my, at: iso(2), expiresAt: new Date(now + (card === 'expired' ? -1 : 5) * DAY).toISOString(),
+        keys: card === 'nokeys' ? (other ? [K(other.id, '')] : []) : h.units.map(u => K(h.id, u)), all: 1 };
       if (card === 'ended') c.endedAt = iso(1);
-      if (card === 'helper' || card === 'other') { c.group = 'g'; c.helpers = card === 'helper' ? [{ uid: my, until: new Date(now + DAY).toISOString() }] : []; c.mode = 'share'; c.parts = []; }
+      if (card === 'dummy') c.dummy = 1;
+      if (grp) { c.group = 'g'; c.helpers = card === 'other' ? [] : [{ uid: my, until: new Date(now + (card === 'helper-old' ? -1 : 1) * DAY).toISOString() }]; c.mode = 'share'; c.parts = []; }
       D().awayCards.push(c);
     }
+    focusCard = card && card !== 'nofocus' ? 'chi' : null;
     openAptSeq(h.id);
     const ch = [...document.querySelectorAll('#sheet .uchip')].slice(0, 4);
     return { st: ch.map(c => (c.className.match(/st-(\w+)/) || [])[1]).join(','), done: ch.map(c => c.classList.contains('donec') ? 1 : 0).join(''),
@@ -64,12 +72,16 @@ async function run(vp, tag) {
   ok(r.st === 'met,away,met,away' && r.glyph === '会,留,会,留' && r.done === '0011' && /受け取ってから訪ねた部屋 2 \/ /.test(r.head), `HI-3 [${tag}] 自分の区域＋自分の留守宅カード：前の結果の色・緑のチェックと数は今の巡回`, r);
   r = await scene(true, 'helper');
   ok(r.st === 'met,away,met,away', `HI-4 [${tag}] グループの留守宅カードで一緒に回る人：前の結果の色`, r);
-  for (const c of ['other-terr', 'ended', 'other']) {
+  for (const c of ['other-terr', 'ended', 'other', 'expired', 'helper-old', 'nokeys', 'nofocus']) {
     r = await scene(true, c);
     ok(r.st === 'new,new,met,away', `HI-5 [${tag}] カード「${c}」：今の巡回の結果だけ`, r);
   }
   r = await scene(true, 'mine');
   ok(r.st.split(',')[3] === 'away', `HI-6 [${tag}] 受け取る前に会えて、あとで留守：カードのときも「留」`, r);
+  r = await scene(true, 'dummy');
+  ok(r.st === 'met,away,met,away', `HI-8 [${tag}] 見本のカード：前の結果の色`, r);
+  r = await scene(true, 'cont');
+  ok(r.st === 'met,away,met,away' && r.done === '0011', `HI-8 [${tag}] 続きから受け取った区域＋カード：前の結果の色・緑のチェックは今の巡回`, r);
   ok(!errs.length, `HI-7 [${tag}] 画面のエラーがない`, errs);
   await ctx.close();
 }

@@ -7749,8 +7749,9 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   const t = terrById(h0.terrId);
   const since = unitDoneSince(h0), inRound = since !== todayIso();
   // 部屋のボタンの色を「今の巡回」の結果だけにするか。自分の区域の留守宅カードで回っているときは、留守だった部屋・もう会えた部屋が
-  // 見えないと回れないので、受け取る前の結果の色も出す（区域を持っていない人と同じ。緑のチェックと見出しの数は今の巡回のまま・2026-12-19）
-  const roundOnly = inRound && !activeCards().some(c => c.terrId === h0.terrId && !c.dummy && (c.by === me().id || isCardHelper(c)));
+  // 見えないと回れないので、受け取る前の結果の色も出す（区域を持っていない人と同じ。緑のチェックと見出しの数は今の巡回のまま・2026-12-19）。
+  // 留守宅カードで回っているかは、記録の印（cardMark）と同じ決め方：この建物の部屋が入った自分の（一緒に回る）カードの画面（focusCard）を開いているとき。見本のカードも同じ
+  const roundOnly = inRound && !(focusCard && activeCards().some(c => c.id === focusCard && c.terrId === h0.terrId && (c.by === me().id || isCardHelper(c)) && h0.units.some(u => c.keys.includes(K(hid, u)))));
   const isRef = u => !!dncAt(K(hid, u));
   const doneToday = u => !isRef(u) && visitedSince(K(hid, u), since); // 緑のチェックが付く部屋
   // 今日わたされた範囲が、この建物の一部の部屋だけのとき：自分の部屋だけを順に回る（ほかの部屋は薄く。押せば入力はできる）
