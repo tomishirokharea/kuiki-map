@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.211';
+var APP_JS_VER = '2026.13.212';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.212', items: [ // 起動時のお知らせには出さない（使い方を変えない直し・2026-12-18 R A さんの声）
+    ['地', '区域カード・留守宅カード・おすすめから地図を開いたときは、その区域だけがえらばれるようにしました。回っている途中で、となりの区域を押してしまっても、そちらに切りかわりません。ほかの区域を見たいときは、上の区域のえらび方で変えるか、「表示を戻す」を押してください。']
+  ] },
   { v: '2026.13.211', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-18 R A さんの声）
     ['再', '再訪問のタブで「会えた」「留守」を記録しても、その家のカードが並べ替わって見えなくならないようにしました。タブを開いているあいだは並びを変えず、記録した家はそのまま同じ場所に残ります。並び順を変えたとき・さがしたとき・タブを開き直したときに、並べ直します。']
   ] },
@@ -4818,9 +4821,17 @@ function onTerrTap(t, e, keep) {
   const cur = selTerrId();
   // まだだれも持っていない区域は、もう一度押しても外さず、くわしい情報の画面をまた出す（閉じたあとに押し直す人のため）
   if (t.id === cur && !isAdmin() && !myTerr(t) && !t.holder && window.openTerrPick && window.openTerrPick(t.id)) return;
+  if (mapLock && (!mapLock.has(t.id) || t.id === cur)) return; // 区域カード・おすすめから入ったときは、入った区域のほかは押してもえらばない（入った区域も外さない）
   if (keep && t.id === cur) return; // 家の印のそばを押しそこねたときに、えらんでいる区域（回る表示）が外れないように
   selectTerr(t.id === cur ? null : t.id, { toast: t.id !== cur, tap: true });
 }
+/* 区域カード・留守宅カード・おすすめから地図に入ったときは、入った区域だけをえらべる（2026-12-18 R A さんの声）。
+   回っている途中で、となりの区域をうっかり押しても、そこがえらばれない（くわしい情報の画面も出さない）。
+   mapLock：入った区域の id の Set（おすすめは区域をまたぐので、入っている区域ぜんぶ）。null のときは今までどおり。
+   外れるのは：上の区域のえらび方で、ほかの区域・「えらばない」にしたとき（selectTerr）・「表示を戻す」・
+   家や再訪問を地図で見るとき（goTo・openFollowMap）・ほかの区域を開き直したとき。
+   区域係が係の画面から、自分の区域でない区域を開いたときはかけない（地図で区域を見て回るため） */
+let mapLock = null;
 /* 家の点の層（canvas）が区域の線より上にあり、区域の中のタップが線に届かない（2026-11-08 に分かった）。
    家の印に当たらなかったタップ（map の click）は、ここで、その場所の区域のタップとして扱う。上に描いた区域（枝番）を先に見る */
 let terrTaps = [], longPressAt = 0;
@@ -4829,6 +4840,7 @@ function terrTapAt(e) {
   for (let i = terrTaps.length - 1; i >= 0; i--) {
     const t = terrTaps[i];
     if (t && okPoly(t.polygon) && inPoly(e.latlng.lat, e.latlng.lng, t.polygon)) {
+      if (mapLock && !mapLock.has(t.id)) return true; // 入った区域のほかは、押しても何もしない（onTerrTap と同じ）
       // 自分の区域を回っている間は、ほかの区域のすき間を押しても回る表示を切りかえない。
       // まだだれも持っていない区域なら、表示はそのままで、くわしい情報の画面だけ出す
       if (roundTerr && t.id !== roundTerr) { if (!isAdmin() && !t.holder && !myTerr(t) && window.openTerrPick) window.openTerrPick(t.id); return true; }
@@ -4888,6 +4900,7 @@ function renderTerrs() {
 /* 区域をえらぶ（地図のタップ・プルダウン・区域カードから共通で使う） */
 function selectTerr(id, opts) {
   const o = opts || {}, t = id ? terrById(id) : null;
+  if (mapLock && !(id && mapLock.has(id))) mapLock = null; // ほかの区域・「えらばない」をえらんだら、入った区域だけの決まりを外す
   clearTarget(); followMap = false;
   // 留守宅カードを見ているときは、ほかをタップしても表示を消さない（同じ区域のとき・区域をえらんでいないとき）
   const card = focusCard ? activeCards().find(x => x.id === focusCard) : null;
@@ -8281,7 +8294,7 @@ const SNAP_PX = 22, EDGE_PX = 16;
 let drawSnapOn = true, drawNbMove = true; // drawNbMove：隣の区域と共有している点を動かしたら、隣の同じ点も一緒に動かす
 function startDraw(targetId, opt) {
   showView('map');
-  focusCard = null; roundTerr = null;
+  focusCard = null; roundTerr = null; mapLock = null;
   drawShowHouses = false; $('#drawHouses').checked = false;
   addCount = 0; updateAddBar();
   setDrawFold(false);
@@ -10316,6 +10329,7 @@ async function finishTerr(tid, done, lowOk, sure) {
   const r = roundInfo(tid, true), pct = r ? r.pct : null;
   closeSheet();
   if (roundTerr === tid) roundTerr = null;
+  if (mapLock && mapLock.has(tid)) mapLock = null; // 返したら、入った区域だけの決まりも外す
   commit(`区域${t.no}を返却しました${done ? '（回り終えました）' : noRec ? `（${RET_NOREC_MSG}）` : ''}`, () => {
     finishApply(t, done, lowOk, sure, noRec, r, pct);
   }, null, NO_UNDO);
@@ -10387,6 +10401,7 @@ function poolReturn(tid, lowOk) {
   const r = roundInfo(tid, true);
   closeSheet();
   if (roundTerr === tid) roundTerr = null;
+  if (mapLock && mapLock.has(tid)) mapLock = null; // 返したら、入った区域だけの決まりも外す
   commit(`区域${t.no}を、留守宅カードにして返しました`, () => {
     const now = new Date().toISOString(), rid = 'x' + uid(), first = t.firstDoneAt || now;
     const rec = { id: rid, terrId: tid, by: t.holder, lentAt: t.lentAt, firstAt: first, at: now, completed: false, pct: r ? r.pct1 : null, pool: 1 };
@@ -11141,6 +11156,7 @@ function poolFinish(t, at, pct) {
 function openAwayCard(id) {
   const c = D().awayCards.find(x => x.id === id); if (!c) return;
   focusCard = id; roundTerr = null; firstMapShow = false;
+  mapLock = new Set([c.terrId]); // 留守宅カードの区域だけをえらべる
   if (!c.group) CARD_ALL = null; // 開き直したら「まだの時間帯だけ」に戻す（2026.13.197）
   curTerr = c.terrId;
   syncTerrJump();
@@ -11473,7 +11489,7 @@ function renderCardBar() {
         : `${r.curDow}のこの時間（前後1時間をふくむ）に留守だった家 ${r.tried}軒は、薄くしています`}</p>` : ''}
       ${p.total && p.done === p.total ? '<p class="okmsg"><b>すべて訪ねました。</b>「区域カード」画面で「終える」を押してください。</p>' : ''}
       <div class="row"><button class="btn small" id="cardBarClose">表示を戻す</button></div>`;
-    $('#cardBarClose').onclick = () => { focusCard = null; roundTerr = null; renderTerrs(); renderHouses(); };
+    $('#cardBarClose').onclick = () => { focusCard = null; roundTerr = null; mapLock = null; renderTerrs(); renderHouses(); };
   }
   if (!$('#legend').hidden) renderLegend();
 }
@@ -11808,7 +11824,7 @@ function fitFollowMap() {
 function openFollowMap() {
   if (!myFollowKeys().length) { toast('再訪問している家はありません'); return; }
   clearTarget();
-  focusCard = null; roundTerr = null; curTerr = null; firstMapShow = false;
+  focusCard = null; roundTerr = null; curTerr = null; firstMapShow = false; mapLock = null;
   followMap = true;
   showView('map');
   $('#terrJump').value = '';
@@ -11820,7 +11836,7 @@ function openFollowMap() {
 function goTo(hid, unit, route, rk) {
   const h = houseById(hid); if (!h) return;
   clearTarget(); followMap = false;
-  focusCard = null; roundTerr = null; curTerr = null; firstMapShow = false;
+  focusCard = null; roundTerr = null; curTerr = null; firstMapShow = false; mapLock = null;
   target = { hid, unit: unit || '', route: !!route, reco: rk || '' };
   showView('map');
   $('#terrJump').value = '';
@@ -17791,6 +17807,8 @@ window.setBadgeCount = n => { badgeCache = { n, at: Date.now(), rev: badgeRev };
 function openTerr(id, opt) {
   firstMapShow = false;
   zoomHintShown = false; // 区域カードから入ったときは、案内をもう一度出す
+  const lt = terrById(id);
+  mapLock = lt && (!isAdmin() || myTerr(lt)) ? new Set([id]) : null; // 入った区域だけをえらべる（係が係の画面から開いたときはかけない）
   showView('map');
   selectTerr(id, { fit: true });
   if (opt && opt.quiet) return; // 呼んだ側が自分の知らせを出すとき（「司会だけする」の地図で見る）は、「右下の？」の案内を重ねない
