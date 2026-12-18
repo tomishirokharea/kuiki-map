@@ -75,7 +75,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await pg.evaluate(() => closeSheet());
   // 受け取る
   const slot0 = all[0].slot;
-  await pg.evaluate(([tid, slot]) => { takeAwayCard(tid, slot, false); try { closeSheet(); } catch (e) { /* */ } }, [tid, slot0]);
+  await pg.evaluate(([tid, slot]) => { takeAwayCardNow(tid, slot, false); try { closeSheet(); } catch (e) { /* */ } }, [tid, slot0]);
   const card = await pg.evaluate(tid => { const c = activeCards().find(x => x.terrId === tid); return c ? { all: c.all, n: c.keys.length, slot: c.slot, keys: c.keys.slice().sort() } : null; }, tid);
   ok(card && card.all === 1 && card.n === 6 && card.slot === slot0 && JSON.stringify(card.keys) === JSON.stringify(want), `${tag}：受け取ったカードは all:1・6軒・受け取ったときの時間帯を残す`, card);
   ok(/^留守宅カード（区域.+）を受け取りました/.test(await toastTxt(pg)) && !/・/.test((await toastTxt(pg)).split('）')[0]), `${tag}：「留守宅カード（区域${no}）を受け取りました」（時間帯なし）`, await toastTxt(pg));
@@ -122,7 +122,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     D().visits.push({ id: 'vzgap', houseId: hid, unit: '', result: 'away', at: new Date(Date.now() - 3600000).toISOString(), by: D().users[0].id });
     if (typeof buildIndex === 'function') buildIndex(); Store.save(); renderAll();
     const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid);
-    takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ }
+    takeAwayCardNow(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ }
     const c = activeCards().find(y => y.terrId === tid); const r = cardStates(c);
     const label = [...document.querySelectorAll('body *')].length && (typeof renderAwayRules === 'function');
     return { inCard: c.keys.includes(k0), st: r.map.get(k0), n: c.keys.length };
@@ -130,7 +130,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(gap.inCard && gap.st === 'dim', 'M-2：最短の間隔の中の家もカードに入り、地図では薄く出す（日数がたつと「今（時間帯）まだの家」として目立つ）', gap);
   // その日限り：カードの家（区域全体）が awayDayOnly 以下なら今日だけ
   const day = await pg.evaluate(tid => { const c = activeCards().find(y => y.terrId === tid); c.endedAt = new Date().toISOString(); D().settings.awayDayOnly = 10; Store.save(); renderAll();
-    const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCard(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ }
+    const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); takeAwayCardNow(tid, x.slot, false); try { closeSheet(); } catch (e) { /* */ }
     const c2 = activeCards().find(y => y.terrId === tid); const eod = new Date(); eod.setHours(23, 59, 59, 0);
     return { day: c2.day, n: c2.keys.length, exp: Math.abs(Date.parse(c2.expiresAt) - eod.getTime()) < 2000 }; }, tid);
   ok(day.day === 1 && day.exp && day.n <= 10, 'その日限り：区域のまだ会えていない家が awayDayOnly（10）以下なら、今日の終わりまでのカード', day);
@@ -140,7 +140,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     const ov = D().users.find(u => u.group && (u.overseer || u.leader) && u.active !== false); if (!ov) return { skip: true };
     D().currentUser = ov.id; Store.save(); renderAll();
     const x = awaySuggestions(me().id, SLOTS).find(y => y.t.id === tid); if (!x) return { none: true };
-    takeAwayCard(tid, x.slot, true); try { closeSheet(); } catch (e) { /* */ }
+    takeAwayCardNow(tid, x.slot, true); try { closeSheet(); } catch (e) { /* */ }
     const g = activeCards().find(y => y.terrId === tid);
     return g ? { all: g.all, group: !!g.group, mode: g.mode, n: g.keys.length } : { none2: true };
   }, tid);
@@ -180,7 +180,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(row && !/[぀-ヿ]/.test(row), 'スペイン語：一覧の行に日本語が残らない', row);
   await pg.evaluate(() => closeSheet());
   const s0 = await sugg(pg, tid);
-  await pg.evaluate(([tid, slot]) => { takeAwayCard(tid, slot, false); try { closeSheet(); } catch (e) { /* */ } }, [tid, s0[0].slot]);
+  await pg.evaluate(([tid, slot]) => { takeAwayCardNow(tid, slot, false); try { closeSheet(); } catch (e) { /* */ } }, [tid, s0[0].slot]);
   await pg.waitForTimeout(250);
   const tt = await toastTxt(pg);
   ok(/Recibió la tarjeta de ausentes/.test(tt) && !/[぀-ヿ]/.test(tt.replace('Anular', '')), 'スペイン語：受け取ったときの文が訳される', tt);
