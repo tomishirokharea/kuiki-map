@@ -154,6 +154,19 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
   s = await st(pg); ok(/head/.test(s.cls) && await pg.evaluate(() => !!HEAD.cone), '5 iPhone 起動：「向きも出す」を押すと向きが出る', s);
   ok(!errs.length, '5 エラーなし（起動）', errs); await ctx.close();
 }
+// 起動の画面が地図（本当に開き直す）：最初にどこかを押したときに許可を聞き、向きを出す
+{
+  const { pg, ctx, errs } = await page('iphone', { follow: 'on', ios: 'gesture' });
+  await pg.evaluate(() => { UI.mode = 'detail'; UI.start = 'map'; UI.splash = 'off'; uiSave(); });
+  await pg.reload(); await pg.waitForFunction(() => typeof startHeading === 'function' && Store.data && typeof map !== 'undefined' && map); await W(500);
+  await W(3000);
+  let r = await pg.evaluate(() => ({ on: HEAD.on, dirOn: HEAD.dirOn, perm: oriPerm }));
+  ok(r.on && !r.dirOn, '5 iPhone 開き直し：はじめは位置だけ', r);
+  await pg.evaluate(() => document.getElementById('legendBtn').click()); await W(300); // どこかを押す
+  r = await pg.evaluate(() => ({ on: HEAD.on, dirOn: HEAD.dirOn, perm: oriPerm, ask: window.__ask }));
+  ok(r.perm === 'granted' && r.dirOn, '5 iPhone 開き直し：最初に押したときに許可を聞き、向きを使う', r);
+  ok(!errs.length, '5 エラーなし（開き直し）', errs); await ctx.close();
+}
 // iPhone で断ったら、次からは「向きも出す」を出さない
 {
   const { pg, ctx, errs } = await page('iphone', { follow: 'on', ios: 'deny' });

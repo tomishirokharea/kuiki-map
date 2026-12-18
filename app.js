@@ -12719,7 +12719,7 @@ function openUiSheet() {
       if (k === 'cProg' || k === 'cReco') renderAll();
       if (k === 'terrColor' || k === 'terrWidth') renderTerrs();
       if (k === 'mapRot') applyRotSetting();
-      if (k === 'follow') { if (v === 'on') { UI.follow = 'on'; oriAsk(); } if (v === 'on' && currentView === 'map') followOnClose = true; else if (v === 'off') { autoFollowSeq++; if (HEAD.auto) stopFollowJump(); } }
+      if (k === 'follow') { if (v === 'on') { UI.follow = 'on'; oriAsk(true); } /* 自分で入れたときは、前に断っていてもまた聞く */ if (v === 'on' && currentView === 'map') followOnClose = true; else if (v === 'off') { autoFollowSeq++; if (HEAD.auto) stopFollowJump(); } }
       if (k === 'aptName' || k === 'fcName' || k === 'pin' || k === 'nameScope') renderHouses();
       if (k === 'calList' || k === 'todayOn' || k === 'fTimer') renderHome();
       if (k === 'mode') page = 'top'; // かんたん／くわしくを切りかえたら、最初の画面から
@@ -18172,7 +18172,7 @@ function bindStatic() {
   // （ボタンで止めた・地図を動かして見ていた人は、画面が消えてもどっても引きもどさない。記録の画面などを開いているときも動かさない）
   let followResume = false;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { followResume = HEAD.on && HEAD.auto && !HEAD.hold; stopHeading(false); return; }
+    if (document.hidden) { if (oriPerm === 'asking') oriPerm = null; followResume = HEAD.on && HEAD.auto && !HEAD.hold; stopHeading(false); return; }
     if (followResume && currentView === 'map' && $('#sheet').hidden) autoFollowMaybe();
     followResume = false;
   });
@@ -18459,6 +18459,11 @@ async function init() {
   renderAll();
   if (uiEff().base === 'photo') setBase('photo');
   showView(uiEff().start || 'cards');
+  // iPhone：起動の画面が地図のときは押していないので向きの許可を聞けない。最初にどこかを押したときに聞く（2026.13.216）
+  if (autoFollowOn() && isIOS() && oriPerm === null && !lsGet('kuiki_follow_nodir')) {
+    const first = () => { document.removeEventListener('touchend', first, true); document.removeEventListener('click', first, true); oriAsk(); };
+    document.addEventListener('touchend', first, true); document.addEventListener('click', first, true);
+  }
   if (currentView === 'map') autoFollowMaybe(true); // 起動の画面が地図のとき（設定「現在地を追いかける」）
   splashGreeting();
   // 前回からの変更があれば先にお知らせを見せ、押したらあいさつ → ふだんの画面
