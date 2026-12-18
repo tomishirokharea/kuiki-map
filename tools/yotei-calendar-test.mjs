@@ -235,15 +235,119 @@ for (const role of ['lead', 'ov', 'admin']) {
   await pg.click('[data-cm="1"]'); await wait(200); await pg.click('.kc-d[data-day="2027-01-01"]'); await wait(400);
   await pg.click('#kcAdd'); await wait(400);
   const jp = await pg.evaluate(() => {
-    const names = new Set(groupsAll().concat(D().schedules.map(s => s.place), ['全', '私', '集', '北公民館の前', '南の会館', '会館', '病院', '司会A']));
+    const names = new Set(groupsAll().concat(D().schedules.map(s => s.place), ['北公民館の前', '南の会館', '会館', '病院', '司会A']));
     const txt = [...document.querySelectorAll('.kc, #kcDay, #sheet')].map(e => e.innerText).join('\n');
-    return txt.split(/\n|\s{2,}/).map(t => t.trim()).filter(t => /[\u3040-\u30ff\u3400-\u9fff]/.test(t) && ![...names].some(n => n && t.includes(n)) && !/^[\d:時]+\S?$/.test(t));
+    return txt.split(/\n|\s{2,}/).map(t => t.trim()).filter(t => /[\u3040-\u30ff\u3400-\u9fff]/.test(t) && ![...names].some(n => n && t.includes(n)));
   });
   ok(!jp.length, 'YC-16 スペイン語：カレンダー・その日の予定・えらぶ画面に訳していない日本語がない', jp);
   await pg.click('#kcPickMine'); await wait(400);
   const jp2 = await pg.evaluate(() => [...document.querySelectorAll('#sheet')].map(e => e.innerText).join('\n').split('\n').map(t => t.trim()).filter(t => /[\u3040-\u30ff\u3400-\u9fff]/.test(t)));
   ok(!jp2.length, 'YC-16 スペイン語：自分の予定の画面に訳していない日本語がない', jp2);
+  await pg.evaluate(() => { closeSheet(); calMonth = null; calSel = '2026-12-19'; renderHome(); });
+  await wait(300);
+  const chips = await pg.evaluate(() => [...document.querySelectorAll('.kc-chip')].map(c => c.textContent));
+  ok(chips.length && chips.every(t => !/[時全]/.test(t)), 'YC-16 スペイン語：札に「時」「全」が出ない', chips);
+  const al = await pg.evaluate(() => {
+    const names = groupsAll().concat(['北公民館の前', '南の会館', '会館', '病院', '司会A']);
+    return [...document.querySelectorAll('.kc-d')].map(c => c.getAttribute('aria-label')).filter(a => { let t = a; names.forEach(n => { t = t.split(n).join(''); }); return /[\u3040-\u30ff\u3400-\u9fff]/.test(t); });
+  });
+  ok(!al.length, 'YC-16 スペイン語：ます目の読み上げに訳していない日本語がない', al.slice(0, 3));
+  await pg.evaluate(() => { const o = myData(); o.events.push({ id: 'eX', date: '2026-12-19', time: '', title: 'prueba' }); mySave(o); openEventActions('eX'); });
+  await pg.click('#evDel'); await wait(300);
+  const at = await pg.evaluate(() => document.querySelector('#askTitle').textContent);
+  ok(!/[\u3040-\u30ff\u3400-\u9fff]/.test(at), 'YC-16 スペイン語：自分の予定を消す確かめが訳される', at);
+  await pg.click('[data-askno]'); await wait(200);
   ok(!pg.errs.length, 'YC-15 スペイン語：画面のエラーがない', pg.errs);
+  await pg.context().close();
+}
+
+/* ---------- 監査の直し（2026.13.220 の監査で見つかったところ） ---------- */
+{
+  const pg = await newPage();
+  await as(pg, 'admin');
+  // YC-17 時間の下書き：押して離れただけでは作らない・保存した値が変わったら（タイマー・ダイヤル・同期）下書きを捨てる
+  await pg.click('.kc-d[data-day="2026-12-19"]'); await wait(400);
+  await pg.focus('#dMinH'); await pg.evaluate(() => document.activeElement.blur());
+  ok(await pg.evaluate(() => calMinDraft === null), 'YC-17 時間の欄を押して離れただけでは下書きを作らない', await pg.evaluate(() => calMinDraft));
+  await pg.evaluate(() => { const o = myData(); o.log['2026-12-19'] = 60; mySave(o); renderHome(); });
+  ok(await pg.evaluate(() => document.querySelector('#dMinH').value === '1' && document.querySelector('#dMinM').value === '0'), 'YC-17 ほかで記録した時間（1時間）がそのまま出る', '');
+  await pg.click('#kcMinSave'); await wait(200);
+  ok(await pg.evaluate(() => myData().log['2026-12-19'] === 60), 'YC-17 そのまま保存しても消えない', await pg.evaluate(() => myData().log['2026-12-19']));
+  await pg.fill('#dMinH', '3'); await pg.evaluate(() => document.activeElement.blur());
+  ok(await pg.evaluate(() => calMinDraft && calMinDraft.min === 180 && calMinDraft.base === 60), 'YC-17 打ちかえたら下書き（もとの値も覚える）', await pg.evaluate(() => calMinDraft));
+  await pg.evaluate(() => { const o = myData(); o.log['2026-12-19'] = 90; mySave(o); renderHome(); }); // タイマーの「奉仕終了」など
+  ok(await pg.evaluate(() => document.querySelector('#dMinH').value === '1' && document.querySelector('#dMinM').value === '30' && calMinDraft === null), 'YC-17 保存した値がかわったら、下書きを捨てて新しい値を出す', await pg.evaluate(() => [document.querySelector('#dMinH').value, document.querySelector('#dMinM').value, calMinDraft]));
+  await pg.click('#kcMinSave'); await wait(200);
+  ok(await pg.evaluate(() => myData().log['2026-12-19'] === 90), 'YC-17 そのあと保存しても、ほかで入れた時間は消えない', await pg.evaluate(() => myData().log['2026-12-19']));
+
+  // YC-21 描き直しても、打っている欄・押した日から目印（フォーカス）が外れない
+  await pg.focus('#dMinH'); await pg.keyboard.type('2');
+  await pg.evaluate(() => renderHome()); // 同期のあとの描き直し
+  ok(await pg.evaluate(() => document.activeElement && document.activeElement.id === 'dMinH'), 'YC-21 打っている途中に描き直しても、欄から外れない（キーボードが閉じない）', await pg.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.tagName)));
+  await pg.evaluate(() => document.activeElement.blur());
+  await pg.focus('.kc-d[data-day="2026-12-17"]'); await pg.keyboard.press('Enter'); await wait(300);
+  ok(await pg.evaluate(() => document.activeElement && document.activeElement.dataset.day === '2026-12-17' && document.querySelector('#kcDay').dataset.date === '2026-12-17'), 'YC-21 キーボードで日をえらんでも、その日に目印が残る', await pg.evaluate(() => document.activeElement && (document.activeElement.dataset.day || document.activeElement.tagName)));
+
+  // YC-22 保存していない時間は、日や月を変えるときに保存する（だまって捨てない）
+  ok(await pg.evaluate(() => myData().log['2026-12-19'] === 150), 'YC-22 ほかの日をえらぶと、入れかけの時間（2時間30分）を保存', await pg.evaluate(() => myData().log['2026-12-19']));
+  await pg.fill('#dMinH', '4'); await pg.evaluate(() => document.activeElement.blur());
+  await pg.click('[data-cm="1"]'); await wait(300);
+  ok(await pg.evaluate(() => myData().log['2026-12-17'] === 240 && /奉仕時間を保存しました/.test(document.querySelector('#toast').textContent)), 'YC-22 月を変えるときも保存して、知らせる', await pg.evaluate(() => [myData().log['2026-12-17'], document.querySelector('#toast').textContent]));
+  await pg.click('[data-cmtoday]'); await wait(300);
+
+  // YC-23 えらぶ画面から入った画面の「もどる」は、えらぶ画面へ
+  await pg.click('.kc-d[data-day="2026-12-20"]'); await wait(300); await pg.click('#kcAdd'); await wait(300);
+  await pg.click('#kcPickMine'); await wait(300); await pg.click('#evBack'); await wait(300);
+  ok(await pg.evaluate(() => document.querySelector('#sheetTitle').textContent === 'どんな予定を入れますか'), 'YC-23 自分の予定の「もどる」で、えらぶ画面へ', await pg.evaluate(() => document.querySelector('#sheetTitle') && document.querySelector('#sheetTitle').textContent));
+  await pg.click('#kcPickSched'); await wait(300); await pg.click('#scBack'); await wait(300);
+  ok(await pg.evaluate(() => document.querySelector('#sheetTitle').textContent === 'どんな予定を入れますか'), 'YC-23 集まりの「もどる」で、えらぶ画面へ', '');
+  await pg.evaluate(() => closeSheet());
+
+  // YC-24 日付の形でないものは受けつけない
+  await pg.evaluate(() => { selectDay('2026-12-20"><b id=x>'); openAddFor('<img src=x>'); });
+  ok(await pg.evaluate(() => !document.querySelector('#x') && document.querySelector('#sheet').hidden && document.querySelector('#kcDay').dataset.date === '2026-12-20'), 'YC-24 日付の形でないものは、えらばない・開かない', '');
+
+  // YC-25 憲法記念日の短い名前・今日は aria-current
+  await pg.evaluate(() => { calMonth = new Date(2027, 4, 1); calSel = '2027-05-03'; renderHome(); });
+  ok(await pg.evaluate(() => document.querySelector('.kc-d[data-day="2027-05-03"] .kc-hn').textContent === '憲法'), 'YC-25 憲法記念日は「憲法」', await pg.evaluate(() => document.querySelector('.kc-d[data-day="2027-05-03"] .kc-hn').textContent));
+  await pg.click('[data-cmtoday]'); await wait(200);
+  ok(await pg.evaluate(() => document.querySelector('.kc-d[data-day="2026-12-19"]').getAttribute('aria-current') === 'date' && document.querySelectorAll('.kc-d[aria-pressed]').length === 1), 'YC-25 今日は aria-current・えらんだ日だけ aria-pressed', '');
+
+  // YC-26 描くたびにメモを何度も読まない
+  const n = await pg.evaluate(() => { let c = 0; const f = window.memoAll; window.memoAll = function () { c++; return f.apply(this, arguments); }; try { renderHome(); } finally { window.memoAll = f; } return c; });
+  ok(n <= 3, 'YC-26 1回描くあいだにメモを読むのは3回まで', n);
+  ok(!pg.errs.length, 'YC-15 監査の直し：画面のエラーがない', pg.errs);
+  await pg.context().close();
+}
+
+/* YC-18 指の長押しのあと、指を離したときの「押した」が、開いた画面に当たらない（CDP の指の動き） */
+for (const role of ['admin', 'pub']) {
+  const pg = await newPage();
+  await as(pg, role);
+  await pg.evaluate(() => scrollTo(0, 0));
+  const bx = await pg.locator('.kc-d[data-day="2026-12-24"]').boundingBox();
+  const cdp = await pg.context().newCDPSession(pg);
+  const pt = [{ x: bx.x + bx.width / 2, y: bx.y + bx.height / 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt }); await wait(800);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
+  const r = await pg.evaluate(() => [document.querySelector('#sheetTitle') && document.querySelector('#sheetTitle').textContent, document.activeElement && document.activeElement.id, document.querySelector('#sheet').hidden]);
+  ok(!r[2] && r[0] === (role === 'admin' ? 'どんな予定を入れますか' : '自分の予定を入れる') && r[1] !== 'evDate', `YC-18 ${role}：長押しのあとの「押した」は開いた画面に当たらない`, r);
+  await pg.evaluate(() => closeSheet()); await wait(450);
+  // 止めたのは1回だけ：そのあとのふつうの押しは効く
+  await pg.click('.kc-d[data-day="2026-12-25"]'); await wait(300);
+  ok(await pg.evaluate(() => document.querySelector('#kcDay').dataset.date === '2026-12-25'), `YC-18 ${role}：そのあとのふつうの押しは効く`, '');
+  if (role === 'pub') {
+    // YC-19 直せない集まりは、はらっても動かず、次の押しで操作が出る
+    await pg.click('.kc-d[data-day="2026-12-19"]'); await wait(400);
+    ok(await pg.evaluate(() => [...document.querySelectorAll('#kcDay [data-sopen]')].every(r => !r.classList.contains('swipe-body'))), 'YC-19 直せない集まりの行は、はらえない', '');
+    const rb = await pg.locator('#kcDay [data-sopen]').first().boundingBox();
+    await pg.mouse.move(rb.x + rb.width - 20, rb.y + 20); await pg.mouse.down(); await pg.mouse.move(rb.x + 40, rb.y + 22, { steps: 5 }); await pg.mouse.up(); await wait(600);
+    await pg.evaluate(() => closeSheet()); await wait(300); // マウスでは、はらったあとに「押した」も出るので閉じておく
+    ok(await pg.evaluate(() => !document.querySelector('#kcDay').classList.contains('open')), 'YC-19 はらっても、その日の欄が「開いた」にならない', '');
+    await pg.click('#kcDay [data-sopen]'); await wait(300);
+    ok(await pg.evaluate(() => !document.querySelector('#sheet').hidden), 'YC-19 次に押すと操作の画面が出る', '');
+  }
+  ok(!pg.errs.length, `YC-15 長押し ${role}：画面のエラーがない`, pg.errs);
   await pg.context().close();
 }
 
@@ -260,6 +364,13 @@ for (const [w, h, touch, z] of [[390, 844, true, 1], [320, 640, true, 1], [390, 
   });
   ok(r.sw <= r.cw && r.kcR <= r.cw + 0.5 && r.dayR <= r.cw + 0.5 && r.minCell > 30, `YC-13 ${w}px・文字${z}：横にはみ出さない`, r);
   ok(r.addH >= 48, `YC-13 ${w}px・文字${z}：「この日に予定を入れる」は押しやすい高さ`, r.addH);
+  // YC-20 札の字が切れない（時刻とグループの字が、どちらも札の中に全部見える）
+  const cut = await pg.evaluate(() => [...document.querySelectorAll('.kc-grid .kc-chip')].filter(c => {
+    const cr = c.getBoundingClientRect();
+    return [...c.children].some(sp => { const r = sp.getBoundingClientRect(); return r.right > cr.right + 0.5 || r.bottom > cr.bottom + 0.5 || sp.scrollWidth > sp.clientWidth + 0.5; });
+  }).map(c => c.textContent));
+  ok(!cut.length, `YC-20 ${w}px・文字${z}：札の時刻・グループの字が切れない`, cut);
+  ok(await pg.evaluate(() => getComputedStyle(document.querySelector('.kc-mine')).textOverflow === 'ellipsis'), `YC-20 ${w}px・文字${z}：自分の予定の字は、入らないとき「…」`, '');
   await pg.screenshot({ path: `/tmp/yc-${w}-${z}.png` });
   ok(!pg.errs.length, `YC-15 ${w}px・文字${z}：画面のエラーがない`, pg.errs);
   await pg.context().close();

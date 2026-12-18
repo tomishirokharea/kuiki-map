@@ -1784,29 +1784,32 @@ body.renshu #btnUpd{display:none!important}
 /* スマホで文字を入れている間は、下の操作を固定しない（キーボードの上で入力欄を隠さないように） */
 @media (pointer:coarse){#sheet.sf-sheet:has(.sf-in:focus) .sf-foot{position:static}}
 /* ===== ホームの「奉仕の予定」のカレンダー（2026.13.220）：ます目に集まりの札・日を押すと下にその日の予定と奉仕時間 ===== */
-.kc{background:#fff;border-radius:14px;border:2px solid var(--line);overflow:hidden}
+.kc{background:#fff;border-radius:14px;border:2px solid var(--line);overflow:hidden;container-type:inline-size}
 .kc-head{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 14px}
-.kc-head b{flex:1;font-size:21px;min-width:0}
+.kc-head b{flex:1;font-size:21px;min-width:0;white-space:nowrap}
+/* せまいとき（小さい画面で文字が大きい）：年月を1行目、今日・‹ ›を2行目に */
+@container (max-width:300px){.kc-head{flex-wrap:wrap}.kc-head b{flex:1 1 100%}.kc-head .kc-today{flex:1 1 auto}}
 .kc-nav{min-width:48px;min-height:48px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:22px;font-weight:700;line-height:1;color:var(--ink);padding:0}
 .kc-nav.kc-today{font-size:15px;padding:0 12px}
-.kc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #DCE3E0;touch-action:pan-y}
+.kc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #DCE3E0;touch-action:pan-y pinch-zoom}
 .kc-w{text-align:center;font-size:13px;font-weight:700;padding:4px 0;background:#F2F5F4;border-bottom:1px solid #DCE3E0;color:var(--ink2)}
 .kc-w.sun{color:#C62828}.kc-w.sat{color:#1565C0}
 .kc-d{position:relative;min-height:78px;border:0;border-right:1px solid #DCE3E0;border-bottom:1px solid #DCE3E0;border-radius:0;background:#fff;padding:3px 2px 16px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;text-align:left;font-weight:700;color:var(--ink);min-width:0;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .kc-d:nth-child(7n){border-right:0}
 .kc-d.out{background:#F6F8F7}
 .kc-d.out .kc-dn{opacity:.5}
-.kc-dn{font-size:15px;line-height:1.2;padding-left:3px}
+.kc-dn{font-size:15px;line-height:1.2;padding-left:3px;white-space:nowrap}
 .kc-d.sun .kc-dn,.kc-d.hol .kc-dn{color:#C62828}.kc-d.sat .kc-dn{color:#1565C0}
 .kc-d.hol{background:#FDF1F1}
 .kc-d.today{background:#FFF4D6}
-.kc-d.today .kc-dn b{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;border-radius:99px;background:var(--brand-ink);color:#fff}
+.kc-d.today .kc-dn b{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 3px;border-radius:99px;background:var(--brand-ink);color:#fff;letter-spacing:-.5px}
 .kc-d.today.sun .kc-dn b,.kc-d.today.hol .kc-dn b{background:#C62828}
 .kc-d.sel::after{content:"";position:absolute;inset:0;border:3px solid var(--brand-ink);pointer-events:none}
 .kc-d.pressing{background:#E3EAF2;transition:background .45s}
 .kc-hn{font-size:10px;line-height:1.15;color:#C62828;padding-left:2px;white-space:nowrap;overflow:hidden}
-.kc-chip{display:block;font-size:11px;line-height:1.35;color:#fff;border-radius:4px;padding:0 2px;white-space:nowrap;overflow:hidden;letter-spacing:-.5px;font-weight:700}
-.kc-mine{display:block;font-size:11px;line-height:1.35;color:#1565C0;border-left:3px solid #1565C0;padding-left:3px;white-space:nowrap;overflow:hidden;font-weight:700}
+.kc-chip{display:block;font-size:11px;line-height:1.35;color:#fff;border-radius:4px;padding:0 2px;white-space:normal;overflow:hidden;letter-spacing:-.5px;font-weight:700;overflow-wrap:normal;word-break:keep-all}
+.kc-chip>span{display:inline-block;white-space:nowrap}
+.kc-mine{display:block;font-size:11px;line-height:1.35;color:#1565C0;border-left:3px solid #1565C0;padding-left:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .kc-more{font-size:11px;color:var(--ink2);padding-left:2px}
 .kc-h{position:absolute;right:3px;bottom:2px;font-size:10.5px;color:var(--terr);font-weight:700}
 .kc-h.pl{color:var(--ink2);border:1px dashed var(--ink2);border-radius:4px;padding:0 2px}
@@ -1834,7 +1837,9 @@ body.renshu #btnUpd{display:none!important}
 .kc-tag.mine{background:#fff;color:#1565C0;border:1.5px solid #1565C0}
 .kc-row .chev{font-size:22px;color:#8A99A6;text-align:right}
 .kc-none{margin:0;padding:16px 14px;color:var(--ink2);font-size:16px}
-.kc-hours{padding:12px 14px 14px;background:#F7F9F8;border-top:1px solid #DCE3E0}
+.kc-hours{padding:12px 14px 14px;background:#F7F9F8;border-top:1px solid #DCE3E0;container-type:inline-size}
+/* 文字が大きい・画面が小さいときは、数字の欄を1行目に、−／＋を2行目に（欄がつぶれて数字が見えなくならないよう） */
+@container (max-width:330px){.kc-hours .stepper{flex-wrap:wrap;justify-content:center;gap:8px}.kc-hours .dmin{order:-1;flex:1 1 100%}.kc-hours .stepper button{flex:1 1 40%;width:auto}.kc-hours .dmin input{width:64px}}
 .kc-hours h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:16px;color:var(--ink2)}
 .kc-hours h3 small{font-weight:400;font-size:13px}
 .kc-hours .btn{margin-top:10px}

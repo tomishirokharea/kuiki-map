@@ -3596,7 +3596,7 @@ window.KUIKI_I18N.es = {
 "約束": "Cita",
 "司会：": "Dirige: ",
 "日を長押しすると、すぐその日に予定を入れられます。": "Mantenga pulsado un día para agregar una cita en ese día.",
-"{0}の予定を消します。": "Se borrará la cita: {0}.",
+"この予定を消しますか？": "¿Borrar esta cita?",
 "{0}の集まり。押すと操作が出ます": "Reunión: {0}. Toque para ver opciones",
 "ホームの「奉仕の予定」のカレンダーを見やすくしました。日のます目に集まりの時刻とグループを色の札で出し、祝日もいつも出します。左右にはらうと月が変わり、「今日」で今月にもどれます。": "El calendario de «Agenda de predicación» en Inicio es más fácil de leer. Cada día muestra la hora y el grupo de las reuniones con etiquetas de color, y siempre se ven los feriados. Deslice a la izquierda o a la derecha para cambiar de mes, y toque «Hoy» para volver al mes actual.",
 "日を押すと、カレンダーの下にその日の予定と奉仕時間が出ます（前の「この日」の画面は開きません）。予定を入れるのは、その下の「この日に予定を入れる」か、日の長押しです。": "Al tocar un día, debajo del calendario aparecen las citas y las horas de predicación de ese día (ya no se abre la pantalla del día). Para agregar una cita, toque «Agregar una cita este día» o mantenga pulsado el día.",
