@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.220';
+var APP_JS_VER = '2026.13.221';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,11 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.221', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-18）
+    ['予', 'ホームの「奉仕の予定」のカレンダーを見やすくしました。日のます目に集まりの時刻とグループを色の札で出し、祝日もいつも出します。左右にはらうと月が変わり、「今日」で今月にもどれます。'],
+    ['予', '日を押すと、カレンダーの下にその日の予定と奉仕時間が出ます（前の「この日」の画面は開きません）。予定を入れるのは、その下の「この日に予定を入れる」か、日の長押しです。'],
+    ['予', '集まりを入れられる人（区域係・監督・司会者）は、はじめに「自分だけの予定」か「奉仕の集まり」かをえらびます。自分の予定の画面も、集まりの画面と同じ形にしました。']
+  ] },
   { v: '2026.13.220', items: [ // 起動時のお知らせには出さない（雨の日の並びの小さな直し・2026-12-18 R A さんの声）
     ['雨', '雨の日の「区域をもらう」（おすすめ順）では、期限が近い区域（急ぎ）よりも、集合住宅の多い区域を先に出すようにしました（エレベーターありが先）。急ぎ・今月中の札は今までどおり付きます']
   ] },
@@ -3954,7 +3959,6 @@ function setSheet(html) {
     const attrs = [...a.attributes].filter(x => x.name === 'id' || x.name.startsWith('data-'));
     if (attrs.length) focusSel = a.tagName.toLowerCase() + attrs.map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join('');
   }
-  if (typeof dayCtx !== 'undefined') dayCtx = null;
   if (html.indexOf('data-pday') < 0) hideWheel(); // 「目標と計画」以外の画面になったら、時間のダイヤルを閉じる
   s.dataset.swipe = ''; // '1'＝設定の画面（閉じたとき「保存しました」と出す）。どの画面も、下にスワイプで閉じる
   if (html.indexOf('class="grab"') < 0) html = '<span class="grab" aria-hidden="true"></span>' + html; // 上のつまみ（下にスワイプで閉じる印）
@@ -12187,7 +12191,7 @@ const ICONS = ['区', '家', '図', '心', '🏠', '🗺️', '📖', '🚪', '�
 /* 地図の見やすさ（区域の線と番号・建物の名前・目印の名前）の初期値は、初めて開く人のもの（R A さんの設定・2026.13.154）。
    前から使っている人（この端末に設定が保存されている人）は、保存していない項目も今までの初期値（UI_MAP_OLD）のままにして、地図の見え方を変えない */
 const UI_MAP_OLD = { aptName: 'off', fcName: 'off', nameScope: 'sel', aptZoom: 0, fcZoom: 0, terrColor: 'theme', terrWidth: 'normal', lineOp: 35, lmNameZ: 16 };
-const UI_DEFAULT = { follow: 'off', fTime: 'off', fTimer: 'on', hello: 'on', fFollow: 'off', todayOn: 'off', cProg: 'off', cReco: 'off', cSlot: 'on', aptName: 'on', fcName: 'on', nameScope: 'all', aptZoom: -1, fcZoom: -2, calList: 'upcoming', terrColor: 'red', terrWidth: 'thin', labOp: 40, lineOp: 15, lmNameZ: 12.5, mapRot: 'on', mode: 'simple', size: 'normal', pct: 0, icon: '区', iconText: '', appName: '区域マップ', splash: 'on', splashSec: 1.8, guide: 'auto', font: 'ud', theme: 'standard', custom: '', contrast: 'normal', density: 'normal', hints: 'show', start: 'home', pin: 'normal', base: 'pale' };
+const UI_DEFAULT = { follow: 'off', fTime: 'off', fTimer: 'on', hello: 'on', fFollow: 'off', todayOn: 'off', cProg: 'off', cReco: 'off', cSlot: 'on', aptName: 'on', fcName: 'on', nameScope: 'all', aptZoom: -1, fcZoom: -2, terrColor: 'red', terrWidth: 'thin', labOp: 40, lineOp: 15, lmNameZ: 12.5, mapRot: 'on', mode: 'simple', size: 'normal', pct: 0, icon: '区', iconText: '', appName: '区域マップ', splash: 'on', splashSec: 1.8, guide: 'auto', font: 'ud', theme: 'standard', custom: '', contrast: 'normal', density: 'normal', hints: 'show', start: 'home', pin: 'normal', base: 'pale' };
 /* [濃い色（上の帯・主なボタン）, アクセント（線・区域番号など）, うすい色（選んでいる背景）, 名前] */
 const THEMES = {
   standard: ['#17324D', '#0E7C66', '#E5F2EE', '標準'],
@@ -12564,7 +12568,6 @@ function openUiSheet() {
     const F_SHOW = `<h3 class="sub feathead">ホームに出すもの</h3>
       <div class="featrow"><p><b>毎日はじめのひと言</b><small>その日はじめて開いたときに、ひと言・今日の目標を出します。ひと言は、会衆のみんなの奉仕の記録から出す日もあります（まわりをさわると閉じます）</small></p>${seg('hello', [['on', '出す'], ['off', '出さない']], UI.hello || 'on')}</div>
       <div class="featrow"><p><b>今日やること</b><small>今日の集まり・自分の予定・再訪問の約束・区域カードを、ホームのいちばん上にまとめます</small></p>${seg('todayOn', [['off', '出さない'], ['on', '出す']])}</div>
-      <div class="featrow"><p><b>予定の一覧</b><small>ホームの「奉仕の予定」で、カレンダーの下の一覧に出す予定</small></p>${seg('calList', [['upcoming', '今日から'], ['all', 'その月すべて']], UI.calList || 'upcoming')}</div>
       <h3 class="sub">区域カードに出すもの</h3>
       <div class="featrow"><p><b>進み具合</b><small>受け取ってから訪ねた家・部屋の数と、横のバー</small></p>${seg('cProg', [['off', '出さない'], ['on', '出す']])}</div>
       <div class="featrow"><p><b>回り方の案内</b><small>留守宅を回る段階の案内（留守だった時間帯・まだ訪ねていない時間帯）や、ほぼ回り終えたときの知らせ</small></p>${seg('cReco', [['off', '出さない'], ['on', '出す']])}</div>
@@ -12743,7 +12746,7 @@ function openUiSheet() {
       if (k === 'mapRot') applyRotSetting();
       if (k === 'follow') { if (v === 'on') { UI.follow = 'on'; oriAsk(true); } /* 自分で入れたときは、前に断っていてもまた聞く */ if (v === 'on' && currentView === 'map') followOnClose = true; else if (v === 'off') { autoFollowSeq++; if (HEAD.auto) stopFollowJump(); } }
       if (k === 'aptName' || k === 'fcName' || k === 'pin' || k === 'nameScope') renderHouses();
-      if (k === 'calList' || k === 'todayOn' || k === 'fTimer') renderHome();
+      if (k === 'todayOn' || k === 'fTimer') renderHome();
       if (k === 'mode') page = 'top'; // かんたん／くわしくを切りかえたら、最初の画面から
       paint(k !== 'mode');
     });
@@ -14432,6 +14435,7 @@ function bindTodayDial() {
     if (sum) sum.textContent = `${v ? `今日 ${fmtMin(v)}` : 'まだ入れていません'}${p ? `　今日の計画 ${fmtMin(p)}${v >= p ? '　✓ 達成しました' : ''}` : ''}`;
     if ($('#homeGoal')) $('#homeGoal').innerHTML = goalHtml(x);
     if ($('#homeMonthEnd')) $('#homeMonthEnd').innerHTML = monthEndHtml(x);
+    calDayMinSync(); // カレンダーの下の欄が今日なら、同じ値に
     if (p && before < p && v >= p) toast(`今日の計画 ${fmtMin(p)} を達成しました！ ${praiseShort()}`);
     else toast(`保存しました（今日 ${v ? fmtMin(v) : '0分'}）`);
   };
@@ -15192,7 +15196,7 @@ function bindHello() {
 }
 
 /* ---- カレンダー ---- */
-let calMonth = null, calMode = 'cal';
+let calMonth = null;
 const schedsOn = date => D().schedules.filter(s => s.date === date && (!s.group || s.group === myGroup() || isAdmin()))
   .sort((a, b) => (a.time || '') < (b.time || '') ? -1 : 1);
 const schedGroupName = g => (g ? `${g}グループ` : '全体');
@@ -15277,64 +15281,8 @@ function openSchedActions(s, back) {
     done();
   };
 }
-let dayCtx = null; // いま開いている日（予定を直したあと、その日の画面にもどるため）
 const schedLine = s => `${s.time ? `${s.time}${s.end ? '〜' + s.end : ''}` : '時間未定'}　${esc(s.place || '場所未定')}`;
-function calHtml(o) {
-  const base = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1).getDay(), last = new Date(y, m + 1, 0).getDate();
-  const today = ymd(new Date());
-  let cells = '';
-  for (let i = 0; i < first; i++) cells += '<span class="cd empty"></span>';
-  for (let d = 1; d <= last; d++) {
-    const key = ymd(new Date(y, m, d)), sc = schedsOn(key).length, ev = o.events.filter(e => e.date === key).length + (o.admin ? 0 : apptsOn(key).length), mn = featTime() ? (o.log[key] || 0) : 0;
-    const wd = new Date(y, m, d).getDay(), hn = holidayOf(key), pl = featTime() && !mn && key >= today ? (o.plan[key] || 0) : 0;
-    const list = schedsOn(key);
-    const tag = list.length
-      ? `<b class="cdsc">${esc((list[0].time || '').slice(0, 5) || '集まり')}${list.length > 1 ? `<i>+${list.length - 1}</i>` : ''}</b>` : '';
-    cells += `<button type="button" class="cd${key === today ? ' today' : ''}${wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''}${hn ? ' hol' : ''}${sc ? ' hassc' : ''}" data-day="${key}" aria-label="${m + 1}月${d}日${hn ? '　' + hn : ''}${sc ? `　集まり ${list.map(x => (x.time || '') + (x.place ? ' ' + x.place : '')).join('、')}` : ''}${pl ? '　計画 ' + fmtMin(pl) : ''}">
-      <span class="dn">${d}</span><span class="cdmid">${tag}${ev ? '<i class="dp"></i>' : ''}</span>${mn ? `<small>${(mn / 60).toFixed(mn % 60 ? 1 : 0)}h</small>` : pl ? `<small class="pl">${fmtH(pl)}</small>` : ''}</button>`;
-  }
-  return `<div class="calhead"><button type="button" class="btn small calnav" data-cm="-1" aria-label="前の月">‹</button><b>${y}年${m + 1}月</b>
-      <button type="button" class="btn small calnav" data-cm="1" aria-label="次の月">›</button></div>
-    <div class="calgrid">${WD.map((w, i) => `<span class="cw${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</span>`).join('')}${cells}</div>
-    <p class="calkeys"><span><b class="cdsc">9:30</b>奉仕の集まり</span><span><i class="dp"></i>自分の予定</span>${featTime() ? '<span><small>1.5h</small> 奉仕した時間</span><span><small class="pl">2h</small> 計画</span>' : ''}<span><b style="color:#C62828">赤い字</b> 祝日</span></p>
-    ${monthListHtml(y, m, o)}`;
-}
-/* その月の集まりと自分の予定を、時間と場所つきで下にならべる（タップしなくても分かるように）。
-   設定で「今日から」をえらんでいるときは、今日より前の予定は出さない */
-function monthListHtml(y, m, o) {
-  const pre = `${y}-${pad2(m + 1)}`, today = ymd(new Date()), upcoming = UI.calList !== 'all';
-  const items = [];
-  D().schedules.filter(s => String(s.date).startsWith(pre) && (!s.group || s.group === myGroup() || isAdmin()))
-    .forEach(s => items.push({ date: s.date, time: s.time || '', text: schedLine(s), tag: schedTag(s), tagHtml: schedTagHtml(s), mine: false }));
-  ((o && o.events) || []).filter(e => String(e.date).startsWith(pre))
-    .forEach(e => items.push({ date: e.date, time: e.time || '', text: `${e.time ? esc(e.time) + '　' : ''}${esc(e.title)}`, tag: '自分の予定', mine: true }));
-  if (o && !o.admin && featFollow()) { // 再訪問の約束（このスマホの中だけ）
-    const mo = memoAll();
-    Object.keys(mo).forEach(k => {
-      const mm = mo[k], f = fol(k);
-      if (!mm || !mm.next || !String(mm.next.date).startsWith(pre) || !f || f.by !== me().id) return;
-      const [hid, unit] = parseKey(k), h = houseById(hid); if (!h) return;
-      items.push({ date: mm.next.date, time: mm.next.time || '', text: `${mm.next.time ? esc(mm.next.time) + '　' : ''}${targetName(h, unit)}`, tag: '再訪問の約束', mine: true });
-    });
-  }
-  let list = items.sort((a, b) => ((a.date + a.time) < (b.date + b.time) ? -1 : 1));
-  const hid = upcoming ? list.filter(x => x.date < today).length : 0;
-  if (upcoming) list = list.filter(x => x.date >= today);
-  if (!list.length) return `<p class="muted calnone">${hid ? 'この月の今日より前の予定は、設定の「予定の一覧」で表示できます。' : 'この月の予定は、まだ入っていません。'}</p>`;
-  return `<ul class="calsched">${list.map(x => {
-    const d = parseYmd(x.date);
-    return `<li data-day="${x.date}"${x.mine ? ' class="mine"' : ''}><b>${d.getDate()}日（${WD[d.getDay()]}）</b><span>${x.text}</span><small>${x.tagHtml || esc(x.tag)}</small></li>`;
-  }).join('')}</ul>` + (hid ? `<p class="hint">今日より前の予定 ${hid}件は出していません（設定で変えられます）。</p>` : '');
-}
 const pad2 = n => String(n).padStart(2, '0');
-function schedListHtml() {
-  const today = ymd(new Date()), until = new Date(); until.setDate(until.getDate() + 60);
-  const list = D().schedules.filter(s => s.date >= today && s.date <= ymd(until) && (!s.group || s.group === myGroup() || isAdmin()))
-    .sort((a, b) => (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1);
-  if (!list.length) return '<div class="empty">これから60日の、奉仕の集まりの予定はありません。</div>';
-  return swipeHint(list) + list.map(s => schedRow(s, true)).join('');
-}
 /* この日の奉仕時間：「時間」「分」の欄（数字を押すと直接入れられる）。−／＋は15分ずつ。1日は24時間まで（2026.13.86） */
 const DAY_MAX_MIN = 24 * 60;
 const dminUnits = () => (window.KI && KI.lang && KI.lang !== 'ja' ? ['h', 'min'] : ['時間', '分']);
@@ -15345,64 +15293,322 @@ function dminHtml(min) {
       <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" id="dMinM" value="${min % 60}" aria-label="分（数字を入れる）" autocomplete="off"><span data-notr>${um}</span></div>
     <button type="button" data-dm="15" aria-label="15分ふやす">＋</button></div>`;
 }
-function openDay(date) {
-  let min = null; // 保存する前の時間（予定を足して画面を描き直しても、入れかけの時間を残す）
-  const paint = () => {
-    const o = myData(), sc = schedsOn(date), ev = o.events.filter(e => e.date === date).sort((a, b) => (a.time || '') < (b.time || '') ? -1 : 1);
-    if (min === null) min = o.log[date] || 0;
-    setSheet(headHtml(null, fmtYmd(date), esc(holidayOf(date))) + `
-      ${featTime() && o.plan[date] ? `<p class="gtoday">この日の計画 ${fmtMin(o.plan[date])}</p>` : ''}
-      <h3 class="sub">奉仕の集まり</h3>
-      ${sc.length ? swipeHint(sc) + sc.map(s => schedRow(s, false)).join('')
-        : '<p class="muted">この日の集まりはありません。</p>'}
-      ${canAddSched() ? `<button class="btn small" id="dAddSched">＋ この日に集まりを入れる</button>` : ''}
-      <h3 class="sub">自分の予定 <span class="muted" style="font-size:14px">（${memoScope()}）</span></h3>
-      ${ev.length ? ev.map(e => `<article class="ritem k-young evrow"><div><p class="rt">${e.time ? esc(e.time) + '　' : ''}${esc(e.title)}</p></div>
-        <span class="actions" style="margin:0"><a class="btn small" href="${gcalUrl(e.title, e.date, e.time, '', '', '')}" target="_blank" rel="noopener">Googleカレンダーへ</a>
-        <button class="btn small danger" data-evdel="${esc(e.id)}">消す</button></span></article>`).join('') : '<p class="muted">予定はありません。</p>'}
-      ${apptDayHtml(date)}
-      <div class="inline" style="margin-top:8px"><input type="time" id="evTime" aria-label="時刻" style="min-height:52px;border-radius:12px;border:2px solid var(--ink2);padding:0 8px;max-width:130px">
-        <input type="text" id="evTitle" maxlength="40" placeholder="例：〇〇さんと奉仕" style="min-height:52px;border-radius:12px;border:2px solid var(--ink2);padding:0 10px;font-size:18px"></div>
-      <button class="btn block" id="evAdd">予定を入れる</button>
-      ${featTime() ? `<h3 class="sub">この日の奉仕時間 <span class="muted" style="font-size:14px">（${memoScope()}）</span></h3>
-      ${dminHtml(min)}
-      <button class="btn primary block" id="dMinSave">奉仕時間を保存する</button>` : ''}
-      <button class="btn block" data-close>${featTime() ? 'やめる' : '閉じる'}</button>`);
-    dayCtx = date;
-    const S = $('#sheet');
-    const iH = $('#dMinH'), iM = $('#dMinM');
-    const show = () => { if (iH) iH.value = Math.floor(min / 60); if (iM) iM.value = min % 60; };
-    const digits = el => { const v = String(el.value).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, ''); if (v !== el.value) el.value = v; return Number(v) || 0; };
-    const readIn = () => { min = Math.min(DAY_MAX_MIN, digits(iH) * 60 + digits(iM)); };
-    [iH, iM].forEach(el => {
-      if (!el) return;
-      el.oninput = readIn;
-      // 押したら数字を全部えらんで、そのまま打ちかえられるように（指をはなしたときに選びが外れないよう、最初の1回だけ止める）
-      let fresh = false;
-      const pickAll = () => { try { el.setSelectionRange(0, el.value.length); } catch (e) { /* 何もしない */ } };
-      el.onfocus = () => { fresh = true; setTimeout(() => { if (fresh) pickAll(); }, 0); };
-      el.onmouseup = e => { if (fresh) { e.preventDefault(); fresh = false; pickAll(); } };
-      el.onclick = () => { if (fresh) { fresh = false; pickAll(); } };
-      el.onblur = show; // 「90分」は「1時間30分」に直して見せる
-      el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };
-    });
-    $$('[data-dm]', S).forEach(b => b.onclick = () => { if (iH) readIn(); min = Math.min(DAY_MAX_MIN, Math.max(0, min + Number(b.dataset.dm))); show(); });
-    if ($('#dMinSave')) $('#dMinSave').onclick = () => {
-      readIn();
-      const x = myData(); if (min) x.log[date] = min; else delete x.log[date]; mySave(x);
-      closeSheet(); // 保存したらホームにもどる
-      if (currentView !== 'home') showView('home'); else renderHome();
+/* ---- ホームの「奉仕の予定」のカレンダー（2026.13.220・R A さんの依頼で作り直し） ----
+   ・月のます目に、集まりの時刻とグループを色の札（グループの色の地に白い字「9:30北」）で出す。2件まで、多いと「+1」
+   ・自分の予定・再訪問の約束は、地のない青い線つきの字（集まりと色だけで分けない）。奉仕した時間・計画は右下
+   ・祝日はいつも出す（ます目をうすい赤・短い名前）。日を押すと、同じ画面の下にその日の予定と奉仕時間（前の「この日」の画面はやめた）
+   ・予定を入れる入口は、下の「この日に予定を入れる」と、日の長押しの2つだけ（どちらも同じ画面へ）。
+     集まりを入れられる人（区域係・監督・司会者）は、はじめに「自分だけの予定／奉仕の集まり」をえらぶ */
+let calSel = null; // えらんでいる日（はじめは今日）
+let calSkipped = false, calStale = false; // 時間を打っている途中で、カレンダーの描き直しをとばした（kantan.js も見る）／あとで描き直す
+let calMinDraft = null; // その日の奉仕時間の、保存する前の値 { date, min, base }（同期で描き直しても残す）。base＝下書きを作ったときに保存してあった値
+/* 下書きの値（なければ null）。保存した値が下書きを作ったあとに変わったら（タイマーの「奉仕終了」・今日のダイヤル・ほかの端末からの同期）、下書きは捨てて保存した値を出す */
+function calDraftMin(o, date) {
+  if (!calMinDraft || calMinDraft.date !== date) return null;
+  if (calMinDraft.base !== (o.log[date] || 0)) { calMinDraft = null; return null; }
+  return calMinDraft.min;
+}
+/* 下書きを作る。保存してある値と同じなら下書きは作らない（押して離れただけでは作らない） */
+function calSetDraft(date, min) {
+  const base = (myData().log[date] || 0);
+  calMinDraft = date && min !== base ? { date, min, base } : null;
+}
+/* 日・月を変える前に：時間の欄を打っている途中なら欄を離れ（打った数字を下書きに）、下書きがあれば保存する（だまって捨てない） */
+function calLeave(nextDate, quiet) {
+  const a = document.activeElement;
+  if (a && (a.id === 'dMinH' || a.id === 'dMinM') && a.closest('#kcDay')) a.blur();
+  if (!calMinDraft || calMinDraft.date === nextDate) return null;
+  const d = calMinDraft.date, x = myData(), min = calDraftMin(x, d), prev = x.log[d] || 0;
+  calMinDraft = null;
+  if (min == null) return null;
+  if (min) x.log[d] = min; else delete x.log[d];
+  mySave(x);
+  const sv = { d, min, prev };
+  if (!quiet) calSavedToast(sv);
+  return sv;
+}
+/* 自動で保存した知らせ：「取り消す」で前の時間にもどす（うっかり＋を押したまま、ほかの日を押したとき） */
+function calSavedToast(sv, before) {
+  toast(`${before ? before + '　' : ''}${fmtYmd(sv.d)}の奉仕時間を保存しました（${sv.min ? fmtMin(sv.min) : '0分'}）`, () => {
+    const x = myData(); if (sv.prev) x.log[sv.d] = sv.prev; else delete x.log[sv.d]; mySave(x); renderHome();
+  });
+}
+/* 下の欄が今日なら、保存した値を欄に出しなおす（今日のダイヤルで入れたとき）。下書きがあるときや、打っている途中は変えない */
+function calDayMinSync() {
+  const b = $('#kcDay'), iH = $('#kcDay #dMinH'), iM = $('#kcDay #dMinM'); if (!b || !iH || !iM) return;
+  const a = document.activeElement; if (a === iH || a === iM) return;
+  const o = myData(), d = b.dataset.date, dr = calDraftMin(o, d), v = dr != null ? dr : (o.log[d] || 0);
+  iH.value = Math.floor(v / 60); iM.value = v % 60;
+}
+const SCHED_PAL = ['#1565C0', '#B4500F', '#7B3FA0', '#AD1457', '#455A64', '#6D4C41', '#283593', '#00838F']; // 白い字が 4.5:1 以上になる色だけ
+let calGroups = null; // カレンダーを描くあいだだけ：グループの並び
+const schedColor = g => {
+  if (!g) return '#0E7C66'; // 全体は区域の緑
+  const i = (calGroups || groupsAll()).indexOf(g);
+  return SCHED_PAL[(i >= 0 ? i : [...String(g)].reduce((a, c) => a + c.charCodeAt(0), 0)) % SCHED_PAL.length];
+};
+const jaUi = () => !(window.KI && KI.lang && KI.lang !== 'ja');
+const Tr = s => (window.KI ? KI.t(s) : s); // 文を1つずつ訳す（読み上げの文を組み立てるとき）
+const hmShort = t => { if (!t) return ''; const [h, m] = String(t).split(':'); return m === '00' ? (jaUi() ? `${Number(h)}時` : `${Number(h)}h`) : `${Number(h)}:${m}`; }; // 札の字：9:30・10時（スペイン語は 10h）
+const allMark = () => (jaUi() ? '全' : 'G'); // 全体の集まりの札の字（スペイン語は General の G）
+const hm0 = t => (t ? String(t).replace(/^0(\d)/, '$1') : ''); // 09:30 → 9:30
+/* 札：時刻とグループの字は別の箱。ます目がせまい（小さい画面・文字が大きい）ときは、グループの字が2行目に回る（字を切らない） */
+const schedChip = s => `<span>${esc(hmShort(s.time))}</span><span>${esc(s.group ? [...s.group][0] : allMark())}</span>`;
+const holShort = n => (jaUi() ? (HOL_SHORT[n] || String(n)) : String(n)); // スペイン語では名前をそのまま（辞書で訳す）
+/* その日の自分の予定（このスマホの中だけ）：自分で入れた予定と、再訪問の約束 */
+function mineOn(o, key) {
+  const ev = o.events.filter(e => e.date === key).map(e => ({ kind: 'ev', time: e.time || '', title: e.title, e }));
+  const ap = apptsOn(key).map(a => ({ kind: 'ap', time: a.next.time || '', a }));
+  return ev.concat(ap).sort((a, b) => ((a.time || '') < (b.time || '') ? -1 : 1));
+}
+function calSelDay() {
+  const base = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const pre = `${base.getFullYear()}-${pad2(base.getMonth() + 1)}`, today = ymd(new Date());
+  if (!calSel || !calSel.startsWith(pre)) calSel = today.startsWith(pre) ? today : `${pre}-01`;
+  return calSel;
+}
+function calHtml(o) {
+  apptCache = apptsByDate(); calGroups = groupsAll();
+  try { return calHtmlIn(o); } finally { apptCache = null; calGroups = null; }
+}
+function calHtmlIn(o) {
+  const base = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1), last = new Date(y, m + 1, 0).getDate();
+  const today = ymd(new Date()), sel = calSelDay(), rows = Math.ceil((first.getDay() + last) / 7);
+  let cells = '';
+  for (let i = 0; i < rows * 7; i++) {
+    const d = new Date(y, m, 1 - first.getDay() + i), key = ymd(d), wd = d.getDay(), out = d.getMonth() !== m, hn = holidayOf(key);
+    const sc = schedsOn(key), mi = mineOn(o, key);
+    const mn = featTime() ? (o.log[key] || 0) : 0, pl = featTime() && !mn && key >= today ? (o.plan[key] || 0) : 0;
+    const shown = sc.slice(0, 2), room = 2 - shown.length, rest = sc.length + mi.length - shown.length - Math.min(room, mi.length);
+    const inner = shown.map(s => `<span class="kc-chip" style="background:${schedColor(s.group)}" data-notr>${schedChip(s)}</span>`).join('')
+      + mi.slice(0, room).map(x => `<span class="kc-mine">${esc(x.time ? hm0(x.time) : x.kind === 'ev' ? x.title : '約束')}</span>`).join('')
+      + (rest > 0 ? `<span class="kc-more">+${rest}</span>` : '');
+    // 読み上げの文：ことばごとに訳してからつなぐ（日本語のときはそのまま）
+    const label = [Tr(`${d.getMonth() + 1}月${d.getDate()}日（${WD[wd]}）`), hn ? `${Tr('祝日')} ${Tr(hn)}` : '',
+      sc.length ? `${Tr('集まり')} ${sc.map(x => (x.time ? hm0(x.time) + ' ' : '') + Tr(schedGroupName(x.group))).join(jaUi() ? '、' : ', ')}` : '',
+      mi.length ? `${Tr('自分の予定')} ${mi.length}${jaUi() ? '件' : ''}` : '', mn ? `${Tr('奉仕した時間')} ${Tr(fmtMin(mn))}` : pl ? `${Tr('計画')} ${Tr(fmtMin(pl))}` : ''].filter(Boolean).join(jaUi() ? '　' : '. ');
+    cells += `<button type="button" class="kc-d${out ? ' out' : ''}${wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''}${hn ? ' hol' : ''}${key === today ? ' today' : ''}${key === sel ? ' sel' : ''}" data-day="${key}"${key === sel ? ' aria-pressed="true"' : ''}${key === today ? ' aria-current="date"' : ''} aria-label="${esc(label)}">
+      <span class="kc-dn"><b>${d.getDate()}</b></span>${hn ? `<span class="kc-hn">${esc(holShort(hn))}</span>` : ''}${inner}${mn ? `<small class="kc-h">${(mn / 60).toFixed(mn % 60 ? 1 : 0)}h</small>` : pl ? `<small class="kc-h pl">${fmtH(pl)}</small>` : ''}</button>`;
+  }
+  const gs = [''].concat(isAdmin() ? groupsAll() : myGroup() ? [myGroup()] : []);
+  return `<section class="kc" aria-label="月のカレンダー"><div class="kc-head"><b>${y}年${m + 1}月</b>
+      <button type="button" class="kc-nav kc-today" data-cmtoday>今日</button>
+      <button type="button" class="kc-nav" data-cm="-1" aria-label="前の月">‹</button><button type="button" class="kc-nav" data-cm="1" aria-label="次の月">›</button></div>
+    <div class="kc-grid">${WD.map((w, i) => `<span class="kc-w${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</span>`).join('')}${cells}</div>
+    <p class="kc-keys">${gs.map(g => `<span><span class="kc-chip" style="background:${schedColor(g)}" data-notr>${g ? esc([...g][0]) : allMark()}</span><span>${esc(schedGroupName(g))}</span><span>の集まり</span></span>`).join('')}<span><span class="kc-mine">9:00</span>自分の予定・再訪問の約束</span>${featTime() ? '<span><small class="kc-h">1.5h</small>奉仕した時間</span><span><small class="kc-h pl">2h</small>計画</span>' : ''}<span><b class="kc-holkey">元日</b>祝日</span></p>
+    <p class="kc-tip">日を長押しすると、すぐその日に予定を入れられます。</p></section>
+    ${dayPanelHtml(o, sel)}`;
+}
+/* えらんだ日の予定と奉仕時間（カレンダーの下） */
+function dayPanelHtml(o, date) {
+  const d = parseYmd(date), hn = holidayOf(date), today = ymd(new Date());
+  const items = schedsOn(date).map(s => ({ t: s.time || '', s })).concat(mineOn(o, date).map(x => ({ t: x.time, x })))
+    .sort((a, b) => ((a.t || '') < (b.t || '') ? -1 : 1));
+  const tm = (t, e, none) => `<span class="kc-tm">${t ? `${esc(hm0(t))}${e ? `<i>${esc(hm0(e))}</i>` : ''}` : none}</span>`;
+  const rows = items.map(it => {
+    if (it.s) {
+      const s = it.s, c = schedColor(s.group);
+      const body = `<article class="kc-row${canEditSched(s) ? ' swipe-body' : ''}" data-sopen="${esc(s.id)}" role="button" tabindex="0" aria-label="${esc(jaUi() ? `${(s.time ? hm0(s.time) + ' ' : '') + (s.place || '場所未定')}の集まり。押すと操作が出ます` : `${Tr('集まり')}: ${s.time ? hm0(s.time) + ' ' : ''}${s.place || Tr('場所未定')}`)}">
+        ${tm(s.time, s.end, '時間未定')}<span class="kc-bar" style="background:${c}"></span>
+        <span class="kc-tt">${esc(s.place || '場所未定')}<span class="kc-sub"><span class="kc-tag" style="background:${c}">${esc(schedGroupName(s.group))}</span>${schedHost(s) ? `<span>司会：</span><span data-notr>${esc(schedHost(s))}</span>　` : ''}${esc(s.note || '')}</span></span>
+        <span class="chev" aria-hidden="true">›</span></article>`;
+      return canEditSched(s) ? `<div class="swipe" data-sid="${esc(s.id)}"><div class="swipe-acts" aria-label="この予定の操作">
+        <button type="button" data-scact="edit" data-sid="${esc(s.id)}">編集</button><button type="button" class="del" data-scact="del" data-sid="${esc(s.id)}">削除</button></div>${body}</div>` : body;
+    }
+    const x = it.x, ev = x.kind === 'ev';
+    return `<button type="button" class="kc-row" ${ev ? `data-evopen="${esc(x.e.id)}"` : `data-apmemo="${esc(x.a.k)}"`}>
+      ${tm(x.time, '', '—')}<span class="kc-bar mine"></span>
+      <span class="kc-tt">${ev ? esc(x.title) : targetName(x.a.h, x.a.unit)}<span class="kc-sub"><span class="kc-tag mine">${ev ? '自分の予定' : '再訪問の約束'}</span>${esc(memoScope())}</span></span>
+      <span class="chev" aria-hidden="true">›</span></button>`;
+  }).join('');
+  let hours = '';
+  if (featTime()) {
+    const plan = o.plan[date] ? `<p class="kc-plan">この日の計画 ${fmtMin(o.plan[date])}</p>` : '';
+    if (date <= today) {
+      const dr = calDraftMin(o, date), min = dr != null ? dr : (o.log[date] || 0);
+      hours = `<div class="kc-hours"><h3>この日の奉仕時間<small>${esc(memoScope())}</small></h3>${plan}${dminHtml(min)}
+        <button type="button" class="btn primary block" id="kcMinSave">奉仕時間を保存する</button></div>`;
+    } else if (plan) hours = `<div class="kc-hours">${plan}</div>`;
+  }
+  return `<section class="kc-day" id="kcDay" data-date="${date}" aria-labelledby="kcDayT"><h3 class="kc-dayhead" id="kcDayT"><span>${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）${hn ? `　${esc(hn)}` : ''}</span>${date === today ? '<small>今日</small>' : ''}</h3>
+    ${rows || '<p class="kc-none">この日の予定はありません。</p>'}${hours}
+    <button type="button" class="kc-add" id="kcAdd" data-addday="${date}"><span class="kc-plus" aria-hidden="true">＋</span>この日に予定を入れる</button></section>`;
+}
+/* その日の奉仕時間の欄（カレンダーの下）：数字を押して入れる・−／＋は15分ずつ・保存。
+   ホームの中身は描き直される（かんたんモードは中身を入れかえる）ので、#view-home にまとめて1回だけつける */
+function bindDayMin() {
+  const home = $('#view-home'); if (!home) return;
+  const inMin = el => el && (el.id === 'dMinH' || el.id === 'dMinM') && el.closest('#kcDay');
+  const dayOf = () => { const b = $('#kcDay'); return b ? b.dataset.date : ''; };
+  const digits = el => { const v = String(el.value).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, ''); if (v !== el.value) el.value = v; return Number(v) || 0; };
+  const cur = () => { const o = myData(), d = dayOf(), dr = calDraftMin(o, d); return dr != null ? dr : (o.log[d] || 0); };
+  const readIn = () => { const iH = $('#kcDay #dMinH'), iM = $('#kcDay #dMinM'); if (!iH || !iM) return cur(); const min = Math.min(DAY_MAX_MIN, digits(iH) * 60 + digits(iM)); calSetDraft(dayOf(), min); return min; };
+  const show = min => { const iH = $('#kcDay #dMinH'), iM = $('#kcDay #dMinM'); if (iH) iH.value = Math.floor(min / 60); if (iM) iM.value = min % 60; };
+  const pickAll = el => { try { el.setSelectionRange(0, el.value.length); } catch (e) { /* 何もしない */ } };
+  let fresh = null; // 押したら数字を全部えらんで、そのまま打ちかえられるように（指をはなしたときに選びが外れないよう、最初の1回だけ止める）
+  home.addEventListener('input', e => { if (inMin(e.target)) readIn(); });
+  home.addEventListener('focusin', e => { if (!inMin(e.target)) return; fresh = e.target; setTimeout(() => { if (fresh === e.target) pickAll(e.target); }, 0); });
+  home.addEventListener('mouseup', e => { if (inMin(e.target) && fresh === e.target) { e.preventDefault(); fresh = null; pickAll(e.target); } });
+  home.addEventListener('focusout', e => {
+    if (!inMin(e.target)) return;
+    fresh = null; show(readIn()); // 「90分」は「1時間30分」に直して見せる
+    // 打っている途中にとばした描き直しは、少し待ってから（すぐだと、押そうとしている＋や保存のボタンが入れかわる）
+    if (calStale) setTimeout(() => { const a = document.activeElement; if (calStale && !(a && (a.id === 'dMinH' || a.id === 'dMinM'))) renderHome(); }, 450);
+  });
+  home.addEventListener('keydown', e => { if (inMin(e.target) && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  home.addEventListener('click', e => {
+    if (inMin(e.target) && fresh === e.target) { fresh = null; pickAll(e.target); return; }
+    const b = e.target.closest && e.target.closest('#kcDay [data-dm]');
+    if (b) { const m = Math.min(DAY_MAX_MIN, Math.max(0, readIn() + Number(b.dataset.dm))); calSetDraft(dayOf(), m); show(m); return; }
+    if (e.target.closest && e.target.closest('#kcMinSave')) {
+      const d = dayOf(), min = readIn(); if (!d) return;
+      const a = document.activeElement; if (a && (a.id === 'dMinH' || a.id === 'dMinM')) a.blur(); // 打っている途中でも、描き直してよいように
+      const x = myData(); if (min) x.log[d] = min; else delete x.log[d]; mySave(x);
+      calMinDraft = null; renderHome();
       toast('奉仕時間を保存しました');
-    };
-    $('#evAdd').onclick = () => {
-      const title = $('#evTitle').value.trim(); if (!title) { toast('予定の内容を入れてください'); return; }
-      const x = myData(); x.events.push({ id: uid(), date, time: $('#evTime').value || '', title }); mySave(x); renderHome(); paint();
-    };
-    $$('[data-evdel]', S).forEach(b => b.onclick = () => { const x = myData(); x.events = x.events.filter(e => e.id !== b.dataset.evdel); mySave(x); renderHome(); paint(); });
-    if ($('#dAddSched')) $('#dAddSched').onclick = () => openSchedForm(null, date, () => openDay(date));
-    $$('[data-apmemo2]', S).forEach(b => b.onclick = () => openMemo(b.dataset.apmemo2, () => openDay(date)));
+    }
+  });
+}
+/* 日を押した・長押しした・ほかの画面から「この日」を開くとき：その日をえらんで、下のその日の予定まで動かす */
+const isYmd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+function selectDay(date, opt) {
+  if (!isYmd(date)) return; // 日付の形でないもの（取りこんだデータなど）は受けつけない
+  calLeave(date);
+  calSel = date;
+  const d = parseYmd(date); calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  if (currentView !== 'home') showView('home'); else renderHome();
+  // かんたんモードでカレンダーを閉じているとき（「これからの予定」から来た）は、カレンダーを開く
+  const kb = $('#kCalBtn'); if (!$('#kcDay') && kb && kb.getAttribute('aria-expanded') !== 'true') kb.click();
+  if (opt && opt.noScroll) return;
+  const go = () => {
+    const box = $('#kcDay'); if (!box) return;
+    const r = box.getBoundingClientRect(), vh = innerHeight || document.documentElement.clientHeight;
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 文字を大きくしていても、その日の予定のはじめが見えるところまで（下の帯に隠れないよう、上に少し余白）
+    if (r.top < 70 || r.top > vh * 0.45) box.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+    if (opt && opt.focusMin && $('#dMinH')) setTimeout(() => $('#dMinH').focus({ preventScroll: true }), smooth ? 400 : 0);
   };
+  requestAnimationFrame(go);
+}
+/* 前の「この日」の画面（openDay）を呼んでいたところ（記録のあとの「直す」など）は、ホームのその日へ */
+function openDay(date) { closeSheet(); if (calMinDraft && calMinDraft.date === date) calMinDraft = null; selectDay(date, { focusMin: featTime() }); } // 記録のあとの「直す」：保存した値を出す
+/* 予定を入れる入口（下のボタン・日の長押し） */
+function openAddFor(date) {
+  if (!isYmd(date)) return;
+  const sv = calLeave(date, true); // ほかの日の入れかけの時間は保存（知らせは画面を開いたあとに出す。開くと前の知らせが消えるため）
+  calSel = date;
+  if (!canAddSched()) { openEventForm(date); if (sv) calSavedToast(sv); return; }
+  setSheet(headHtml(null, 'どんな予定を入れますか', esc(fmtYmd(date))) + `
+    <div class="kc-pick">
+      <button type="button" id="kcPickMine"><span class="kc-pic" style="background:var(--met)" aria-hidden="true" data-notr>${jaUi() ? '私' : 'M'}</span><span>自分だけの予定<small>このスマホの中だけ。ほかの人には見えません</small></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" id="kcPickSched"><span class="kc-pic" style="background:#0E7C66" aria-hidden="true" data-notr>${jaUi() ? '集' : 'R'}</span><span>奉仕の集まり<small>${isAdmin() ? '全体か、えらんだグループに見えます' : isOverseer() ? 'グループか全体のみんなに見えます' : '全体のみんなに見えます'}</small></span><span class="chev" aria-hidden="true">›</span></button>
+    </div>`);
+  const again = () => openAddFor(date); // 「もどる」で、この えらぶ画面へ
+  $('#kcPickMine').onclick = () => openEventForm(date, again);
+  $('#kcPickSched').onclick = () => openSchedForm(null, date, null, null, again);
+  if (sv) calSavedToast(sv);
+}
+/* 自分の予定を入れる（集まりの予定の画面と同じ作り：いつ・なにをする・下にまとめと もどる／保存する） */
+function openEventForm(date, cancel) {
+  const IC = SF_IC;
+  setSheet(`<div class="sf-top"><span class="grab" aria-hidden="true"></span>${headHtml(null, '自分の予定を入れる', '')}
+      <nav class="sf-steps" aria-label="入力のまとまり">${[['evSWhen', 'いつ'], ['evSWhat', 'なにをする']].map(([id, l], i) =>
+        `<button type="button" data-sfgo="${id}" aria-current="${i === 0}">${l}</button>`).join('')}</nav></div>
+    <section class="sf-sec" id="evSWhen" aria-labelledby="evHWhen"><h3 class="sf-sech" id="evHWhen">${IC.cal}いつ</h3><div class="sf-card">
+      ${sfTile('evDate', '日にち', 'date', date, 'えらぶ')}
+      <div class="sf-times">${sfTile('evTime', '時刻', 'time', '', 'なくてもよい', `<button type="button" class="sf-tclear" id="evTimeClear" aria-label="時刻を消す" hidden>${IC.x}</button><span class="sf-ti" id="evTimeIc">${IC.clock}</span>`)}</div></div></section>
+    <section class="sf-sec" id="evSWhat" aria-labelledby="evHWhat"><h3 class="sf-sech" id="evHWhat">${IC.msg}なにをする</h3><div class="sf-card">
+      <div><label class="sf-lab" for="evTitle">予定の内容</label><input class="sf-in" type="text" id="evTitle" maxlength="40" placeholder="例：〇〇さんと奉仕" autocomplete="off">
+        <p class="sf-err" id="evTitleErr" hidden>予定の内容を入れてください</p></div>
+      <div class="sf-note">${IC.info}<span>${memoSyncOn() ? '本人の端末だけに保存します。係やほかの人には見えません。' : 'このスマホの中だけに保存します。係やほかの人には見えません。'}</span></div></div></section>
+    <div class="sf-foot"><p class="sf-sum" id="evSum"></p>
+      <div class="sf-acts"><button type="button" class="sf-btnb" id="evBack">もどる</button><button type="button" class="sf-btnb save" id="evSave">保存する</button></div></div>`);
+  $('#sheet').classList.add('sf-sheet');
+  const paint = () => {
+    const dv = $('#evDate').value, tv = $('#evTime').value;
+    const D1 = $('#evDateV'), T1 = $('#evTimeV');
+    D1.classList.toggle('none', !dv); D1.textContent = dv ? fmtYmd(dv) : 'えらぶ';
+    T1.classList.toggle('none', !tv); T1.textContent = tv ? hm0(tv) : 'なくてもよい';
+    $('#evTimeClear').hidden = !tv; $('#evTimeIc').hidden = !!tv;
+    $('#evSum').innerHTML = IC.cal + (dv ? `<span class="sf-sd">${esc(fmtYmd(dv))}</span>` : '<span class="sf-sd none">日にちが入っていません</span>')
+      + (tv ? `<span>${esc(hm0(tv))}</span>` : '') + '<span>自分だけ</span>';
+  };
+  ['evDate', 'evTime'].forEach(id => {
+    const e = $('#' + id);
+    ['input', 'change'].forEach(ev => e.addEventListener(ev, paint));
+    e.addEventListener('click', () => { if (!matchMedia('(pointer: coarse)').matches && e.showPicker) { try { e.showPicker(); } catch (er) { /* 開けないブラウザは、そのまま */ } } });
+  });
+  $('#evTimeClear').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); $('#evTime').value = ''; paint(); $('#evTime').focus({ preventScroll: true }); };
+  $('#evTitle').addEventListener('input', () => { $('#evTitle').removeAttribute('aria-invalid'); $('#evTitle').removeAttribute('aria-describedby'); $('#evTitleErr').hidden = true; });
   paint();
+  sfWire(['evSWhen', 'evSWhat']);
+  $('#evBack').onclick = () => (cancel ? cancel() : closeSheet());
+  $('#evSave').onclick = () => {
+    const dt = $('#evDate').value, title = $('#evTitle').value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) { toast('日にちを入れてください'); return; }
+    if (!title) {
+      toast('予定の内容を入れてください');
+      $('#evTitle').setAttribute('aria-invalid', 'true'); $('#evTitle').setAttribute('aria-describedby', 'evTitleErr'); $('#evTitleErr').hidden = false; $('#evTitle').focus();
+      return;
+    }
+    const sv = calLeave(dt, true);
+    const x = myData(); x.events.push({ id: uid(), date: dt, time: $('#evTime').value || '', title }); mySave(x);
+    closeSheet(); selectDay(dt, { noScroll: true });
+    if (sv) calSavedToast(sv, '自分の予定を入れました。'); else toast('自分の予定を入れました');
+  };
+}
+/* 自分の予定を押したとき：Googleカレンダーに入れる・地図をひらく（おすすめから入れた予定）・消す */
+function openEventActions(id) {
+  const e = myData().events.find(x => x.id === id); if (!e) return;
+  setSheet(headHtml(null, esc(fmtYmd(e.date)), '自分の予定') + `
+    <div class="schedbox"><p class="rt">${e.time ? esc(hm0(e.time)) + '　' : ''}${esc(e.title)}</p><p class="muted">${esc(memoScope())}</p></div>
+    ${e.tid ? `<button type="button" class="btn primary block" data-kgopen="${esc(e.id)}">地図をひらく</button>` : ''}
+    <a class="btn${e.tid ? '' : ' primary'} block" href="${gcalUrl(e.title, e.date, e.time, '', '', '')}" target="_blank" rel="noopener">Googleカレンダーに入れる</a>
+    <button type="button" class="btn block danger" id="evDel">この予定を消す</button>
+    <button type="button" class="btn block" data-close>閉じる</button>`);
+  $('#evDel').onclick = async () => {
+    if (!await ask('', { title: 'この予定を消しますか？', body: `${fmtYmd(e.date)}　${e.time ? hm0(e.time) + ' ' : ''}${e.title}`, danger: true, ok: '消す' })) return;
+    const x = myData(); x.events = x.events.filter(v => v.id !== e.id); mySave(x);
+    closeSheet(); renderHome(); toast('自分の予定を消しました');
+  };
+}
+/* カレンダーの指の動き：日の長押し（0.5秒）で、その日に予定を入れる画面。左右にはらうと月を変える（左へ＝次の月）。
+   指が動いたら長押しはやめる。たてに動いたときは、ふつうのスクロール */
+let calLpAt = 0;
+function bindCalLongPress() {
+  const home = $('#view-home'); if (!home) return;
+  let t = 0, cell = null, x0 = 0, y0 = 0, grid = false, fired = false, eatT = 0;
+  const stopLp = () => { clearTimeout(t); t = 0; if (cell) cell.classList.remove('pressing'); cell = null; };
+  // 長押しで画面が開いたあと、指を離したときの「押した」が、開いた画面のボタン（「自分だけの予定」・日にちの欄）に当たらないよう1回だけ止める
+  const eat = ev => { ev.preventDefault(); ev.stopPropagation(); uneat(); };
+  const uneat = () => { document.removeEventListener('click', eat, true); clearTimeout(eatT); eatT = 0; };
+  home.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    grid = !!e.target.closest('.kc-grid'); x0 = e.clientX; y0 = e.clientY;
+    const c = e.target.closest('.kc-d[data-day]'); stopLp(); if (!c) return;
+    cell = c; c.classList.add('pressing');
+    t = setTimeout(() => {
+      const day = c.dataset.day; stopLp(); calLpAt = Date.now();
+      fired = true; uneat(); document.addEventListener('click', eat, true); eatT = setTimeout(uneat, 5000);
+      if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* 何もしない */ } }
+      const sv = calLeave(day, true); selectDay(day, { noScroll: true }); openAddFor(day); if (sv) calSavedToast(sv);
+    }, 500);
+  });
+  home.addEventListener('pointermove', e => { if (cell && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stopLp(); });
+  const release = () => { if (fired) { fired = false; clearTimeout(eatT); eatT = setTimeout(uneat, 400); } };
+  document.addEventListener('pointerup', release, true); document.addEventListener('pointercancel', release, true);
+  home.addEventListener('pointerup', e => {
+    stopLp();
+    if (!grid) return; grid = false;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    calLpAt = Date.now(); // はらったあとの「押した」は、日をえらばない
+    const b = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    calLeave(''); calMonth = new Date(b.getFullYear(), b.getMonth() + (dx < 0 ? 1 : -1), 1); renderHome();
+  });
+  home.addEventListener('pointercancel', () => { stopLp(); grid = false; });
+  home.addEventListener('contextmenu', e => { if (e.target.closest('.kc-d')) e.preventDefault(); });
 }
 
 
@@ -15418,16 +15624,23 @@ function readNext(p) {
 }
 function fmtNext(n) { return `${fmtYmd(n.date)}${n.time ? ' ' + n.time : ''}`; }
 /* その日の、自分の再訪問の約束 */
-function apptsOn(date) {
-  if (!Store.data || !featFollow()) return [];
-  const o = memoAll(), out = [];
+let apptCache = null; // カレンダーを描くあいだだけ：日ごとの約束（メモを1回だけ読む）
+function apptsByDate() {
+  const by = {};
+  if (!Store.data || !featFollow()) return by;
+  const o = memoAll(), myId = me().id;
   Object.keys(o).forEach(k => {
-    const m = o[k], f = fol(k);
-    if (!m || !m.next || m.next.date !== date || !f || f.by !== me().id) return;
+    const m = o[k]; if (!m || !m.next || !m.next.date) return;
+    const f = fol(k); if (!f || f.by !== myId) return;
     const [hid, unit] = parseKey(k), h = houseById(hid);
-    if (h) out.push({ k, h, unit, next: m.next });
+    if (h) (by[m.next.date] = by[m.next.date] || []).push({ k, h, unit, next: m.next });
   });
-  return out.sort((a, b) => ((a.next.time || '99') < (b.next.time || '99') ? -1 : 1));
+  Object.keys(by).forEach(d => by[d].sort((a, b) => ((a.next.time || '99') < (b.next.time || '99') ? -1 : 1)));
+  return by;
+}
+function apptsOn(date) {
+  if (apptCache) return apptCache[date] || [];
+  return apptsByDate()[date] || [];
 }
 function clearAppt(k) {
   const o = memoAll();
@@ -15435,13 +15648,6 @@ function clearAppt(k) {
   delete o[k].next;
   if (!o[k].text) delete o[k];
   memoSaveAll(o);
-}
-function apptDayHtml(date) {
-  const list = apptsOn(date);
-  if (!list.length) return '';
-  return `<p class="q" style="font-size:17px">再訪問の約束</p>` + list.map(a => `<article class="ritem k-handoff"><div>
-      <p class="rt">${a.next.time ? esc(a.next.time) + '　' : ''}${targetName(a.h, a.unit)}</p></div>
-      <button type="button" class="btn small" data-apmemo2="${esc(a.k)}">メモ・記録</button></article>`).join('');
 }
 const ICO_RE = SVG('<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7"/><path d="M20 4v4.7h-4.7"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3"/><path d="M4 20v-4.7h4.7"/>');
 
@@ -15719,11 +15925,24 @@ function renderHome() {
   $('#homeGoal').innerHTML = goalHtml(o);
   $('#homeMonthEnd').innerHTML = monthEndHtml(o);
   }
-  $('#homeCal').innerHTML = calHtml(o);
+  {
+    const hc = $('#homeCal'), fa = document.activeElement;
+    const inHc = fa && hc && fa !== document.body && hc.contains(fa);
+    calSkipped = false;
+    if (inHc && (fa.id === 'dMinH' || fa.id === 'dMinM')) { calSkipped = calStale = true; /* 打っている途中（同期など）：キーボードが閉じないよう、ここは描き直さない。欄を離れたら描き直す */ }
+    else {
+      calStale = false;
+      const sel = !inHc ? '' : fa.dataset.day ? `[data-day="${fa.dataset.day}"]` : fa.id ? '#' + fa.id : fa.dataset.cm ? `[data-cm="${fa.dataset.cm}"]` : fa.hasAttribute('data-cmtoday') ? '[data-cmtoday]' : '';
+      hc.innerHTML = calHtml(o);
+      if (sel) { const el = hc.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
+    }
+  }
   // ②の対応：グループ監督の「グループ」タブをなくしたので、そこにあった月の予定印刷（掲示板用）をホームに置く
   // 司会者（監督でない人）は、全体の集まりの予定を入れるボタンだけ（月の予定の印刷は区域係・監督だけ。2026-11-11）
-  $('#homeSchedTools').innerHTML = canAddSched()
-    ? `<button type="button" class="btn primary block" id="homeScNew">＋ 集まりの予定を入れる</button>${isAdmin() || isOverseer() ? printMonthPicker('homeScPrint') : ''}` : '';
+  // 予定を入れる入口は、カレンダーの下の「この日に予定を入れる」と日の長押し（2026.13.220）。ここは月の予定の印刷（区域係・監督）。
+  // かんたんモードはカレンダーが「カレンダーで見る」の中なので、集まりを入れられる人には同じ入口（今日の日で開く）をここにも出す
+  $('#homeSchedTools').innerHTML = (isSimple() && canAddSched() ? '<button type="button" class="btn primary block" id="kcTopAdd">＋ 予定を入れる</button>' : '')
+    + (isAdmin() || isOverseer() ? printMonthPicker('homeScPrint') : '');
   if (window.IkenR) IkenR.home(); // こまったこと・提案を送る（iken.js）
   if (window.dougaHomeCard) dougaHomeCard(); // はじめての方へ（使い方の動画のカード）
 }
@@ -15777,8 +15996,7 @@ function bindSwipe() {
     const sw = r.parentNode;
     if (sw && sw.classList.contains('open')) { sw.classList.remove('open'); return; } // 開いていたら閉じるだけ
     const s = D().schedules.find(x => x.id === r.dataset.sopen); if (!s) return;
-    const day = !$('#sheet').hidden ? dayCtx : null;
-    openSchedActions(s, day ? () => openDay(day) : null);
+    openSchedActions(s, null);
   };
   document.addEventListener('click', e => { const r = e.target.closest('[data-sopen]'); if (r) openRow(r); });
   document.addEventListener('keydown', e => {
@@ -15790,11 +16008,9 @@ function bindSwipe() {
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-scact]'); if (!b) return;
     const s = D().schedules.find(x => x.id === b.dataset.sid); if (!s) return;
-    const day = !$('#sheet').hidden ? dayCtx : null, back = day ? () => openDay(day) : null;
-    if (b.dataset.scact === 'edit') { openSchedForm(s, null, back); return; }
+    if (b.dataset.scact === 'edit') { openSchedForm(s, null, null); return; }
     if (!await ask(`${fmtYmd(s.date)}　${s.time || ''} ${s.place || '場所未定'} の予定を消します。よろしいですか？`)) return;
     commit('集まりの予定を消しました', () => { D().schedules = D().schedules.filter(x => x.id !== s.id); });
-    if (back) back();
   });
 }
 /* おすすめのタブ */
@@ -15815,6 +16031,7 @@ function bindReco() {
   });
 }
 function bindHome() {
+  bindCalLongPress(); bindDayMin();
   $('#view-home').addEventListener('click', e => {
     const q = sel => e.target.closest(sel);
     let x;
@@ -15828,10 +16045,12 @@ function bindHome() {
     else if (q('#goalEdit')) openGoalPlan();
     else if (q('#goalReport')) openReportSheet(reportYmNow(), { pick: true });
     else if (q('#monthHist')) openMonthHist();
-    else if ((x = q('[data-cm]'))) { const b = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1); calMonth = new Date(b.getFullYear(), b.getMonth() + Number(x.dataset.cm), 1); renderHome(); }
-    else if ((x = q('[data-day]'))) openDay(x.dataset.day);
-    else if ((x = q('[data-calmode]'))) { calMode = x.dataset.calmode; renderHome(); }
-    else if (q('#homeScNew')) openSchedForm(null, null, null);
+    else if ((x = q('[data-cm]'))) { const b = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1); calLeave(''); calMonth = new Date(b.getFullYear(), b.getMonth() + Number(x.dataset.cm), 1); renderHome(); }
+    else if (q('[data-cmtoday]')) { calLeave(ymd(new Date())); calMonth = null; calSel = null; renderHome(); }
+    else if ((x = q('[data-day]'))) { if (Date.now() - calLpAt < 700) return; selectDay(x.dataset.day); } // 長押しのあとの「押した」は、えらび直さない
+    else if ((x = q('[data-evopen]'))) openEventActions(x.dataset.evopen);
+    else if ((x = q('#kcAdd'))) openAddFor(x.dataset.addday);
+    else if (q('#kcTopAdd')) openAddFor(ymd(new Date()));
     else if (q('#homeScPrint')) printPickedMonth('homeScPrint');
   });
 }
@@ -15853,7 +16072,62 @@ let pickPlace = null; // 区域マップの地図で場所をえらんでいる�
 let schedFitFn = null; // 集まりの予定の画面：画面の大きさが変わったときの合わせ（開き直しても1つだけ）
 /* 全体の集まりの司会者の候補：監督・司会者（グループのある人）の名前（あいうえお順） */
 const schedHostCands = () => D().users.filter(u => !u.inactive && u.group && (u.overseer || u.leader)).sort(byKana).map(u => u.name);
-function openSchedForm(s, date, back, draft) {
+/* 集まりの予定・自分の予定の入力画面（.sf-*）で使う印・日にち時刻の板・上下の固定と「いつ…」の印（2026.13.221 で openSchedForm から外に出した。中身は同じ） */
+const SF_SV = p => `<svg class="sf-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const SF_IC = {
+  cal: SF_SV('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+  clock: SF_SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  pin: SF_SV('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
+  ppl: SF_SV('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.6c2.4.2 4 1.7 4.5 4.4"/>'),
+  msg: SF_SV('<path d="M4 5.5h16v10H9l-5 4z"/>'),
+  chev: SF_SV('<path d="M9 5l7 7-7 7"/>'),
+  x: SF_SV('<path d="M6 6l12 12M18 6L6 18"/>'),
+  check: SF_SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  info: SF_SV('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/>'),
+  trash: SF_SV('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'),
+  pinFill: '<svg class="sf-ic" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12zm0-9.2a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z"/></svg>',
+  thumb: '<svg viewBox="0 0 56 56" width="52" height="52" aria-hidden="true"><rect width="56" height="56" fill="#E5EEE7"/><path d="M-4 38L60 18M14 -4l10 64M38 -4L30 60" stroke="#fff" stroke-width="5"/><path d="M6 8h14v12H6zM34 32h14v14H34z" fill="#D5E3DA"/><path d="M28 13c-4.4 0-8 3.4-8 7.8 0 6 8 13.2 8 13.2s8-7.2 8-13.2c0-4.4-3.6-7.8-8-7.8z" fill="currentColor"/><circle cx="28" cy="21" r="3" fill="#fff"/></svg>'
+};
+const sfHm = t => (t ? t.replace(/^0(\d)/, '$1') : ''); // 09:30 → 9:30
+const sfTile = (id, label, type, val, empty, extra) => `<label class="sf-tile" for="${id}">
+    <span class="sf-tv"><span class="sf-tl">${label}</span><span class="sf-tt${val ? '' : ' none'}" id="${id}V">${val ? esc(type === 'date' ? fmtYmd(val) : sfHm(val)) : empty}</span></span>
+    ${extra || `<span class="sf-ti">${type === 'date' ? SF_IC.cal : SF_IC.clock}</span>`}
+    <input type="${type}" id="${id}" value="${esc(val)}" aria-label="${label}"></label>`;
+/* 上の「いつ・どこで…」の印・上下の固定の高さ・スマホの入力欄を真ん中へ。secs：まとまりの id（上から順） */
+function sfWire(secs) {
+  const sheetEl = $('#sheet');
+  /* 上と下の固定部分の高さ（--sfTop・--sfFoot）：フォーカスや「いつ・どこで…」で動いたとき、固定部分の下に隠れないように（scroll-padding）。
+     文字を大きくしている・画面が小さいときは、固定すると入力する場所が残らないので、固定をやめる（sf-compact）。監査 H-1・I-3 */
+  const fitSheet = () => {
+    if (!sheetEl.classList.contains('sf-sheet') || !$('#' + secs[0])) { removeEventListener('resize', fitSheet); return; }
+    const top = $('#sheet .sf-top'), foot = $('#sheet .sf-foot');
+    // 1段目：上の固定をやめ、下のまとめを出さない（sf-compact）。2段目：それでも高すぎれば、下の操作も固定しない（sf-compact2）
+    // 入力中（スマホ）に下の操作が static になっていても数えるように、計算後の position ではなく付けたクラスで見る（再監査 I-A）
+    const tooBig = () => ((sheetEl.classList.contains('sf-compact') ? 0 : top.offsetHeight) + (sheetEl.classList.contains('sf-compact2') ? 0 : foot.offsetHeight)) / Math.max(1, sheetEl.clientHeight) > 0.4;
+    sheetEl.classList.remove('sf-compact', 'sf-compact2');
+    if (tooBig()) { sheetEl.classList.add('sf-compact'); if (tooBig()) sheetEl.classList.add('sf-compact2'); }
+    const c1 = sheetEl.classList.contains('sf-compact'), c2 = sheetEl.classList.contains('sf-compact2');
+    sheetEl.style.setProperty('--sfTop', (c1 ? 0 : top.offsetHeight) + 'px');
+    sheetEl.style.setProperty('--sfFoot', (c2 ? 0 : foot.offsetHeight) + 'px');
+  };
+  if (schedFitFn) removeEventListener('resize', schedFitFn); schedFitFn = fitSheet; addEventListener('resize', fitSheet);
+  $$('#sheet [data-sfgo]').forEach(b => { b.onclick = () => {
+    $('#' + b.dataset.sfgo).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }; });
+  const paintStep = () => {
+    if (!sheetEl.classList.contains('sf-sheet') || !$('#' + secs[0])) return;
+    const line = sheetEl.getBoundingClientRect().top + $('#sheet .sf-top').getBoundingClientRect().height + 40;
+    let cur = secs[0];
+    secs.forEach(id => { if ($('#' + id).getBoundingClientRect().top <= line) cur = id; });
+    if (sheetEl.scrollTop + sheetEl.clientHeight >= sheetEl.scrollHeight - 4) cur = secs[secs.length - 1];
+    $$('#sheet [data-sfgo]').forEach(b => b.setAttribute('aria-current', String(b.dataset.sfgo === cur)));
+  };
+  sheetEl.onscroll = paintStep; // 開き直しても1つだけ（setSheet・closeSheet で外す。監査 M-1）
+  // スマホで文字を入れる欄：キーボードが出ても、下のボタンに隠れないように真ん中へ（PC では動かさない・監査 M-8）
+  if (matchMedia('(pointer: coarse)').matches) $$('#sheet input.sf-in').forEach(e => e.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300)));
+  fitSheet(); requestAnimationFrame(fitSheet); // 下のまとめを書いてから、上下の高さをはかる。スペイン語の置きかえのあとにもう一度
+}
+function openSchedForm(s, date, back, draft, cancel) {
   const admin = isAdmin(), ov = !admin && isOverseer(), groups = groupsAll();
   const v = (k, def) => (draft && draft[k] != null ? draft[k] : (s && s[k] != null ? s[k] : def));
   // どの予定か：区域係＝全体かどのグループでも／監督＝自分のグループか全体／司会者＝全体だけ（2026-11-11）
@@ -15868,28 +16142,11 @@ function openSchedForm(s, date, back, draft) {
      「いつ・どこで・どのグループの予定か・ひとこと」の白い面に分け、上に今いるまとまりの印、下に「もどる・保存する」と入れる内容のまとめをいつも出す。
      日にち・時刻は本物の入力欄を透明にして板に重ね、押すとスマホの日付・時刻のダイヤルが開く（見えるのは曜日つきの字）。
      見た目は index.html の .sf-* と #sheet.sf-sheet（この画面を開いている間だけ。setSheet で外れる） */
-  const SV = p => `<svg class="sf-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const IC = {
-    cal: SV('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
-    clock: SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
-    pin: SV('<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
-    ppl: SV('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.6c2.4.2 4 1.7 4.5 4.4"/>'),
-    msg: SV('<path d="M4 5.5h16v10H9l-5 4z"/>'),
-    chev: SV('<path d="M9 5l7 7-7 7"/>'),
-    x: SV('<path d="M6 6l12 12M18 6L6 18"/>'),
-    check: SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
-    info: SV('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/>'),
-    trash: SV('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'),
-    pinFill: '<svg class="sf-ic" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12zm0-9.2a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z"/></svg>',
-    thumb: '<svg viewBox="0 0 56 56" width="52" height="52" aria-hidden="true"><rect width="56" height="56" fill="#E5EEE7"/><path d="M-4 38L60 18M14 -4l10 64M38 -4L30 60" stroke="#fff" stroke-width="5"/><path d="M6 8h14v12H6zM34 32h14v14H34z" fill="#D5E3DA"/><path d="M28 13c-4.4 0-8 3.4-8 7.8 0 6 8 13.2 8 13.2s8-7.2 8-13.2c0-4.4-3.6-7.8-8-7.8z" fill="currentColor"/><circle cx="28" cy="21" r="3" fill="#fff"/></svg>'
-  };
+  const IC = SF_IC;
   const OPT = '<span class="sf-opt">なくてもよい</span>';
   const hm = t => (t ? t.replace(/^0(\d)/, '$1') : ''); // 09:30 → 9:30
   // 日にち・時刻の板（id の入力欄はそのまま。見える字は id + 'V'）
-  const tile = (id, label, type, val, empty, extra) => `<label class="sf-tile" for="${id}">
-      <span class="sf-tv"><span class="sf-tl">${label}</span><span class="sf-tt${val ? '' : ' none'}" id="${id}V">${val ? esc(type === 'date' ? fmtYmd(val) : hm(val)) : empty}</span></span>
-      ${extra || `<span class="sf-ti">${type === 'date' ? IC.cal : IC.clock}</span>`}
-      <input type="${type}" id="${id}" value="${esc(val)}" aria-label="${label}"></label>`;
+  const tile = sfTile;
   // どのグループの予定か：えらぶ板（押せば決まる・今の値はチェックの印でも分かる）。グループが多い会衆（10以上）は今までのプルダウン
   const gChoices = admin ? [''].concat(groups) : ov ? [myGroup()].concat(!s || s.by === me().id ? [''] : []) : null;
   const gLabel = g => (g ? `${esc(g)}グループ` : '全体');
@@ -16009,48 +16266,17 @@ function openSchedForm(s, date, back, draft) {
       e.preventDefault(); pickG(gBtns[j]); gBtns[j].focus();
     };
   });
-  /* 上の「いつ・どこで…」：押すとそこへ。スクロールに合わせて、今いるまとまりに印 */
-  const sheetEl = $('#sheet'), secs = ['scSWhen', 'scSWhere', 'scSWho', 'scSNote'];
-  /* 上と下の固定部分の高さ（--sfTop・--sfFoot）：フォーカスや「いつ・どこで…」で動いたとき、固定部分の下に隠れないように（scroll-padding）。
-     文字を大きくしている・画面が小さいときは、固定すると入力する場所が残らないので、固定をやめる（sf-compact）。監査 H-1・I-3 */
-  const fitSheet = () => {
-    if (!sheetEl.classList.contains('sf-sheet') || !$('#scSWhen')) { removeEventListener('resize', fitSheet); return; }
-    const top = $('#sheet .sf-top'), foot = $('#sheet .sf-foot');
-    // 1段目：上の固定をやめ、下のまとめを出さない（sf-compact）。2段目：それでも高すぎれば、下の操作も固定しない（sf-compact2）
-    // 入力中（スマホ）に下の操作が static になっていても数えるように、計算後の position ではなく付けたクラスで見る（再監査 I-A）
-    const tooBig = () => ((sheetEl.classList.contains('sf-compact') ? 0 : top.offsetHeight) + (sheetEl.classList.contains('sf-compact2') ? 0 : foot.offsetHeight)) / Math.max(1, sheetEl.clientHeight) > 0.4;
-    sheetEl.classList.remove('sf-compact', 'sf-compact2');
-    if (tooBig()) { sheetEl.classList.add('sf-compact'); if (tooBig()) sheetEl.classList.add('sf-compact2'); }
-    const c1 = sheetEl.classList.contains('sf-compact'), c2 = sheetEl.classList.contains('sf-compact2');
-    sheetEl.style.setProperty('--sfTop', (c1 ? 0 : top.offsetHeight) + 'px');
-    sheetEl.style.setProperty('--sfFoot', (c2 ? 0 : foot.offsetHeight) + 'px');
-  };
-  if (schedFitFn) removeEventListener('resize', schedFitFn); schedFitFn = fitSheet; addEventListener('resize', fitSheet);
-  $$('#sheet [data-sfgo]').forEach(b => { b.onclick = () => {
-    $('#' + b.dataset.sfgo).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }; });
-  const paintStep = () => {
-    if (!sheetEl.classList.contains('sf-sheet') || !$('#scSWhen')) return;
-    const line = sheetEl.getBoundingClientRect().top + $('#sheet .sf-top').getBoundingClientRect().height + 40;
-    let cur = secs[0];
-    secs.forEach(id => { if ($('#' + id).getBoundingClientRect().top <= line) cur = id; });
-    if (sheetEl.scrollTop + sheetEl.clientHeight >= sheetEl.scrollHeight - 4) cur = secs[secs.length - 1];
-    $$('#sheet [data-sfgo]').forEach(b => b.setAttribute('aria-current', String(b.dataset.sfgo === cur)));
-  };
-  sheetEl.onscroll = paintStep; // 開き直しても1つだけ（setSheet・closeSheet で外す。監査 M-1）
-  // スマホで文字を入れる欄：キーボードが出ても、下のボタンに隠れないように真ん中へ（PC では動かさない・監査 M-8）
-  if (matchMedia('(pointer: coarse)').matches) $$('#sheet input.sf-in').forEach(e => e.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300)));
   $('#scMap').addEventListener('input', () => { $('#scMap').removeAttribute('aria-invalid'); $('#scMap').removeAttribute('aria-describedby'); $('#scMapErr').hidden = true; });
   paintAll();
-  fitSheet(); requestAnimationFrame(fitSheet); // 下のまとめを書いてから、上下の高さをはかる。スペイン語の置きかえのあとにもう一度
-  $('#scBack').onclick = done;
+  sfWire(['scSWhen', 'scSWhere', 'scSWho', 'scSNote']);
+  $('#scBack').onclick = () => (cancel ? cancel() : done()); // えらぶ画面から来たときは、えらぶ画面へもどる
   $('#scPick').onclick = () => {
     const d = read();
     closeSheet(); showView('map');
-    pickPlace = ll => { d.loc = [Math.round(ll.lat * 1e6) / 1e6, Math.round(ll.lng * 1e6) / 1e6]; openSchedForm(s, date, back, d); toast('場所をえらびました'); };
+    pickPlace = ll => { d.loc = [Math.round(ll.lat * 1e6) / 1e6, Math.round(ll.lng * 1e6) / 1e6]; openSchedForm(s, date, back, d, cancel); toast('場所をえらびました'); };
     toast('集まりの場所をタップしてください（地図を大きくしてから）');
   };
-  if ($('#scLocClear')) $('#scLocClear').onclick = () => { const d = read(); d.loc = null; openSchedForm(s, date, back, d); $('#scPick').focus({ preventScroll: true }); };
+  if ($('#scLocClear')) $('#scLocClear').onclick = () => { const d = read(); d.loc = null; openSchedForm(s, date, back, d, cancel); $('#scPick').focus({ preventScroll: true }); };
   $('#scSave').onclick = () => {
     const d = read();
     if (!d.date) { toast('日にちを入れてください'); return; }

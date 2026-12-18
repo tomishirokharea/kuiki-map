@@ -459,17 +459,7 @@
     if (e.rk === 'card') openAwayPick(false); else openTerr(e.tid);
   }
   const evBtn = id => `<button type="button" class="btn small" data-kgopen="${esc(id)}">地図をひらく</button>`;
-  const _calHtml = window.calHtml;
-  window.calHtml = function () {
-    let h = _calHtml.apply(this, arguments);
-    try {
-      myData().events.filter(e => e.tid).forEach(e => {
-        const needle = `${esc(e.title)}</span><small>自分の予定</small>`;
-        h = h.replace(needle, `${esc(e.title)}<br>${evBtn(e.id)}</span><small>自分の予定</small>`);
-      });
-    } catch (err) { console.error(err); }
-    return h;
-  };
+  // カレンダーの自分の予定の「地図をひらく」は、予定を押したときの画面（app.js openEventActions）に入った（2026.13.220）
   if (typeof todayTodoHtml === 'function') {
     const _todo = window.todayTodoHtml;
     window.todayTodoHtml = function () {
@@ -1114,19 +1104,6 @@
   }
   // 歯車の「使う機能」に、おすすめのタブ・ふり返りを差しこむ（文字の置きかえをやめて、差しこみ口を使う・2026.13.145）
   (window.UI_SLOTS = window.UI_SLOTS || { feat: [], map: [], start: [] }).feat.push(() => (Store.data ? prefRows() : ''));
-  const _setSheet = window.setSheet;
-  window.setSheet = function (html) {
-    try {
-      if (typeof html === 'string') {
-        if (html.indexOf('data-evdel') >= 0) {
-          myData().events.filter(e => e.tid).forEach(e => {
-            html = html.replace(`<button class="btn small danger" data-evdel="${esc(e.id)}">`, `${evBtn(e.id)}<button class="btn small danger" data-evdel="${esc(e.id)}">`);
-          });
-        }
-      }
-    } catch (err) { console.error(err); }
-    return _setSheet.call(this, html);
-  };
 
   /* ---------- 「速さを測る」に行を足す（いちばん古いスマホで0.3秒未満が目安） ---------- */
   if (typeof runPerfCheck === 'function') {
