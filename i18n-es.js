@@ -155,6 +155,7 @@ window.KUIKI_I18N.es = {
 "未": "·",
 "留": "A",
 "もう来ないでほしいと言われた": "Pidió que no volvamos",
+"再訪問のタブで「会えた」「留守」を記録しても、その家のカードが並べ替わって見えなくならないようにしました。タブを開いているあいだは並びを変えず、記録した家はそのまま同じ場所に残ります。並び順を変えたとき・さがしたとき・タブを開き直したときに、並べ直します。": "En la pestaña «Revisitas», al anotar «En casa» o «Ausente», la tarjeta de esa casa ya no cambia de lugar ni desaparece de la pantalla. Mientras la pestaña está abierta, el orden se mantiene y la casa anotada se queda en el mismo sitio. La lista se vuelve a ordenar al cambiar el orden, al buscar o al volver a abrir la pestaña.",
 "家をタップしたときの記録の画面で、これまでの記録・道順・家の編集を、はじめから出すようにしました（前の版では、上にスワイプしないと出ませんでした）。": "En la pantalla para anotar una casa, los registros anteriores, la ruta y la edición de la casa se muestran desde el principio (en la versión anterior había que deslizar hacia arriba).",
 "「会えた」で記録しますか？": "¿Anotar «En casa»?",
 "「会えた」で記録する": "Anotar «En casa»",
