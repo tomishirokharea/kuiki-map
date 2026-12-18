@@ -3543,4 +3543,13 @@ window.KUIKI_I18N.es = {
 "住居以外を割合に入れる": "Contar lugares no residenciales en el porcentaje",
 "住居以外（店・会社など）の{0}軒は、割合に入れていません": "{0} lugares no residenciales (tiendas, empresas, etc.) no se cuentan en el porcentaje",
 "区域係：「区域カードの貸し出しと返却」の設定に「住居以外の家（店・会社など）を、回り終えた割合（％）に入れる」を足しました。「入れない」にすると、ふつうの区域の割合を住居だけで数えます。特別区域で集めた店などは、その特別区域の割合に入れます。店などの家は、地図や訪ねる家から外しません。はじめは「入れる」（今までどおり）です。": "Encargado: en los ajustes «Asignación y devolución de tarjetas de territorio» se añadió «Contar lugares no residenciales (tiendas, empresas, etc.) en el porcentaje recorrido». Con «No contar», el porcentaje de los territorios normales se calcula solo con viviendas. Las tiendas reunidas en un territorio especial cuentan en ese territorio especial. Las tiendas no se quitan del mapa ni de las casas por visitar. El valor inicial es «Contar» (como hasta ahora).",
+"現在地": "Ubicación",
+"現在地を追いかける": "Seguir mi ubicación",
+"ボタンを押したときだけ": "Solo al tocar el botón",
+"地図を開いたら": "Al abrir el mapa",
+"「地図を開いたら」にすると、地図を開いたときから、歩くのに合わせて青い点と地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。電池を少し多く使います": "Con «Al abrir el mapa», desde que abre el mapa el punto azul y el mapa se mueven mientras camina, y se muestra hacia dónde mira (antes había que tocar dos veces el botón de ubicación). Toque una vez el botón de ubicación para detenerlo y otra vez para volver a seguir. Usa un poco más de batería",
+"現在地を追いかけています（押すと止まります）": "Siguiendo su ubicación (toque para detener)",
+"現在地を追いかけています。右下の現在地のボタンを1回押すと止まります": "Siguiendo su ubicación. Toque una vez el botón de ubicación (abajo a la derecha) para detenerlo",
+"現在地を追いかけるのを止めました。もう一度押すと、また追いかけます": "Se dejó de seguir su ubicación. Toque otra vez para volver a seguir",
+"設定に「現在地を追いかける」を足しました。「地図を開いたら」にすると、地図を開いたときから、歩くのに合わせて青い点と地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まります。スマホだけの設定です。": "Se agregó «Seguir mi ubicación» en Ajustes. Con «Al abrir el mapa», desde que abre el mapa el punto azul y el mapa se mueven mientras camina, y se muestra hacia dónde mira (antes había que tocar dos veces el botón de ubicación). Toque una vez el botón de ubicación para detenerlo. Solo en teléfonos.",
 };

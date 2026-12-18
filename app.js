@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.210';
+var APP_JS_VER = '2026.13.211';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.211', items: [ // 起動時のお知らせには出さない（はじめは今までどおりの設定を1つ足しただけ）
+    ['地', '設定に「現在地を追いかける」を足しました。「地図を開いたら」にすると、地図を開いたときから、歩くのに合わせて青い点と地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まります。スマホだけの設定です。']
+  ] },
   { v: '2026.13.210', items: [ // 起動時のお知らせには出さない（2026.13.209 でかくしていた部分を、はじめから見せるようにもどしただけ）
     ['記', '家をタップしたときの記録の画面で、これまでの記録・道順・家の編集を、はじめから出すようにしました（前の版では、上にスワイプしないと出ませんでした）。']
   ] },
@@ -5161,6 +5164,7 @@ const isMyHouse = (h, mine) => mine.terrs.has(h.terrId) || targets(h).some(u => 
   [...mine.terrs].some(id => { const t = terrById(id); return isSpecial(t) && inSpecial(h, t); });
 function fitTerr(id) {
   const t = terrById(id); if (!t || !okPoly(t.polygon)) return;
+  stopFollowJump();
   // 上の操作ボタンと下の案内に隠れない範囲で、区域をできるだけ大きく表示する
   const bar = $('#cardBar'), tools = $('#mapTools');
   const top = tools && !tools.hidden ? tools.offsetHeight + 12 : 16;
@@ -5169,6 +5173,7 @@ function fitTerr(id) {
   lsSet(NAMEZ_KEY, String(terrFitZoom(t))); // この大きさから、マンション・学校などの名前を出す
 }
 function fitAll() {
+  stopFollowJump();
   const pts = polyTerrs().flatMap(t => t.polygon);
   if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
 }
@@ -5857,6 +5862,7 @@ function paintNextPanel() {
     let shown = false;
     const show = () => { if (shown) return; shown = true; renderHouses(); showTargetMarker(h); };
     map.once('moveend', show);
+    stopFollowJump();
     map.flyTo([h.lat, h.lng], Math.max(map.getZoom(), 18), { duration: 0.7 });
     setTimeout(show, 1200);
   };
@@ -11124,6 +11130,7 @@ function openAwayCard(id) {
   showView('map'); renderTerrs();
   const pts = c.keys.map(k => houseById(parseKey(k)[0])).filter(Boolean).map(h => [h.lat, h.lng]);
   setTimeout(() => {
+    stopFollowJump();
     if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 18 }); else fitTerr(c.terrId);
     renderHouses();
   }, 60);
@@ -11778,6 +11785,7 @@ function renderReco() {
 let followMap = false;
 const myFollowKeys = () => Object.keys(D().follows).filter(k => D().follows[k].by === me().id && houseById(parseKey(k)[0]));
 function fitFollowMap() {
+  stopFollowJump();
   const pts = myFollowKeys().map(k => { const h = houseById(parseKey(k)[0]); return [h.lat, h.lng]; });
   if (myPos) pts.push(myPos);
   if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 18 });
@@ -11806,6 +11814,7 @@ function goTo(hid, unit, route, rk) {
     let shown = false;
     const show = () => { if (shown) return; shown = true; renderTerrs(); renderHouses(); showTargetMarker(h); };
     map.once('moveend', show);
+    stopFollowJump();
     map.flyTo([h.lat, h.lng], 19, { duration: 0.9 });
     setTimeout(show, 1400); // 同じ場所のときなど、動かなかった場合
     if (beginner()) toast(route ? 'オレンジの枠の家を押すと、メモ・記録（会えた・留守）と道順が開きます' : 'オレンジの枠の家をタップすると、これまでの記録とメモが見られます');
@@ -11844,7 +11853,7 @@ function drawPos(p) {
      かんたんモード・「回さない」の人は地図は回さず、扇形だけ
    ・地図を指で動かす・地図の画面を離れる・アプリを閉じる・線引きなどにすると終わる（電池のため）。ボタンをもう一度押すと、北が上の地図にもどる
    ・位置と向きはスマホの中だけで使う（サーバーには送らない） */
-const HEAD = { on: false, na: false, watch: null, sm: null, raf: 0, gotAt: 0, cone: null, ev: null, timer: 0, drawDeg: 0, drawAt: 0 };
+const HEAD = { on: false, auto: false, first: false, ask: null, na: false, watch: null, sm: null, raf: 0, gotAt: 0, cone: null, ev: null, timer: 0, drawDeg: 0, drawAt: 0 };
 function headingOf(e) {
   let h = null;
   if (typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading; // iPhone：北から時計回り
@@ -11894,45 +11903,103 @@ function headApply() {
   const sp = el && el.firstElementChild;
   if (sp) sp.style.transform = `rotate(${HEAD.sm + mapDeg}deg)`; // 画面の上での向き（地図を回した分も足す）
 }
-async function startHeading() {
+/* auto：設定「現在地を追いかける：地図を開いたら」から始めたとき（2026.13.211）。
+   向きが分からない（センサーなし・iPhone でまだ許可していない）ときも、やめずに位置だけ追いかける */
+async function startHeading(auto) {
   const DOE = window.DeviceOrientationEvent;
-  if (!DOE) { toast('この端末では向きが分かりません。現在地だけを出します'); return; }
+  if (!DOE && !auto) { toast('この端末では向きが分かりません。現在地だけを出します'); return; }
   const stillOk = () => currentView === 'map' && mode === 'normal' && !HEAD.on && $('#btnLocate').classList.contains('on'); // 許可の返事を待つ間に画面が変わった・地図を動かしたら始めない（監査 Minor5・再監査）
+  let dir = !!DOE && !HEAD.na, askLater = false;
   // iPhone：向きのセンサーを使ってよいかを聞く（ボタンを押したときにしか聞けない）。
   // Android の Chrome にも同じ名前の関数があるが、許可されなくても向きが届くことがあるので、iPhone・iPad のときだけ止める
-  if (typeof DOE.requestPermission === 'function') {
+  if (dir && typeof DOE.requestPermission === 'function') {
     let r = 'denied';
     try { r = await DOE.requestPermission(); } catch (e) { r = 'denied'; }
-    if (r !== 'granted' && isIOS()) { HEAD.na = true; toast('向きのセンサーを使えませんでした。もう一度ためすときは、アプリを開き直して、出てくる確認で「許可」を押してください'); return; }
+    if (r !== 'granted' && isIOS()) {
+      if (!auto) { HEAD.na = true; toast('向きのセンサーを使えませんでした。もう一度ためすときは、アプリを開き直して、出てくる確認で「許可」を押してください'); return; }
+      dir = false; askLater = true; // 地図を開いただけ（押していない）ときは聞けないので、位置だけ追いかけ、地図を一度さわったときに聞く
+    }
   }
   if (!stillOk()) return;
-  HEAD.on = true; HEAD.sm = null; HEAD.gotAt = 0; HEAD.drawDeg = mapDeg; HEAD.drawAt = 0;
+  HEAD.on = true; HEAD.auto = !!auto; HEAD.first = !!auto; HEAD.sm = null; HEAD.gotAt = 0; HEAD.drawDeg = mapDeg; HEAD.drawAt = 0;
   HEAD.ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
-  window.addEventListener(HEAD.ev, headOrient, true);
+  if (dir) window.addEventListener(HEAD.ev, headOrient, true);
+  if (askLater) { HEAD.ask = headAskLater; $('#map').addEventListener('click', HEAD.ask, true); }
   if (navigator.geolocation) {
     HEAD.watch = navigator.geolocation.watchPosition(p => {
       if (!HEAD.on) return;
       drawPos(p);
+      if (HEAD.first) { HEAD.first = false; if (map) map.setView(myPos, Math.max(map.getZoom(), 18), { animate: false }); return; } // 追いかけはじめは、現在地を真ん中に大きく出す（動かしながらだと、すぐ次に届いた位置の panTo が拡大の途中とぶつかって、ずれる）
       // 止まっているときは地図を動かさない（家の印を何度も作り直さないように・監査 Minor4）
       if (map) { const c = map.latLngToContainerPoint(map.getCenter()), q = map.latLngToContainerPoint(myPos); if (c.distanceTo(q) > 6) map.panTo(myPos, { animate: true, duration: 0.5 }); }
     }, () => { /* 取れないときは前の位置のまま */ }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
   }
   const b = $('#btnLocate');
-  if (b) { b.classList.add('on', 'head'); b.setAttribute('aria-label', '向きに合わせています（押すと、北が上の地図にもどります）'); }
-  if (!lsGet('kuiki_head_tip')) {
+  if (b) { b.classList.add('on', 'head'); b.setAttribute('aria-label', auto ? '現在地を追いかけています（押すと止まります）' : '向きに合わせています（押すと、北が上の地図にもどります）'); }
+  if (auto) {
+    if (!lsGet('kuiki_follow_tip')) { lsSet('kuiki_follow_tip', '1'); toast('現在地を追いかけています。右下の現在地のボタンを1回押すと止まります'); }
+  } else if (!lsGet('kuiki_head_tip')) {
     lsSet('kuiki_head_tip', '1');
     toast(rotAllowed() ? '向いている方が上になるように、地図を回します。地図を指で動かすと、ふつうの地図にもどります'
       : '青い点に、向いている方を出します。地図を指で動かすと、ふつうの地図にもどります');
   }
   clearTimeout(HEAD.timer);
-  // 3秒たっても向きが届かない（センサーのない端末）：向きモードをやめて、ふつうの現在地（青）にもどす（監査 Important3）
-  HEAD.timer = setTimeout(() => { if (HEAD.on && !HEAD.gotAt) { HEAD.na = true; stopHeading(false); toast('この端末では向きが分からないため、ふつうの現在地の表示にもどしました'); } }, 3000);
+  // 3秒たっても向きが届かない（センサーのない端末）：向きモードをやめて、ふつうの現在地（青）にもどす（監査 Important3）。
+  // 設定で追いかけているときは、向きだけあきらめて位置は追いかけつづける
+  if (dir) HEAD.timer = setTimeout(() => {
+    if (!HEAD.on || HEAD.gotAt) return;
+    HEAD.na = true;
+    if (HEAD.auto) { window.removeEventListener(HEAD.ev, headOrient, true); return; }
+    stopHeading(false); toast('この端末では向きが分からないため、ふつうの現在地の表示にもどしました');
+  }, 3000);
+}
+/* iPhone：設定で追いかけはじめたときは向きの許可を聞けないので、地図を一度さわったときに聞く（この起動の間に1回だけ） */
+function headAskLater() {
+  const DOE = window.DeviceOrientationEvent;
+  if (HEAD.ask) $('#map').removeEventListener('click', HEAD.ask, true);
+  HEAD.ask = null;
+  if (!HEAD.on || !DOE || typeof DOE.requestPermission !== 'function') return;
+  DOE.requestPermission().then(r => {
+    if (r === 'granted' && HEAD.on) { HEAD.gotAt = 0; window.addEventListener(HEAD.ev, headOrient, true); }
+    else HEAD.na = true;
+  }).catch(() => { HEAD.na = true; });
+}
+/* ---------- 現在地を追いかける（設定・2026.13.211） ----------
+   設定「現在地を追いかける：地図を開いたら」の人は、地図を開いたとき（アプリにもどったときも）に、上の向きモードを自動で始める。
+   現在地のボタンを1回押すと止まり、もう1回押すとまた追いかける。地図を指で動かしたときも止まる（今までどおり）。
+   区域カード・「地図で見る」などで見に行った場所から離れているときは、地図を動かさない（青い点だけ出す）。
+   スマホだけ（パソコンは持ち歩かないので）。位置と向きはスマホの中だけで使う（サーバーには送らない） */
+let lastDragAt = 0, autoFollowFail = false;
+/* 区域・家へ地図を飛ばすときは、追いかけ（向きモード）を止める（止めないと、歩いた位置へ地図が引きもどされる） */
+function stopFollowJump() { if (!HEAD.on) return; stopHeading(false); const b = $('#btnLocate'); if (b) b.classList.remove('on'); }
+const autoFollowOn = () => UI.follow === 'on' && isMobile() && !!navigator.geolocation;
+function autoFollowMaybe() {
+  if (!autoFollowOn() || !map) return;
+  const t0 = Date.now();
+  const ok = () => currentView === 'map' && mode === 'normal' && !HEAD.on && !document.hidden && lastDragAt <= t0;
+  // 区域・家へ飛んでいく動きが終わってから（goTo は約1秒）
+  setTimeout(() => {
+    if (!ok()) return;
+    navigator.geolocation.getCurrentPosition(p => {
+      if (!ok()) return;
+      drawPos(p);
+      const free = !target && !focusCard && !roundTerr && !followMap && !curTerr;
+      if (!free && !map.getBounds().pad(0.2).contains(myPos)) return; // 見に来た所から離れている：地図は動かさない
+      $('#btnLocate').classList.add('on');
+      startHeading(true);
+    }, () => {
+      if (autoFollowFail) return; // 何度も出さない（この起動の間に1回）
+      autoFollowFail = true;
+      toast('現在地を取得できませんでした。端末の位置情報の設定を確認してください');
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
+  }, 1200);
 }
 /* 向きモードをやめる（north：北が上の地図にもどす） */
 function stopHeading(north) {
   if (!HEAD.on) return;
-  HEAD.on = false;
+  HEAD.on = false; HEAD.auto = false; HEAD.first = false;
   window.removeEventListener(HEAD.ev, headOrient, true);
+  if (HEAD.ask) { $('#map').removeEventListener('click', HEAD.ask, true); HEAD.ask = null; }
   if (HEAD.watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(HEAD.watch);
   HEAD.watch = null; clearTimeout(HEAD.timer); cancelAnimationFrame(HEAD.raf); HEAD.raf = 0;
   if (HEAD.cone && map) map.removeLayer(HEAD.cone);
@@ -11968,7 +12035,7 @@ const ICONS = ['区', '家', '図', '心', '🏠', '🗺️', '📖', '🚪', '�
 /* 地図の見やすさ（区域の線と番号・建物の名前・目印の名前）の初期値は、初めて開く人のもの（R A さんの設定・2026.13.154）。
    前から使っている人（この端末に設定が保存されている人）は、保存していない項目も今までの初期値（UI_MAP_OLD）のままにして、地図の見え方を変えない */
 const UI_MAP_OLD = { aptName: 'off', fcName: 'off', nameScope: 'sel', aptZoom: 0, fcZoom: 0, terrColor: 'theme', terrWidth: 'normal', lineOp: 35, lmNameZ: 16 };
-const UI_DEFAULT = { fTime: 'off', fTimer: 'on', hello: 'on', fFollow: 'off', todayOn: 'off', cProg: 'off', cReco: 'off', cSlot: 'on', aptName: 'on', fcName: 'on', nameScope: 'all', aptZoom: -1, fcZoom: -2, calList: 'upcoming', terrColor: 'red', terrWidth: 'thin', labOp: 40, lineOp: 15, lmNameZ: 12.5, mapRot: 'on', mode: 'simple', size: 'normal', pct: 0, icon: '区', iconText: '', appName: '区域マップ', splash: 'on', splashSec: 1.8, guide: 'auto', font: 'ud', theme: 'standard', custom: '', contrast: 'normal', density: 'normal', hints: 'show', start: 'home', pin: 'normal', base: 'pale' };
+const UI_DEFAULT = { follow: 'off', fTime: 'off', fTimer: 'on', hello: 'on', fFollow: 'off', todayOn: 'off', cProg: 'off', cReco: 'off', cSlot: 'on', aptName: 'on', fcName: 'on', nameScope: 'all', aptZoom: -1, fcZoom: -2, calList: 'upcoming', terrColor: 'red', terrWidth: 'thin', labOp: 40, lineOp: 15, lmNameZ: 12.5, mapRot: 'on', mode: 'simple', size: 'normal', pct: 0, icon: '区', iconText: '', appName: '区域マップ', splash: 'on', splashSec: 1.8, guide: 'auto', font: 'ud', theme: 'standard', custom: '', contrast: 'normal', density: 'normal', hints: 'show', start: 'home', pin: 'normal', base: 'pale' };
 /* [濃い色（上の帯・主なボタン）, アクセント（線・区域番号など）, うすい色（選んでいる背景）, 名前] */
 const THEMES = {
   standard: ['#17324D', '#0E7C66', '#E5F2EE', '標準'],
@@ -12370,6 +12437,9 @@ function openUiSheet() {
         <button class="choice${det ? '' : ' on'}" data-ui="mode" data-v="simple" aria-pressed="${!det}">かんたん<small>文字の大きさだけ</small></button>
         <button class="choice${det ? ' on' : ''}" data-ui="mode" data-v="detail" aria-pressed="${det}">くわしく<small>色・文字・地図など</small></button>
       </div>`;
+    // 現在地を追いかける（スマホだけ・2026.13.211）。かんたん・くわしくのどちらの設定にも出す
+    const S_FOLLOW = isMobile() ? `<h3 class="sub">現在地</h3>
+      <div class="featrow"><p><b>現在地を追いかける</b><small>「地図を開いたら」にすると、地図を開いたときから、歩くのに合わせて青い点と地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。電池を少し多く使います</small></p>${seg('follow', [['off', 'ボタンを押したときだけ'], ['on', '地図を開いたら']], UI.follow || 'off')}</div>` : '';
     const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（使い方の動画のお知らせなど）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
     const tail = `<button class="btn block" id="uiReset">見え方を最初にもどす</button><button class="btn primary block" data-close>閉じる</button>` +
       // この端末で動いているアプリの版（更新が届いたかを、だれでも確かめられるように。2026-10-29）
@@ -12377,7 +12447,7 @@ function openUiSheet() {
     let b;
     if (!det && page !== 'ver') {
       // かんたんモード：目次にせず1画面（地図の見た目・画面の見え方・文字の大きさ・番号と線の濃さ・機能をふやす・はじめの案内・使い方の動画・言語）
-      b = `<h2 id="sheetTitle" class="uititle" tabindex="-1">設定</h2>` + S_BASE + S_VIEW + S_TEXT + S_NOUDO +
+      b = `<h2 id="sheetTitle" class="uititle" tabindex="-1">設定</h2>` + S_BASE + S_VIEW + S_TEXT + S_NOUDO + S_FOLLOW +
         `<details class="kmore"${uiKOpen ? ' open' : ''}><summary>機能をふやす</summary>${F_FEAT}</details>` +
         S_GUIDE_SIMPLE + uiSlot('start') + diagSetHtml() + (window.KI ? KI.picker(false) : '') +
         `<p class="hint">「くわしく」にすると、テーマの色・文字の種類・地図の印の大きさなども、自分の好みに変えられます。</p>` + tail;
@@ -12410,6 +12480,7 @@ function openUiSheet() {
         <p class="q">家の印の大きさ</p>${seg('pin', Object.entries(PINS).map(([k, v]) => [k, v[1]]))}
         ${rotSupported() ? `<p class="q">2本指で地図を回す</p>${seg('mapRot', [['on', '回せる'], ['off', '回さない']], UI.mapRot || 'on')}
         <p class="hint">2本の指でひねるように動かすと、地図の向きが変わります。右下の「北」のボタンで、北が上にもどります。</p>` : ''}
+        ${S_FOLLOW}
         <h3 class="sub">区域の線と番号</h3>
         <p class="q">区域の線の色</p>
         <div class="linecolors">${Object.entries(TERR_COLORS).map(([k, v]) =>
@@ -12518,6 +12589,7 @@ function openUiSheet() {
       if (k === 'cProg' || k === 'cReco') renderAll();
       if (k === 'terrColor' || k === 'terrWidth') renderTerrs();
       if (k === 'mapRot') applyRotSetting();
+      if (k === 'follow') { if (v === 'on' && currentView === 'map') autoFollowMaybe(); else if (v === 'off' && HEAD.auto) stopHeading(false); }
       if (k === 'aptName' || k === 'fcName' || k === 'pin' || k === 'nameScope') renderHouses();
       if (k === 'calList' || k === 'todayOn' || k === 'fTimer') renderHome();
       if (k === 'mode') page = 'top'; // かんたん／くわしくを切りかえたら、最初の画面から
@@ -12534,7 +12606,7 @@ function openUiSheet() {
     const rs = $('#uiReset');
     if (rs) rs.onclick = async () => {
       if (!await ask('画面の見え方を、最初の状態にもどします（「使う機能」はそのままです）。地図の線の色や建物の名前も、最初の状態（見やすい設定）になります。よろしいですか？')) return;
-      UI = Object.assign({}, UI_DEFAULT, { fTime: UI.fTime, fTimer: UI.fTimer, hello: UI.hello, fFollow: UI.fFollow, cProg: UI.cProg, cReco: UI.cReco, todayOn: UI.todayOn, icon: UI.icon, iconText: UI.iconText, appName: UI.appName }); uiSave(); applyUi(); setBase('pale'); applyRotSetting(); // 使う機能・区域カードに出すもの・ホーム画面のアイコンはそのまま
+      UI = Object.assign({}, UI_DEFAULT, { fTime: UI.fTime, fTimer: UI.fTimer, hello: UI.hello, fFollow: UI.fFollow, follow: UI.follow, cProg: UI.cProg, cReco: UI.cReco, todayOn: UI.todayOn, icon: UI.icon, iconText: UI.iconText, appName: UI.appName }); uiSave(); applyUi(); setBase('pale'); applyRotSetting(); // 使う機能・区域カードに出すもの・ホーム画面のアイコンはそのまま
       toast('表示の設定を最初にもどしました');
       page = 'top';
       paint(false);
@@ -17642,6 +17714,7 @@ function showView(name) {
   if (name === 'follow' && !featFollow()) name = 'cards';
   if (currentView === 'map' && name !== 'map' && mode !== 'normal') { if (draw) endDraw(); else setMode('normal'); }
   if (name !== 'map') { clearTarget(); followMap = false; hideNextPanel(); if (window.dncPickEnd) window.dncPickEnd(true); stopHeading(false); } // 地図を離れたら向きモードも止める
+  if (name === 'map' && currentView !== 'map') autoFollowMaybe(); // 設定「現在地を追いかける」の人（2026.13.211）
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
@@ -17935,7 +18008,14 @@ function bindStatic() {
   $('#btnLocate').onclick = () => {
     const b = $('#btnLocate');
     if (locLong) { locLong = false; return; } // 長押しで「現在地を知らせる」を開いたあとの押した扱いは、何もしない
-    if (HEAD.on) { stopHeading(true); if (myPos) map.setView(myPos, Math.max(map.getZoom(), 18)); b.classList.add('on'); return; }
+    if (HEAD.on) {
+      const wasAuto = HEAD.auto;
+      stopHeading(true); if (myPos) map.setView(myPos, Math.max(map.getZoom(), 18)); b.classList.add('on');
+      if (wasAuto) toast('現在地を追いかけるのを止めました。もう一度押すと、また追いかけます');
+      return;
+    }
+    // 設定「現在地を追いかける：地図を開いたら」の人は、1回押すだけでまた追いかける（2026.13.211）
+    if (autoFollowOn() && mode === 'normal') { b.classList.add('on'); startHeading(true); return; }
     // 向きモードに入るのは、スマホで、地図が今も現在地を見ている（真ん中・拡大18以上）ときだけ。
     // 区域をえらんだ・拡大縮小したあとなどは、今までどおり現在地へもどる（監査 Important1）
     const atMe = () => { if (!myPos || map.getZoom() < 17.9) return false; const c = map.latLngToContainerPoint(map.getCenter()), q = map.latLngToContainerPoint(myPos); return c.distanceTo(q) <= 24; };
@@ -17943,11 +18023,11 @@ function bindStatic() {
     if (b.classList.contains('on') && mode === 'normal' && isMobile() && !HEAD.na && atMe()) { startHeading(); return; }
     locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); b.classList.add('on'); });
   };
-  map.on('dragstart', () => { $('#btnLocate').classList.remove('on'); stopHeading(false); }); // 地図を動かしたら、青い（追いかけ中の）表示と向きモードをやめる
+  map.on('dragstart', () => { lastDragAt = Date.now(); $('#btnLocate').classList.remove('on'); stopHeading(false); }); // 地図を動かしたら、青い（追いかけ中の）表示と向きモードをやめる
   map.createPane('headPane'); // 向きの扇形：青い点（overlayPane 400）のすぐ下
   map.getPane('headPane').style.zIndex = 399;
   map.getPane('headPane').style.pointerEvents = 'none';
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopHeading(false); }); // アプリを閉じたら止める（電池のため）
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopHeading(false); else if (currentView === 'map') autoFollowMaybe(); }); // アプリを閉じたら止める（電池のため）。もどったら、設定の人はまた追いかける
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
   $('#legendBtn').onclick = () => {
