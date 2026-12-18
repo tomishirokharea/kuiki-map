@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.210';
+var APP_JS_VER = '2026.13.211';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.211', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-18 R A さんの声）
+    ['再', '再訪問のタブで「会えた」「留守」を記録しても、その家のカードが並べ替わって見えなくならないようにしました。タブを開いているあいだは並びを変えず、記録した家はそのまま同じ場所に残ります。並び順を変えたとき・さがしたとき・タブを開き直したときに、並べ直します。']
+  ] },
   { v: '2026.13.210', items: [ // 起動時のお知らせには出さない（2026.13.209 でかくしていた部分を、はじめから見せるようにもどしただけ）
     ['記', '家をタップしたときの記録の画面で、これまでの記録・道順・家の編集を、はじめから出すようにしました（前の版では、上にスワイプしないと出ませんでした）。']
   ] },
@@ -9594,9 +9597,15 @@ function togglePin(k) {
   const p = pinsAll();
   if (p.has(k)) p.delete(k); else p.add(k);
   pinsSave(p);
-  renderFollowList();
+  followReorder();
 }
 let followQ = '';
+/* 並び順を保つ（2026-12-18 R A さんの声）：再訪問のタブで会えた・留守を記録しても、カードが下へ動いて見えなくならないように、
+   タブにいるあいだは、表示した順のまま置いておく（記録・メモ・続ける・取り消し・ほかの端末からの取りこみでも並べ替えない）。
+   並べ直すのは、タブを開いたとき・並び順を変えたとき・さがす文字を変えたとき・ピン留めを変えたときだけ */
+let followHold = null; // 表示した順（家のキーの配列）。null＝並べ直す
+let followAnchor = ''; // 記録した家。作り直しても、画面の同じ高さに置く（上のカードの高さが変わっても、ずれないように）
+function followReorder() { followHold = null; followAnchor = ''; renderFollowList(); }
 const FSORT = [['idle', 'しばらく訪問していない順'], ['near', '近い順'], ['recent', '最後に訪問した順'], ['metold', '前回会えた日が古い順'], ['terr', '区域番号順']];
 function renderFollowList() {
   const box = $('#myFollows'); if (!box) return;
@@ -9611,8 +9620,8 @@ function renderFollowList() {
         <input type="search" id="fQ" placeholder="目印・区域・メモでさがす" aria-label="再訪問をさがす"></label>
       <label class="fsort">並び順<select id="fSort">${FSORT.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
     </div>`);
-    $('#fQ').oninput = e => { followQ = e.target.value.trim(); renderFollowList(); };
-    $('#fSort').onchange = e => { lsSet('kuiki_fsort_' + me().id, e.target.value); if (e.target.value === 'near' && !myPos) locate(renderFollowList); renderFollowList(); };
+    $('#fQ').oninput = e => { followQ = e.target.value.trim(); followReorder(); };
+    $('#fSort').onchange = e => { lsSet('kuiki_fsort_' + me().id, e.target.value); if (e.target.value === 'near' && !myPos) locate(followReorder); followReorder(); };
     $$('#paneFollow [data-fview]').forEach(b => b.onclick = () => { if (b.dataset.fview === 'map') openFollowMap(); });
   }
   $('#fSort').value = sort;
@@ -9634,9 +9643,18 @@ function renderFollowList() {
     terr: (a, b) => cmpNo((terrById(houseById(parseKey(a[0])[0]).terrId) || {}).no || '', (terrById(houseById(parseKey(b[0])[0]).terrId) || {}).no || '')
   };
   list.sort((a, b) => (pins.has(b[0]) ? 1 : 0) - (pins.has(a[0]) ? 1 : 0) || (cmp[sort] || cmp.idle)(a, b)); // ピン留めはいつも上
+  if (followHold) { // タブにいるあいだは、前に表示した順のまま。新しく入った家は下に足す（外して取り消した家は元の場所にもどる）
+    const at = new Map(followHold.map((k, i) => [k, i])), big = followHold.length;
+    list = list.map((e, i) => [e, at.has(e[0]) ? at.get(e[0]) : big + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    followHold = followHold.concat(list.map(e => e[0]).filter(k => !at.has(k)));
+  } else followHold = list.map(e => e[0]);
+  const ancOf = () => (followAnchor ? [...box.querySelectorAll('.fcard[data-fk]')].find(c => c.dataset.fk === followAnchor) : null);
+  const anc = ancOf(), ancTop = anc ? anc.getBoundingClientRect().top : null;
   box.innerHTML = (list.length ? list.map(([k, f]) => followCard(k, f, pins.has(k))).join('')
     : (followQ ? '<div class="empty">見つかりませんでした。</div>'
       : '<div class="empty">再訪問している家はありません。<br>また訪ねたい方に会えたら、記録のときに「私が再訪問します」を選べます。</div>'));
+  const anc2 = ancTop != null && !$('#view-follow').hidden ? ancOf() : null;
+  if (anc2) { const d = anc2.getBoundingClientRect().top - ancTop, sc = $('#view-follow'); if (Math.abs(d) >= 1) sc.scrollTop += d; }
   paintFollowBk();
 }
 function followCard(k, f, pinned) {
@@ -9648,7 +9666,7 @@ function followCard(k, f, pinned) {
   if (stg >= 1) acts += A('continue', '続ける');
   acts += A('remove', 'リストから外す', 'danger');
   const memoLines = memo ? memo.text.split('\n').slice(0, 3).join('\n') : '';
-  return `<article class="fcard f-s${stg}${pinned ? ' pinned' : ''}">
+  return `<article class="fcard f-s${stg}${pinned ? ' pinned' : ''}" data-fk="${esc(k)}">
     <div class="fhead"><button type="button" class="pinbtn" data-pin="${esc(k)}" aria-pressed="${pinned}" aria-label="${pinned ? 'ピン留めを外す' : 'いつも上に表示する'}">📌</button>
       <span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span><b>${targetName(h, unit)}</b>${met ? '' : '<span class="rusubadge">留守のまま</span>'}</div>
     ${met ? `<p class="metline">前回 会えた日：${fmtAtV(met)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
@@ -9663,6 +9681,7 @@ function followCard(k, f, pinned) {
 /* when：メモのシートで選んだ訪ねた時間 { ymd：'YYYY-MM-DD', band }（いまのときは null）。押したときに日時を作り直す（0時をまたいでも先の日時にしない・2026.13.198） */
 async function stampFollow(k, res, curText, after, when) {
   const [hid, unit] = parseKey(k);
+  if (currentView === 'follow') followAnchor = k; // 記録したカードを、画面の同じ高さに残す（並び順は followHold で保つ）
   let w = null;
   const hjGone = () => { closeSheet(); if (currentView === 'follow') renderFollowList(); toast('この家は、もう再訪問のリストにありません。記録しませんでした'); };
   if (when) {
@@ -17657,7 +17676,7 @@ function showView(name) {
   if (name === 'cards') renderCards();
   if (name === 'home') renderHome();
   if (name === 'reco') renderRecoView();
-  if (name === 'follow') renderFollowList();
+  if (name === 'follow') followReorder(); // タブを開いたときは、並び順のとおりに並べ直す
   if (LIVE && (name === 'cards' || name === 'map') && !Store.queue.length && Date.now() - lastRefresh > 5000) refresh(true).catch(() => {});
   if (name === 'admin') {
     if (isAdmin()) { renderAdmin(); fetchDevices(true); } else renderOverseer();
