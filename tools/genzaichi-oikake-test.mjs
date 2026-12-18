@@ -240,6 +240,19 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
   ok(!s.on && !/\bon\b|busy/.test(s.cls) && /取得できませんでした/.test(t), '9 位置が取れない：ボタンを押すと知らせて止める（青のままにしない）', { s, t });
   ok(!errs.length, '9 エラーなし', errs); await ctx.close();
 }
+// --- 10. 待っている間に地図を離れて、ほかの画面から家を見に来た・地図の上で設定を入れて閉じた ---
+{
+  const { pg, ctx, errs } = await page('android', { follow: 'on' });
+  const h = await pg.evaluate(() => [D().houses[0].lat, D().houses[0].lng]);
+  await ctx.setGeolocation({ latitude: h[0] + 0.0001, longitude: h[1], accuracy: 10 });
+  await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(300);
+  await pg.evaluate(() => { showView('home'); goTo(D().houses[0].id); }); await W(3000);
+  let s = await st(pg); ok(!s.on, '10 待っている間に地図を離れ、家を見に来たら追いかけない', s);
+  await pg.evaluate(() => { showView('home'); clearTarget(); UI.follow = 'off'; uiSave(); }); await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(1500);
+  await pg.evaluate(async () => { UI.mode = 'simple'; applyUi(); openUiSheet(); await new Promise(r => setTimeout(r, 100)); document.querySelector('#sheet [data-ui="follow"][data-v="on"]').click(); await new Promise(r => setTimeout(r, 100)); closeSheet(); });
+  await W(2600); s = await st(pg); ok(s.on && s.auto, '10 地図の上で設定を入れて閉じると追いかける', s);
+  ok(!errs.length, '10 エラーなし', errs); await ctx.close();
+}
 await b.close();
 console.log(ng ? `NG ${ng}件` : 'ぜんぶOK');
 process.exit(ng ? 1 : 0);

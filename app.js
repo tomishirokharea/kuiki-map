@@ -3936,6 +3936,7 @@ function setSheet(html) {
   const h = s.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
+let followOnClose = false; // 設定で「現在地を追いかける」を入れて、地図の上で設定を閉じたら始める（2026.13.211）
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
@@ -3945,6 +3946,7 @@ function closeSheet() {
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
   $('#sheet').hidden = true; $('#backdrop').hidden = true;
   document.body.classList.remove('sheet-open');
+  if (followOnClose) { followOnClose = false; if (currentView === 'map') autoFollowMaybe(true); } // 設定で「地図を開いたら」にして、地図の上で設定を閉じたとき
   $('#sheet').dataset.swipe = ''; $('#sheet').style.transform = '';
   if (tmpMarker && map) { map.removeLayer(tmpMarker); tmpMarker = null; }
   if (LIVE && Store.inbox.length) setTimeout(applyInbox, 0);
@@ -11919,7 +11921,7 @@ async function startHeading(auto, keepZoom, tapped) {
     if (r !== 'granted' && isIOS()) {
       if (!auto || tapped) { HEAD.na = true; if (auto) lsSet('kuiki_follow_nodir', '1'); } // 押したときに断られた：この起動の間は向きを使わない（設定の人は位置だけ追いかける）
       if (!auto) { toast('向きのセンサーを使えませんでした。もう一度ためすときは、アプリを開き直して、出てくる確認で「許可」を押してください'); return; }
-      dir = false; askLater = !tapped && !followAsked && !lsGet('kuiki_follow_nodir'); // 地図を開いただけ（押していない）ときは聞けないので、位置だけ追いかけ、お知らせの「向きも出す」で聞く（断った人には、もう出さない）
+      dir = false; askLater = !tapped && followAsked < 2 && !lsGet('kuiki_follow_nodir'); // 地図を開いただけ（押していない）ときは聞けないので、位置だけ追いかけ、お知らせの「向きも出す」で聞く（断った人には、もう出さない）
     }
   }
   if (!stillOk()) return;
@@ -11945,7 +11947,7 @@ async function startHeading(auto, keepZoom, tapped) {
   const b = $('#btnLocate');
   if (b) { b.classList.add('on'); b.classList.toggle('head', dir && !auto); /* 設定から始めたときは、向きが届いてから矢印を出す */ if (auto && HEAD.first) b.classList.add('busy'); b.setAttribute('aria-label', auto ? '現在地を追いかけています（押すと止まります）' : '向きに合わせています（押すと、北が上の地図にもどります）'); }
   if (askLater) { // 起動の間に1回だけ
-    followAsked = true; lsSet('kuiki_follow_tip', '1');
+    followAsked++; lsSet('kuiki_follow_tip', '1');
     toast('現在地を追いかけています（現在地のボタンを1回押すと止まります）。向いている方も出すときは「向きも出す」を押してください', null, { label: '向きも出す', fn: headAskLater });
   }
   else if (auto) {
@@ -11968,10 +11970,11 @@ async function startHeading(auto, keepZoom, tapped) {
 /* iPhone：設定で追いかけはじめたときは向きの許可を聞けない（押したときにしか聞けない）ので、お知らせの「向きも出す」を押したときに聞く */
 function headAskLater() {
   const DOE = window.DeviceOrientationEvent;
+  followAsked = 2; // 押したら、この起動の間はもう出さない（押さずに消えたときは、次に地図を開いたときにもう1回だけ出す）
   if (!DOE || typeof DOE.requestPermission !== 'function') return;
   DOE.requestPermission().then(r => {
     if (r !== 'granted') { HEAD.na = true; lsSet('kuiki_follow_nodir', '1'); }
-    else if (HEAD.on) { HEAD.gotAt = 0; window.addEventListener(HEAD.ev, headOrient, true); }
+    else { lsSet('kuiki_follow_nodir', ''); if (HEAD.on) { HEAD.gotAt = 0; window.addEventListener(HEAD.ev, headOrient, true); } }
   }).catch(() => { HEAD.na = true; });
 }
 /* ---------- 現在地を追いかける（設定・2026.13.211） ----------
@@ -11979,7 +11982,7 @@ function headAskLater() {
    現在地のボタンを1回押すと止まり、もう1回押すとまた追いかける。地図を指で動かしたときも止まる（今までどおり）。
    区域カード・「地図で見る」などで見に行った場所から離れているときは、地図を動かさない（青い点だけ出す）。
    スマホだけ（パソコンは持ち歩かないので）。位置と向きはスマホの中だけで使う（サーバーには送らない） */
-let lastDragAt = 0, lastTouchAt = 0, autoFollowFail = false, autoFollowSeq = 0, mapOpenAt = 0, followAsked = false;
+let lastDragAt = 0, lastTouchAt = 0, autoFollowFail = false, autoFollowSeq = 0, mapOpenAt = 0, followAsked = 0; // followAsked：「向きも出す」を出した回数（この起動の間に2回まで）
 /* 区域・家へ地図を飛ばすときは、追いかけ（向きモード）を止める（止めないと、歩いた位置へ地図が引きもどされる）。
    まだ始まっていない追いかけ（地図を開いて位置を待っている間）も取りやめる。
    ただし地図を開いた直後（0.8秒まで）の区域・家への移動は「開き方」の一部なので取りやめず、見ている所の近くにいるかで決める */
@@ -11993,7 +11996,7 @@ function holdAutoFollow() { autoFollowSeq++; }
 window.holdAutoFollow = holdAutoFollow;
 const pickingOnMap = () => !!pickPlace || (typeof window.dncPicking === 'function' && window.dncPicking()); // 地図で場所をえらんでいる間は追いかけない
 const autoFollowOn = () => UI.follow === 'on' && isMobile() && !!navigator.geolocation;
-function autoFollowMaybe() {
+function autoFollowMaybe(fromTab) {
   if (!autoFollowOn() || !map) return;
   const t0 = Date.now(), seq = autoFollowSeq;
   const ok = () => autoFollowOn() && currentView === 'map' && mode === 'normal' && !HEAD.on && !document.hidden && lastDragAt <= t0 && lastTouchAt <= t0 && seq === autoFollowSeq && !pickingOnMap() && $('#sheet').hidden; // 待っている間に地図をさわった（拡大・回す・家を押す）ときも始めない
@@ -12003,11 +12006,12 @@ function autoFollowMaybe() {
     navigator.geolocation.getCurrentPosition(p => {
       if (!ok()) return;
       drawPos(p);
-      const free = !target && !focusCard && !roundTerr && !followMap && !curTerr;
+      const free = fromTab || (!target && !focusCard && !roundTerr && !followMap && !curTerr); // 地図のタブで開いたときは、前にえらんだ区域が出ていても追いかける
       if (!free && !map.getBounds().pad(-0.1).contains(myPos)) return; // 見に来た所から離れている：地図は動かさない
       $('#btnLocate').classList.add('on');
       startHeading(true, !free); // 区域・家を見ているときは、その大きさのまま追いかける
-    }, () => {
+    }, err => {
+      if (!ok() || !err || err.code !== 1) return; // 時間切れなどは知らせない（地図を開き直すか、ボタンでまた試せる）
       if (autoFollowFail) return; // 何度も出さない（この起動の間に1回）
       autoFollowFail = true;
       toast('現在地を取得できませんでした。端末の位置情報の設定を確認してください');
@@ -12608,7 +12612,7 @@ function openUiSheet() {
       if (k === 'cProg' || k === 'cReco') renderAll();
       if (k === 'terrColor' || k === 'terrWidth') renderTerrs();
       if (k === 'mapRot') applyRotSetting();
-      if (k === 'follow') { if (v === 'on' && currentView === 'map') autoFollowMaybe(); else if (v === 'off') { autoFollowSeq++; if (HEAD.auto) stopFollowJump(); } }
+      if (k === 'follow') { if (v === 'on' && currentView === 'map') followOnClose = true; else if (v === 'off') { autoFollowSeq++; if (HEAD.auto) stopFollowJump(); } }
       if (k === 'aptName' || k === 'fcName' || k === 'pin' || k === 'nameScope') renderHouses();
       if (k === 'calList' || k === 'todayOn' || k === 'fTimer') renderHome();
       if (k === 'mode') page = 'top'; // かんたん／くわしくを切りかえたら、最初の画面から
@@ -17734,6 +17738,7 @@ function showView(name) {
   if (currentView === 'map' && name !== 'map' && mode !== 'normal') { if (draw) endDraw(); else setMode('normal'); }
   if (name !== 'map') { clearTarget(); followMap = false; hideNextPanel(); if (window.dncPickEnd) window.dncPickEnd(true); stopHeading(false); } // 地図を離れたら向きモードも止める
   if (name === 'map' && currentView !== 'map') mapOpenAt = Date.now();
+  if (name !== 'map') autoFollowSeq++; // 地図を離れたら、待っている追いかけも取りやめる
   // 地図を出したまま、ほかの部品が場所を見せに来た：地図をもう動かさず、少しあとで追いかけをやめる（引きもどさない）。
   // すぐには止めない：その部品が自分で止める（ichi.js は向きモードを止めて北を上にもどしてから入れる）のを先にさせるため
   if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.211）
@@ -17873,7 +17878,7 @@ function bindStatic() {
   $$('#tabs button').forEach(b => b.onclick = () => {
     const same = b.dataset.view === currentView;
     showView(b.dataset.view);
-    if (!same && currentView === 'map') autoFollowMaybe(); // 設定「現在地を追いかける」：地図のタブで開いたときだけ（ほかの画面から場所を見せに来たときは、その場所を出したまま）
+    if (!same && currentView === 'map') autoFollowMaybe(true); // 設定「現在地を追いかける」：地図のタブで開いたときだけ（ほかの画面から場所を見せに来たときは、その場所を出したまま）
     if (same && currentView === b.dataset.view) retapView(currentView);
   });
   const adTabClick = e => {
@@ -18055,7 +18060,7 @@ function bindStatic() {
   // （ボタンで止めた・地図を動かして見ていた人は、画面が消えてもどっても引きもどさない。記録の画面などを開いているときも動かさない）
   let followResume = false;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { followResume = HEAD.on && HEAD.auto; stopHeading(false); return; }
+    if (document.hidden) { followResume = HEAD.on && HEAD.auto && !HEAD.hold; stopHeading(false); return; }
     if (followResume && currentView === 'map' && $('#sheet').hidden) autoFollowMaybe();
     followResume = false;
   });
@@ -18342,7 +18347,7 @@ async function init() {
   renderAll();
   if (uiEff().base === 'photo') setBase('photo');
   showView(uiEff().start || 'cards');
-  if (currentView === 'map') autoFollowMaybe(); // 起動の画面が地図のとき（設定「現在地を追いかける」）
+  if (currentView === 'map') autoFollowMaybe(true); // 起動の画面が地図のとき（設定「現在地を追いかける」）
   splashGreeting();
   // 前回からの変更があれば先にお知らせを見せ、押したらあいさつ → ふだんの画面
   bindHello();
