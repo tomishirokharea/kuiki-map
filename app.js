@@ -15922,7 +15922,7 @@ function openSchedForm(s, date, back, draft) {
         <p class="hint">施設の名前や住所を入れると、Googleマップで探せます。住所で出てこない場所は、下のどちらかで場所をのこせます。</p></div>
       <div>${locHtml}</div>
       <div class="sf-or">または</div>
-      <div><label class="sf-lab" for="scMap">GoogleマップのピンのURL${OPT}</label><input class="sf-in" type="url" id="scMap" aria-describedby="scMapErr" maxlength="300" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(v('mapUrl', ''))}" placeholder="https://maps.app.goo.gl/…">
+      <div><label class="sf-lab" for="scMap">GoogleマップのピンのURL${OPT}</label><input class="sf-in" type="url" id="scMap" maxlength="300" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(v('mapUrl', ''))}" placeholder="https://maps.app.goo.gl/…">
         <p class="sf-err" id="scMapErr" hidden>GoogleマップのURL（https://maps.app.goo.gl/… など）を貼ってください</p></div></div></section>
     <section class="sf-sec" id="scSWho" aria-labelledby="scHWho"><h3 class="sf-sech" id="scHWho">${IC.ppl}どのグループの予定か</h3><div class="sf-card">
       ${groupHtml}${hostHtml}</div></section>
@@ -15966,9 +15966,9 @@ function openSchedForm(s, date, back, draft) {
     const n = r ? schedRepeatDates(d, r, $('#scUntil').value).dates.length : 0;
     // 文のかたまりごとに分ける（スペイン語の置きかえが、かたまりごとに効くように）
     $('#scSum').innerHTML = IC.cal + (d ? `<span class="sf-sd">${esc(fmtYmd(d))}</span>` : '<span class="sf-sd none">日にちが入っていません</span>')
-      + (t || e ? `<span>${esc(hm(t))}–${esc(hm(e))}</span>` : '')
+      + (t || e ? `<span>${esc(hm(t))}〜${esc(hm(e))}</span>` : '')
       + `<span>${g ? `${esc(g)}グループ` : '全体'}</span>`
-      + (r ? `<span>${r === 7 ? '毎週' : '2週ごと'}</span><span>${n}回</span>` : '');
+      + (r ? `<span>${r === 7 ? '毎週' : '2週ごと'}</span><span>${n === 1 ? '1回' : n + '回'}</span>` : '');
   };
   const paintAll = () => { ['scDate', 'scTime', 'scEnd', 'scUntil'].forEach(paintTile); paintRep(); paintSum(); };
   ['scDate', 'scTime', 'scEnd', 'scUntil'].forEach(id => {
@@ -16011,7 +16011,8 @@ function openSchedForm(s, date, back, draft) {
     if (!sheetEl.classList.contains('sf-sheet') || !$('#scSWhen')) { removeEventListener('resize', fitSheet); return; }
     const top = $('#sheet .sf-top'), foot = $('#sheet .sf-foot');
     // 1段目：上の固定をやめ、下のまとめを出さない（sf-compact）。2段目：それでも高すぎれば、下の操作も固定しない（sf-compact2）
-    const tooBig = () => ((getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0) + (getComputedStyle(foot).position === 'sticky' ? foot.offsetHeight : 0)) / Math.max(1, sheetEl.clientHeight) > 0.4;
+    // 入力中（スマホ）に下の操作が static になっていても数えるように、計算後の position ではなく付けたクラスで見る（再監査 I-A）
+    const tooBig = () => ((sheetEl.classList.contains('sf-compact') ? 0 : top.offsetHeight) + (sheetEl.classList.contains('sf-compact2') ? 0 : foot.offsetHeight)) / Math.max(1, sheetEl.clientHeight) > 0.4;
     sheetEl.classList.remove('sf-compact', 'sf-compact2');
     if (tooBig()) { sheetEl.classList.add('sf-compact'); if (tooBig()) sheetEl.classList.add('sf-compact2'); }
     const c1 = sheetEl.classList.contains('sf-compact'), c2 = sheetEl.classList.contains('sf-compact2');
@@ -16033,9 +16034,9 @@ function openSchedForm(s, date, back, draft) {
   sheetEl.onscroll = paintStep; // 開き直しても1つだけ（setSheet・closeSheet で外す。監査 M-1）
   // スマホで文字を入れる欄：キーボードが出ても、下のボタンに隠れないように真ん中へ（PC では動かさない・監査 M-8）
   if (matchMedia('(pointer: coarse)').matches) $$('#sheet input.sf-in').forEach(e => e.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300)));
-  $('#scMap').addEventListener('input', () => { $('#scMap').removeAttribute('aria-invalid'); $('#scMapErr').hidden = true; });
+  $('#scMap').addEventListener('input', () => { $('#scMap').removeAttribute('aria-invalid'); $('#scMap').removeAttribute('aria-describedby'); $('#scMapErr').hidden = true; });
   paintAll();
-  fitSheet(); // 下のまとめを書いてから、上下の高さをはかる
+  fitSheet(); requestAnimationFrame(fitSheet); // 下のまとめを書いてから、上下の高さをはかる。スペイン語の置きかえのあとにもう一度
   $('#scBack').onclick = done;
   $('#scPick').onclick = () => {
     const d = read();
@@ -16049,7 +16050,7 @@ function openSchedForm(s, date, back, draft) {
     if (!d.date) { toast('日にちを入れてください'); return; }
     if (d.mapUrl && !GMAP_RE.test(d.mapUrl)) {
       toast('GoogleマップのURL（https://maps.app.goo.gl/… など）を貼ってください');
-      $('#scMap').setAttribute('aria-invalid', 'true'); $('#scMapErr').hidden = false; $('#scMap').focus();
+      $('#scMap').setAttribute('aria-invalid', 'true'); $('#scMap').setAttribute('aria-describedby', 'scMapErr'); $('#scMapErr').hidden = false; $('#scMap').focus();
       return;
     }
     const dates = s ? [d.date] : schedRepeatDates(d.date, d.rep, d.until).dates;

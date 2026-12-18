@@ -312,6 +312,18 @@ await layout({ width: 844, height: 390 }, true, 1.3, '横向き・もっと大�
   ok(await pg.evaluate(() => typeof document.getElementById('sheet').onscroll === 'function'), 'AY-13 開いている間はスクロールを聞く');
   await pg.evaluate(() => { closeSheet(); });
   ok(await pg.evaluate(() => { const s = document.getElementById('sheet'); return s.onscroll === null && !s.classList.contains('sf-sheet'); }), 'AY-13 閉じたら外れる');
+  // AY-13 入力中（スマホで下が static）に画面の大きさが変わっても、固定をやめた形が外れない（再監査 I-A）
+  {
+    const p2 = await newPage({ width: 390, height: 844 }, true);
+    await p2.evaluate(() => document.documentElement.style.setProperty('--z', '1.3'));
+    await open(p2, 'admin'); await p2.focus('#scPlace');
+    await p2.setViewportSize({ width: 390, height: 500 }); await p2.waitForTimeout(200);
+    await p2.setViewportSize({ width: 390, height: 844 }); await p2.waitForTimeout(200);
+    await p2.evaluate(() => document.activeElement.blur()); await p2.waitForTimeout(100);
+    const fr = await p2.evaluate(() => { const s = document.getElementById('sheet'), fx = e => (getComputedStyle(e).position === 'sticky' ? e.offsetHeight : 0); return (fx(s.querySelector('.sf-top')) + fx(s.querySelector('.sf-foot'))) / s.clientHeight; });
+    ok(fr <= 0.4, 'AY-13 入力中に大きさが変わったあとも、上下の固定部分は4割まで', fr);
+    await p2.context().close();
+  }
   ok(!pg.errs.length, 'AY-10 AY-11〜13 で画面のエラーがない', pg.errs);
   await pg.context().close();
 }

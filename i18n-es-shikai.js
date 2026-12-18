@@ -87,4 +87,5 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "入力のまとまり": "Secciones del formulario",
 "集まりの予定を入れる・直す画面を見やすくしました。「いつ・どこで・どのグループの予定か・ひとこと」に分け、日にちは曜日つきで出し、グループは押してえらぶ形にしました。「もどる」「保存する」は下にいつも出ています。入れる項目と保存の仕方は今までと同じです。": "La pantalla para agregar o corregir reuniones ahora es más fácil de ver. Está dividida en «Cuándo», «Dónde», «De qué grupo es» y «Comentario»; la fecha muestra el día de la semana y el grupo se elige tocándolo. «Volver» y «Guardar» siempre se ven abajo. Los datos que se ponen y la forma de guardar no cambian.",
 "集まりの予定を直すとき、地図でえらんだ場所を「外す」で外せるようにしました（前は外れませんでした）。": "Al corregir una reunión, «Quitar» ahora quita el lugar elegido en el mapa (antes no se quitaba).",
+"1回": "1 vez",
 });
