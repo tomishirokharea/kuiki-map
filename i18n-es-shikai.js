@@ -68,7 +68,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "区域{0}を地図で出しました": "Se muestra el territorio {0} en el mapa.",
 "区域{0}は、まだ地図に線が引かれていません": "El territorio {0} todavía no tiene límites dibujados en el mapa.",
 "「司会だけする」の一覧に「地図で見る」を付けました。ほかの監督・司会者のカードを、司会を引き受けずに地図で確かめられます。": "Se agregó «Ver en el mapa» a la lista de «Solo dirigir». Puede ver en el mapa la tarjeta de otro superintendente o conductor sin encargarse de dirigir.",
-/* 集まりの予定を入れる画面の作り直し（2026.13.218） */
+/* 集まりの予定を入れる画面の作り直し（2026.13.219） */
 "いつ": "Cuándo",
 "どこで": "Dónde",
 "どのグループ": "Grupo",

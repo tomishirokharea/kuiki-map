@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.218';
+var APP_JS_VER = '2026.13.219';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,9 +3188,12 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.218', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-18。入れる項目・使い方は同じで、見た目だけ）
+  { v: '2026.13.219', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-18。入れる項目・使い方は同じで、見た目だけ）
     ['集', '集まりの予定を入れる・直す画面を見やすくしました。「いつ・どこで・どのグループの予定か・ひとこと」に分け、日にちは曜日つきで出し、グループは押してえらぶ形にしました。「もどる」「保存する」は下にいつも出ています。入れる項目と保存の仕方は今までと同じです。'],
     ['集', '集まりの予定を直すとき、地図でえらんだ場所を「外す」で外せるようにしました（前は外れませんでした）。']
+  ] },
+  { v: '2026.13.218', items: [ // 起動時のお知らせには出さない（一覧の行に「地図で見る」を足しただけ・2026-12-18 R A さんの声）
+    ['直', '「今日の記録を見る・直す」の一覧で記録を押すと、その家が地図に枠の印で出るようにしました。記録が多くても、どの家の記録か分かります。下の［直す］で直せて、［一覧にもどる］で一覧にもどれます。']
   ] },
   { v: '2026.13.217', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-18）
     ['地', '地図の右下の現在地のボタンを1回押すと、現在地へ行き、歩くのに合わせて地図が動き、向いている方も出るようにしました（前は2回押したとき）。もう一度押すと止まります。']
@@ -3935,7 +3938,7 @@ function setSheet(html) {
   flushSheetSave(true);
   sheetGuard = null;
   const s = $('#sheet');
-  s.classList.remove('asking', 'sf-sheet', 'sf-compact', 'sf-compact2'); s.onclick = null; s.onscroll = null; // sf-sheet：集まりの予定の画面だけの見た目（2026.13.218）。長押しの質問（bindAskOutside）の暗さと「枠の外」の受け付けは、画面を入れかえるたびに外す（監査 C-1・2026.13.200）
+  s.classList.remove('asking', 'sf-sheet', 'sf-compact', 'sf-compact2'); s.onclick = null; s.onscroll = null; // sf-sheet：集まりの予定の画面だけの見た目（2026.13.219）。長押しの質問（bindAskOutside）の暗さと「枠の外」の受け付けは、画面を入れかえるたびに外す（監査 C-1・2026.13.200）
   document.body.classList.add('sheet-open');
   // ただのお知らせ（取り消すボタンのないもの）は、画面の下のボタンを隠さないように消す
   const tt = $('#toast');
@@ -3969,7 +3972,7 @@ let followOnClose = false; // 設定で「現在地を追いかける」を入�
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
-  { const s = $('#sheet'); s.classList.remove('asking', 'sf-sheet', 'sf-compact', 'sf-compact2'); s.onclick = null; s.onscroll = null; } // 監査 C-1・集まりの予定の画面の形も外す（2026.13.218）
+  { const s = $('#sheet'); s.classList.remove('asking', 'sf-sheet', 'sf-compact', 'sf-compact2'); s.onclick = null; s.onscroll = null; } // 監査 C-1・集まりの予定の画面の形も外す（2026.13.219）
   hideWheel();
   qrWatching = false;
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
@@ -15852,13 +15855,13 @@ function openSchedForm(s, date, back, draft) {
   const v = (k, def) => (draft && draft[k] != null ? draft[k] : (s && s[k] != null ? s[k] : def));
   // どの予定か：区域係＝全体かどのグループでも／監督＝自分のグループか全体／司会者＝全体だけ（2026-11-11）
   const g0 = v('group', admin ? (groups[0] || '') : ov ? myGroup() : '');
-  // 地図でえらんだ場所：書きかけ（draft）に loc があれば、null（「外す」を押した）でもそれを使う（直すときに「外す」が効かなかった直し・2026.13.218）
+  // 地図でえらんだ場所：書きかけ（draft）に loc があれば、null（「外す」を押した）でもそれを使う（直すときに「外す」が効かなかった直し・2026.13.219）
   const loc = draft && 'loc' in draft ? draft.loc || null : v('loc', null);
   const rep = Number(v('rep', 0)) || 0;
   const d0 = v('date', date || ymd(new Date()));
   let untilTouched = !!(draft && draft.untilTouched);
   const until0 = v('until', schedMonthEnd(d0));
-  /* 画面の形（2026.13.218・R A さんの依頼で見た目を作り直し。動き・保存するデータは今までと同じ）：
+  /* 画面の形（2026.13.219・R A さんの依頼で見た目を作り直し。動き・保存するデータは今までと同じ）：
      「いつ・どこで・どのグループの予定か・ひとこと」の白い面に分け、上に今いるまとまりの印、下に「もどる・保存する」と入れる内容のまとめをいつも出す。
      日にち・時刻は本物の入力欄を透明にして板に重ね、押すとスマホの日付・時刻のダイヤルが開く（見えるのは曜日つきの字）。
      見た目は index.html の .sf-* と #sheet.sf-sheet（この画面を開いている間だけ。setSheet で外れる） */
