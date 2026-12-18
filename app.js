@@ -10043,6 +10043,7 @@ function askTerr(id) {
     if (g && reqUse === 'all') r.use = 'all';
     D().requests.push(r);
   });
+  return true;
 }
 
 /* 家の削除の申請の中身（「今日」の［確かめる ▼］の下に出す。見出しなし。削除する／見送るは adminClick が受ける） */

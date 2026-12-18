@@ -46,9 +46,15 @@ body.peeking #cardBar{display:none!important}
         // 受け取れなかった（false）ときは、一覧にもどす（新しい状態の一覧を見せる）。どちらも、ほかの画面に移っていたら何もしない
         if (k === 'take' && o.take) {
           const pk0 = PK0, stay = () => !PK && currentView === 'map' && $('#sheet').hidden;
-          Promise.resolve(o.take()).then(r => {
-            if (r === 'cancel' && stay()) { peek(tid, o); PK0 = pk0; } // 開き直しても、「一覧にもどる」の行き先は最初のタブのまま
-            else if (r === false && stay()) { PK0 = pk0; inner = true; try { showView(PK0.view); } finally { inner = false; } if (o.back) o.back(); }
+          const toList = () => { // 一覧にもどる。受け取れないわけの知らせは、一覧を開くと消えるので出し直す
+            const tt = $('#toast'), m = tt && !tt.hidden && !tt.querySelector('button') ? tt.textContent : '';
+            PK0 = pk0; inner = true; try { showView(PK0.view); } finally { inner = false; }
+            if (o.back) o.back();
+            if (m) toast(m);
+          };
+          Promise.resolve().then(() => o.take()).then(r => {
+            if (r === 'cancel' && stay()) { peek(tid, o); PK0 = pk0; if (!PK) toList(); } // 開き直しても、「一覧にもどる」の行き先は最初のタブのまま。区域がなくなっていたら一覧へ
+            else if (r === false && stay()) toList();
           }).catch(e => console.error(e));
         }
         else if (k === 'back') { inner = true; try { showView(PK0.view); } finally { inner = false; } if (o.back) o.back(); }

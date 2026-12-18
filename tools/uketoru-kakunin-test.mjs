@@ -141,7 +141,7 @@ async function run(vp, tag, touch) {
       await pk3.first().scrollIntoViewIfNeeded(); await tap(pk3.first()); await pg.waitForTimeout(500);
       await pg.evaluate(id => { D().awayCards = [{ id: 'cy', terrId: id, slot: slotOf(new Date()), by: 'someoneelse', at: new Date().toISOString(), expiresAt: new Date(Date.now() + 864e6).toISOString(), keys: ['x'], all: 1 }]; $('#toast').hidden = true; }, aw); // 前の「受け取りました」の知らせが帯に重なるので消す
       await tap(pg.locator('#peekBar [data-pk="take"]')); await pg.waitForTimeout(500);
-      const v12 = await pg.evaluate(() => ({ asking: !$('#askBox').hidden, bar: !!$('#peekBar') && !$('#peekBar').hidden, view: currentView, list: !$('#sheet').hidden, toast: ($('#toast') || {}).textContent || '' }));
+      const v12 = await pg.evaluate(() => ({ asking: !$('#askBox').hidden, bar: !!$('#peekBar') && !$('#peekBar').hidden, view: currentView, list: !$('#sheet').hidden, toast: !$('#toast').hidden ? $('#toast').textContent : '' })); // 知らせが見えていること
       ok(!v12.asking && !v12.bar && v12.view === 'home' && v12.list && /ほかの人が受け取っています/.test(v12.toast), `UK-12 [${tag}] 地図で見る：受け取れなくなっていたら、理由を知らせて一覧にもどる`, v12);
     } else ok(false, `UK-9 [${tag}] 一覧に「地図」が見つからない`, null);
 
