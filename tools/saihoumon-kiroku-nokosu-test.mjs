@@ -141,6 +141,38 @@ async function run(vp, tag, touch) {
     ok(kk[kk.length - 1] === nk && JSON.stringify(kk.slice(0, -1)) === JSON.stringify(k0), `SK-11c [${tag}] 新しく入った家は下に足す`, kk);
   }
 
+  // SK-13：カードの［地図で見る］→ 地図で記録 → 再訪問のタブにもどる：並びも高さも変わらない（監査 I1）
+  await scene('idle');
+  {
+    const k0 = await keys(), k = k0[1];
+    await pg.evaluate(k => { const c = [...document.querySelectorAll('#myFollows .fcard')].find(c => c.dataset.fk === k); $('#view-follow').scrollTop += c.getBoundingClientRect().top - 200; }, k);
+    await pg.waitForTimeout(100);
+    const y = await topOf(k);
+    await pg.locator(`#myFollows .fcard[data-fk="${k}"] [data-go]`).click(); await pg.waitForTimeout(600);
+    await pg.evaluate(k => { const [h, u] = parseKey(k); saveVisit(h, u, 'met', {}, false); }, k); await pg.waitForTimeout(300);
+    await pg.evaluate(() => showView('follow')); await pg.waitForTimeout(300);
+    const k1 = await keys(), y1 = await topOf(k);
+    ok(JSON.stringify(k0) === JSON.stringify(k1) && Math.abs(y1 - y) <= 1, `SK-13 [${tag}] ［地図で見る］から記録してもどっても、並びも高さも変わらない`, { k0, k1, y, y1 });
+    // SK-13b：ほかのタブを通ってもどったら並べ直す
+    await pg.evaluate(() => { showView('home'); showView('follow'); }); await pg.waitForTimeout(200);
+    ok((await keys()).indexOf(k) > 1, `SK-13b [${tag}] ほかのタブからもどったら並べ直す`, await keys());
+  }
+
+  // SK-14：前に記録したカードが画面の外なら、いま見ているカードをずらさない（監査 M2）
+  await scene('idle');
+  {
+    const k0 = await keys();
+    await stamp(k0[8], 'away');
+    const kb = k0[2];
+    await pg.evaluate(k => { const c = [...document.querySelectorAll('#myFollows .fcard')].find(c => c.dataset.fk === k); $('#view-follow').scrollTop += c.getBoundingClientRect().top - 200; }, kb);
+    await pg.waitForTimeout(100);
+    const y = await topOf(kb);
+    await pg.evaluate(k => { const o = memoAll(); o[k] = { text: '一\n二\n三', at: new Date().toISOString() }; memoSaveAll(o); renderAll(); }, kb);
+    await pg.waitForTimeout(200);
+    const y1 = await topOf(kb);
+    ok(Math.abs(y1 - y) <= 1, `SK-14 [${tag}] 記録したカードが画面の外なら、見ているカードはずれない`, { y, y1 });
+  }
+
   ok(!errs.length, `SK-12 [${tag}] 画面のエラーがない`, errs);
   await ctx.close();
 }

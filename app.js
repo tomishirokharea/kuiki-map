@@ -9602,8 +9602,10 @@ function togglePin(k) {
 let followQ = '';
 /* 並び順を保つ（2026-12-18 R A さんの声）：再訪問のタブで会えた・留守を記録しても、カードが下へ動いて見えなくならないように、
    タブにいるあいだは、表示した順のまま置いておく（記録・メモ・続ける・取り消し・ほかの端末からの取りこみでも並べ替えない）。
-   並べ直すのは、タブを開いたとき・並び順を変えたとき・さがす文字を変えたとき・ピン留めを変えたときだけ */
+   並べ直すのは、タブを開いたとき・並び順を変えたとき・さがす文字を変えたとき・ピン留めを変えたときだけ。
+   カードの［地図で見る］や上の［地図で見る］から地図へ行き、そのままタブにもどったときは、並べ直さない（地図で記録してもどる使い方のため） */
 let followHold = null; // 表示した順（家のキーの配列）。null＝並べ直す
+let followKeep = false; // 再訪問のタブから地図へ行った（もどったときに並びを保つ）
 let followAnchor = ''; // 記録した家。作り直しても、画面の同じ高さに置く（上のカードの高さが変わっても、ずれないように）
 function followReorder() { followHold = null; followAnchor = ''; renderFollowList(); }
 const FSORT = [['idle', 'しばらく訪問していない順'], ['near', '近い順'], ['recent', '最後に訪問した順'], ['metold', '前回会えた日が古い順'], ['terr', '区域番号順']];
@@ -9621,7 +9623,7 @@ function renderFollowList() {
       <label class="fsort">並び順<select id="fSort">${FSORT.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
     </div>`);
     $('#fQ').oninput = e => { followQ = e.target.value.trim(); followReorder(); };
-    $('#fSort').onchange = e => { lsSet('kuiki_fsort_' + me().id, e.target.value); if (e.target.value === 'near' && !myPos) locate(followReorder); followReorder(); };
+    $('#fSort').onchange = e => { lsSet('kuiki_fsort_' + me().id, e.target.value); if (e.target.value === 'near' && !myPos) locate(() => { if (currentView !== 'follow') return; if (followAnchor) renderFollowList(); else followReorder(); }); followReorder(); }; // 現在地が届くまでに記録したら、並べ直さない（距離の文字だけ新しくする）
     $$('#paneFollow [data-fview]').forEach(b => b.onclick = () => { if (b.dataset.fview === 'map') openFollowMap(); });
   }
   $('#fSort').value = sort;
@@ -9649,7 +9651,8 @@ function renderFollowList() {
     followHold = followHold.concat(list.map(e => e[0]).filter(k => !at.has(k)));
   } else followHold = list.map(e => e[0]);
   const ancOf = () => (followAnchor ? [...box.querySelectorAll('.fcard[data-fk]')].find(c => c.dataset.fk === followAnchor) : null);
-  const anc = ancOf(), ancTop = anc ? anc.getBoundingClientRect().top : null;
+  const anc = ancOf(), ar = anc ? anc.getBoundingClientRect() : null;
+  const ancTop = ar && ar.bottom > 0 && ar.top < innerHeight ? ar.top : null; // 記録したカードが画面に見えているときだけ合わせる（ほかのカードを見ているときに、ずらさない）
   box.innerHTML = (list.length ? list.map(([k, f]) => followCard(k, f, pins.has(k))).join('')
     : (followQ ? '<div class="empty">見つかりませんでした。</div>'
       : '<div class="empty">再訪問している家はありません。<br>また訪ねたい方に会えたら、記録のときに「私が再訪問します」を選べます。</div>'));
@@ -17659,6 +17662,7 @@ function showView(name) {
   if (name === 'reco' && !recoOn()) name = 'home'; // 区域係が「おすすめを出さない」にしているとき
   if (name === 'admin' && !isAdmin()) name = 'cards'; // ②の対応：グループ監督は「グループ」タブがなくなったため、係の画面には入れない
   if (name === 'follow' && !featFollow()) name = 'cards';
+  const from = currentView;
   if (currentView === 'map' && name !== 'map' && mode !== 'normal') { if (draw) endDraw(); else setMode('normal'); }
   if (name !== 'map') { clearTarget(); followMap = false; hideNextPanel(); if (window.dncPickEnd) window.dncPickEnd(true); stopHeading(false); } // 地図を離れたら向きモードも止める
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
@@ -17676,7 +17680,8 @@ function showView(name) {
   if (name === 'cards') renderCards();
   if (name === 'home') renderHome();
   if (name === 'reco') renderRecoView();
-  if (name === 'follow') followReorder(); // タブを開いたときは、並び順のとおりに並べ直す
+  if (name === 'follow') { if (from === 'map' && followKeep) renderFollowList(); else followReorder(); } // タブを開いたときは、並び順のとおりに並べ直す（再訪問のタブから地図へ行って、もどったときは並びを保つ）
+  followKeep = name === 'map' && (from === 'follow' || (from === 'map' && followKeep));
   if (LIVE && (name === 'cards' || name === 'map') && !Store.queue.length && Date.now() - lastRefresh > 5000) refresh(true).catch(() => {});
   if (name === 'admin') {
     if (isAdmin()) { renderAdmin(); fetchDevices(true); } else renderOverseer();
@@ -17872,7 +17877,7 @@ function bindStatic() {
   $('#view-follow').addEventListener('click', e => {
     const q = sel => e.target.closest(sel);
     let x;
-    if ((x = q('[data-go]'))) goTo(x.dataset.go, x.dataset.unit, x.dataset.route === '1');
+    if ((x = q('[data-go]'))) { followAnchor = K(x.dataset.go, x.dataset.unit || ''); goTo(x.dataset.go, x.dataset.unit, x.dataset.route === '1'); } // もどったときに、このカードを同じ高さに置く
     else if ((x = q('[data-fact]'))) followAction(x.dataset.fact, x.dataset.key);
     else if ((x = q('[data-pin]'))) togglePin(x.dataset.pin);
     else if ((x = q('[data-fstamp]'))) stampFollow(x.dataset.key, x.dataset.fstamp, null, renderFollowList);
