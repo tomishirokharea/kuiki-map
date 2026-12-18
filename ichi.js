@@ -240,7 +240,8 @@
       const z = parseFloat(getComputedStyle(document.body).getPropertyValue('--z')) || 1; // 文字の大きさ（「区域をえらぶ」の段の高さに使う・再監査 N-2）
       const mn = document.querySelector('main'), mr = mn ? mn.getBoundingClientRect() : null;
       const vm = document.getElementById('view-map'), onMap = !!vm && !vm.hidden;
-      const cb = onMap ? rectOf(document.getElementById('cardBar')) : null, cardOn = !!(cb && cb.height);
+      const fb = onMap ? rectOf(document.getElementById('fixBar')) : null; // 直す記録の案内（naoshi.js）も、留守宅カードの案内と同じに扱う
+      const cb = fb && fb.height ? fb : onMap ? rectOf(document.getElementById('cardBar')) : null, cardOn = !!(cb && cb.height);
       const tabs = document.getElementById('tabs');
       const bottomTabs = !(SIDE_TABS && SIDE_TABS.matches) && !!tabs && tabs.offsetParent !== null && !!(mr && mr.height);
       el.classList.remove('ib-yield');
@@ -278,7 +279,7 @@
     const watch = (id, filt) => { const e = document.getElementById(id); if (e) mo.observe(e, { attributes: true, attributeFilter: filt }); };
     watch('toast', ['hidden', 'style']);
     // 帯を隠したり位置を変えたりする部品が出入りしたら置き直す（閉じたときも・再監査 N-5）
-    ['view-map', 'cardBar', 'cardView', 'legend', 'nextPanel', 's13View', 'addBar', 'partBar', 'drawBar'].forEach(id => watch(id, ['hidden']));
+    ['view-map', 'cardBar', 'fixBar', 'cardView', 'legend', 'nextPanel', 's13View', 'addBar', 'partBar', 'drawBar'].forEach(id => watch(id, ['hidden']));
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // 文字の大きさ（--z）を変えたとき
     window.addEventListener('resize', place);

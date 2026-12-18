@@ -2948,6 +2948,7 @@ window.KUIKI_I18N.es = {
 "グループの記録です（だれの記録かは出ません）": "Es un registro del grupo (no se muestra quién lo hizo)",
 "係が直します": "Lo corrige el encargado",
 "一覧にもどる": "Volver a la lista",
+"直す記録": "Registro a corregir",
 "この記録は、区域係が直します": "Este registro lo corrige el encargado de territorios",
 "この家は、地図に場所がありません": "Esta casa no tiene ubicación en el mapa",
 "直せるのは、その日のうちです。次の日からは、区域係が直します。": "Solo se puede corregir el mismo día. A partir del día siguiente, lo corrige el encargado de territorios.",

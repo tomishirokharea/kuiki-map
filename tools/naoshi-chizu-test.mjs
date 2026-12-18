@@ -15,6 +15,11 @@
 //  NC-12  グループの区域の「今日の記録を直す」の一覧からも同じ（ほかの人の記録も地図で見られる）
 //  NC-13  直せない記録：案内に［直す］を出さず「区域係が直します」
 //  NC-14  画面のエラーがない
+//  NC-15  地図のまま、ほかの部品が家を見せに来た（goTo）：直す記録の目印と案内は消え、目印は1つだけ
+//  NC-16  家を足す（setMode）にしたら消える
+//  NC-17  区域をえらび直しても、案内は残り、目印の家はまた押せる（target が残る）
+//  NC-18  目印の家を押して記録の画面を開いても、目印の家はまた押せる
+//  NC-19  区域カードの画面のボタンで一覧を開き直したら、前に見ていた行に色を付けない／直したあとは、直した記録の行に色
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
 const CFG = "window.KUIKI_CONFIG={apiUrl:'',lang:'ja',homeView:[26.18,127.68],homeZoom:16,ageData:true};";
@@ -59,7 +64,8 @@ async function run(vp, tag, touch) {
   });
 
   // NC-1
-  await pg.evaluate(() => openFixList({ mine: true })); await pg.waitForTimeout(300);
+  await pg.evaluate(() => renderToday()); await pg.waitForTimeout(200);
+  await click('#todayBox [data-fixmine]');
   const rows = await pg.evaluate(() => [...document.querySelectorAll('#sheet [data-fxmap]')].map(b => b.dataset.fxmap));
   ok(rows.length === 3 && rows.includes('nc0'), `${tag} NC-1 一覧の行に「地図で見る」`, rows);
 
@@ -109,6 +115,11 @@ async function run(vp, tag, touch) {
   const ch = await pg.evaluate(hid => D().visits.filter(v => v.houseId === hid && v.by === me().id).map(v => v.result), ids.hs[0]);
   ok(ch.length === 1 && ch[0] === 'met', `${tag} NC-7 記録が変わる`, ch);
   ok(s.view === 'cards' && s.sheet && /今日の記録/.test(s.sheetText) && !s.bar && !s.mk, `${tag} NC-7 直したら一覧にもどる`, s);
+  const sel7 = await pg.evaluate(hid => { const r = document.querySelector('#sheet .fixrow.fxsel [data-fxmap]'); const v = D().visits.find(x => x.houseId === hid && x.by === me().id); return { r: r ? r.dataset.fxmap : null, cur: v && v.id, aria: r ? r.getAttribute('aria-current') : null }; }, ids.hs[0]);
+  ok(sel7.r && sel7.r === sel7.cur && sel7.aria === 'true', `${tag} NC-19 直した記録の行に色`, sel7);
+  await pg.evaluate(() => { closeSheet(); renderToday(); }); await click('#todayBox [data-fixmine]');
+  const sel19 = await pg.evaluate(() => document.querySelectorAll('#sheet .fixrow.fxsel').length);
+  ok(sel19 === 0, `${tag} NC-19 開き直したら色なし`, sel19);
 
   // NC-9・10：留守宅カードや決まりがあっても変えない
   await pg.evaluate(tid => { closeSheet(); openTerr(tid); }, ids.mine); await pg.waitForTimeout(900);
@@ -122,13 +133,39 @@ async function run(vp, tag, touch) {
   ok(s.view === 'map' && !s.bar && !s.mk && !s.sheet, `${tag} NC-9 閉じる`, s);
   ok(s.sel === before.sel && s.lock === before.lock, `${tag} NC-10 閉じたあとも区域はそのまま`, s);
   // 留守宅カードの案内：目印の間はかくし、閉じたら出す
-  const hasCard = await pg.evaluate(() => { const c = activeCards()[0]; if (!c) return false; focusCard = c.id; barHidden = false; renderCardBar(); return !$('#cardBar').hidden; });
+  const hasCard = await pg.evaluate(tid => { if (!activeCards().length) D().awayCards.push({ id: 'ncc', terrId: tid, keys: housesOf(tid).filter(h => h.type !== 'apt').slice(0, 4).map(h => K(h.id, '')), holder: me().id, by: me().id, slot: SLOTS[0], all: 1, at: new Date(Date.now() - 864e5).toISOString(), expiresAt: new Date(Date.now() + 5 * 864e5).toISOString() }); showView('map'); const c = activeCards()[0]; if (!c) return false; focusCard = c.id; barHidden = false; renderCardBar(); return !$('#cardBar').hidden; }, ids.mine);
+  if (!hasCard) console.log(`--  ${tag} NC-10 留守宅カードの案内：見本に留守宅カードがないので試していません`);
   if (hasCard) {
     await pg.evaluate(() => { showView('cards'); openFixList({ mine: true }); }); await pg.waitForTimeout(300);
     await click('#sheet [data-fxmap="nc1"]'); await pg.waitForTimeout(1600);
     const a = await st(); await click('#fxbClose'); const z = await st();
     ok(!a.cardBar && a.bar && z.cardBar, `${tag} NC-10 留守宅カードの案内をかくして、閉じたら出す`, { a: a.cardBar, z: z.cardBar });
   }
+
+  const enter = async id => { await pg.evaluate(() => { showView('cards'); openFixList({ mine: true }); }); await pg.waitForTimeout(300); await click(`#sheet [data-fxmap="${id}"]`); await pg.waitForTimeout(1600); };
+  // NC-15
+  await enter('nc1');
+  await pg.evaluate(hid => goTo(hid), ids.hs[2]); await pg.waitForTimeout(1800);
+  s = await st();
+  const nMk = await pg.evaluate(() => document.querySelectorAll('#map .tgt').length);
+  ok(!s.bar && nMk === 1 && !(await pg.evaluate(() => $('#view-map').classList.contains('fixing'))), `${tag} NC-15 goTo で消える・目印は1つ`, { s, nMk });
+  // NC-16
+  await enter('nc1');
+  await pg.evaluate(() => setMode('add')); await pg.waitForTimeout(300);
+  s = await st();
+  ok(!s.bar && !s.mk, `${tag} NC-16 家を足すにしたら消える`, s);
+  await pg.evaluate(() => setMode('normal'));
+  // NC-17
+  await enter('nc1');
+  await pg.evaluate(tid => selectTerr(tid, {}), ids.other); await pg.waitForTimeout(400);
+  s = await st();
+  const tg17 = await pg.evaluate(() => target && target.fix ? target.hid : null);
+  ok(s.bar && !!s.mk && tg17 === ids.hs[1], `${tag} NC-17 区域をえらび直しても案内と目印が残る`, { s, tg17 });
+  // NC-18
+  await pg.evaluate(hid => onHouseTap(hid), ids.hs[1]); await pg.waitForTimeout(400);
+  const tg18 = await pg.evaluate(() => ({ t: target && target.fix ? target.hid : null, sheet: document.body.classList.contains('sheet-open') }));
+  ok(tg18.sheet && tg18.t === ids.hs[1], `${tag} NC-18 目印の家を押しても、また押せる`, tg18);
+  await pg.evaluate(() => closeSheet()); await click('#fxbClose');
 
   // NC-11
   await pg.evaluate(() => { showView('cards'); openFixList({ mine: true }); }); await pg.waitForTimeout(300);
