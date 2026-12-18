@@ -101,7 +101,7 @@ for (const w of [375, 1280]) {
 { await run(base, `const c = { id: 'cx2', terrId: t.id, by: H, group: 'g1', slot: 'sat_am', at: yest, expiresAt: tomorrow, keys: [], helpers: [{ uid: my, until: tomorrow, by: H, at: yest }, { uid: ids[0], until: tomorrow, by: H, at: yest }] }; D().awayCards = (D().awayCards || []).filter(x => x.id !== 'cx2'); D().awayCards.push(c); showView('cards'); renderCards(); return 1;`);
   const a = await pg.evaluate(() => { const x = document.querySelector('.tcard.away .fellows'); return x ? x.textContent : null; });
   ok(a && a.includes('あなたをふくめ3人') && a.includes('アキさん'), 'T2-15 カードの一覧に仲間', a);
-  await pg.evaluate(() => { showView('map'); openAwayCard('cx2'); });
+  await pg.evaluate(() => { showView('map'); openAwayCard('cx2'); barHidden = false; renderCardBar(); }); // 下の案内ははじめ隠れているので「?」で出した形にする（2026.13.212）
   await pg.waitForTimeout(300);
   const bar = await pg.evaluate(() => { const x = document.querySelector('#cardBar .fellows'); return x ? x.textContent : null; });
   ok(bar && bar.includes('あなたをふくめ3人'), 'T2-15 地図の帯（留守宅カード）に仲間', bar); }
