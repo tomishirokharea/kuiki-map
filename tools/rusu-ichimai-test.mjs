@@ -65,7 +65,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(await pickHas(pg, tid), `${tag}：（前提）受け取る前は、「留守宅カードをえらぶ」の画面に区域${no}が出る`, null);
   await close(pg);
   const slot0 = sa0[0].split(':')[0];
-  await pg.evaluate(([tid, slot]) => { takeAwayCard(tid, slot, false); closeSheet && closeSheet(); }, [tid, slot0]);
+  await pg.evaluate(([tid, slot]) => { takeAwayCardNow(tid, slot, false); closeSheet && closeSheet(); }, [tid, slot0]);
   ok((await cardsOn(pg, tid)).length === 1, `${tag}：A さんが区域${no}の留守宅カードを受け取れる`, await cardsOn(pg, tid));
   // A さん本人の一覧：同じ区域のほかの時間帯は出ない
   ok((await sugg(pg, tid)).length === 0, `${tag}：受け取った本人の一覧に、同じ区域のほかの時間帯のカードは出ない`, await sugg(pg, tid));
@@ -75,19 +75,19 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(!(await pickHas(pg, tid)), `${tag}：B さんの「留守宅カードをえらぶ」の画面にも出ない`, null);
   await close(pg);
   const otherSlot = SLOTS_OF(slot0);
-  await pg.evaluate(([tid, slot]) => takeAwayCard(tid, slot, false), [tid, otherSlot]);
+  await pg.evaluate(([tid, slot]) => takeAwayCardNow(tid, slot, false), [tid, otherSlot]);
   ok((await cardsOn(pg, tid)).length === 1, `${tag}：B さんが区域${no}を受け取ろうとしても、2枚目はできない`, await cardsOn(pg, tid));
   ok(/区域.*の留守宅カードは、ほかの人が受け取っています/.test(await toastTxt(pg)), `${tag}：B さんには「ほかの人が受け取っています」と出る`, await toastTxt(pg));
   // A さんが同じ区域の2枚目を受け取ろうとしたとき
   await asUser(pg, a);
-  await pg.evaluate(([tid, slot]) => takeAwayCard(tid, slot, false), [tid, otherSlot]);
+  await pg.evaluate(([tid, slot]) => takeAwayCardNow(tid, slot, false), [tid, otherSlot]);
   ok((await cardsOn(pg, tid)).length === 1 && /あなたがもう受け取っています/.test(await toastTxt(pg)), `${tag}：A さん本人の2枚目もできず、「あなたがもう受け取っています」と出る`, [await cardsOn(pg, tid), await toastTxt(pg)]);
   // A さんが返すと、B さんが受け取れる
   await pg.evaluate(tid => { const c = activeCards().find(x => x.terrId === tid); commit('返した', () => { c.endedAt = new Date().toISOString(); }); }, tid);
   await asUser(pg, bb);
   const sb = await sugg(pg, tid);
   ok(sb.length >= 1, `${tag}：A さんが返したあとは、B さんの一覧に出る`, sb);
-  await pg.evaluate(([tid, slot]) => { takeAwayCard(tid, slot, false); closeSheet && closeSheet(); }, [tid, sb[0].split(':')[0]]);
+  await pg.evaluate(([tid, slot]) => { takeAwayCardNow(tid, slot, false); closeSheet && closeSheet(); }, [tid, sb[0].split(':')[0]]);
   ok((await cardsOn(pg, tid)).length === 1 && (await cardsOn(pg, tid))[0].startsWith(bb + ':'), `${tag}：B さんが受け取れる（1枚だけ）`, await cardsOn(pg, tid));
   // 見本（検証用のダミー）のカードは数えない
   await pg.evaluate(tid => { const c = activeCards().find(x => x.terrId === tid); commit('返した', () => { c.endedAt = new Date().toISOString(); }); }, tid);
@@ -107,14 +107,14 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   const { tid, a, b: bb } = info;
   await asUser(pg, a);
   const s0 = await sugg(pg, tid);
-  await pg.evaluate(([tid, slot]) => { takeAwayCard(tid, slot, false); closeSheet && closeSheet(); }, [tid, s0[0].split(':')[0]]);
+  await pg.evaluate(([tid, slot]) => { takeAwayCardNow(tid, slot, false); closeSheet && closeSheet(); }, [tid, s0[0].split(':')[0]]);
   await asUser(pg, bb);
-  await pg.evaluate(([tid, slot]) => takeAwayCard(tid, slot, false), [tid, s0[0].split(':')[0]]);
+  await pg.evaluate(([tid, slot]) => takeAwayCardNow(tid, slot, false), [tid, s0[0].split(':')[0]]);
   await pg.waitForTimeout(200);
   const t1 = await toastTxt(pg);
   ok(/otra persona/i.test(t1) && !/[぀-ヿ]/.test(t1), 'スペイン語：「ほかの人が受け取っています」が訳される', t1);
   await asUser(pg, a);
-  await pg.evaluate(([tid, slot]) => takeAwayCard(tid, slot, false), [tid, s0[0].split(':')[0]]);
+  await pg.evaluate(([tid, slot]) => takeAwayCardNow(tid, slot, false), [tid, s0[0].split(':')[0]]);
   await pg.waitForTimeout(200);
   const t2 = await toastTxt(pg);
   ok(/ya recibió/i.test(t2) && !/[぀-ヿ]/.test(t2), 'スペイン語：「もう受け取っています」が訳される', t2);
@@ -137,7 +137,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   }, [tid, a]);
   const own = await sugg(pg, tid);
   ok(own.length >= 1, `自分の区域：（前提）持っている本人には、自分の区域の留守宅カードが出る`, own);
-  await pg.evaluate(([tid, slot]) => { takeAwayCard(tid, slot, false); try { closeSheet(); } catch (e) { /* */ } }, [tid, own[0].split(':')[0]]);
+  await pg.evaluate(([tid, slot]) => { takeAwayCardNow(tid, slot, false); try { closeSheet(); } catch (e) { /* */ } }, [tid, own[0].split(':')[0]]);
   ok((await cardsOn(pg, tid)).length === 1, '自分の区域：（前提）本人が自分の区域の留守宅カードを受け取る', await cardsOn(pg, tid));
   // 直す前にできてしまった形：同じ区域の B さんのカード（前から）と、ほかの区域の A さんのカード
   await pg.evaluate(([tid, a, bb]) => {

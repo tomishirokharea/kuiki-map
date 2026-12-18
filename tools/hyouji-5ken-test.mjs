@@ -238,6 +238,8 @@ for (const simple of [false, true]) for (const who of ['p', 'grp', 'all']) {
     await pg.waitForTimeout(400);
     const pts = await pg.evaluate(() => document.querySelectorAll('.pk-pt').length);
     await clk(pg, '#peekBar [data-pk="take"]');
+    await pg.waitForTimeout(700); // 2026.13.213 から、受け取る前に確かめが出る（開いてすぐの押しは受けない）
+    await clk(pg, '#askBox [data-askyes]');
     await pg.waitForTimeout(300);
     const c = await pg.evaluate(() => { const c = D().awayCards[D().awayCards.length - 1]; return c && { tid: c.terrId, slot: c.slot, group: c.group || null, use: c.use || null, n: c.keys.length }; });
     const n1 = await pg.evaluate(() => D().awayCards.length);

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.213';
+var APP_JS_VER = '2026.13.215';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,8 +3188,14 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.213', items: [ // 起動時のお知らせには出さない（使い方を変えない直し・2026-12-18 R A さんの声）
+  { v: '2026.13.215', items: [ // 起動時のお知らせには出さない（使い方を変えない直し・2026-12-18 R A さんの声）
     ['地', '区域カード・留守宅カード・おすすめから地図を開いたときは、その区域だけがえらばれるようにしました。回っている途中で、となりの区域を押してしまっても、そちらに切りかわりません。ほかの区域を見たいときは、上の区域のえらび方で変えてください（留守宅カードとおすすめのときは、右下の「?」から「表示を戻す」でも戻れます）。']
+  ] },
+  { v: '2026.13.214', items: [ // 起動時のお知らせには出さない（はじめは今までどおりの設定を1つ足しただけ）
+    ['地', '設定に「現在地を追いかける」を足しました。「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まります。スマホだけの設定です。']
+  ] },
+  { v: '2026.13.213', items: [ // 起動時のお知らせには出さない（確かめを1つ足しただけ・2026-12-18 R A さんの声）
+    ['区', '留守宅カードの「受け取る」を押したときも、区域カードと同じように「受け取りますか？」と確かめるようにしました（まちがって押して受け取ってしまわないように）。確かめの画面は、続けて2回押しても、2回目では受け取らないようにしました。']
   ] },
   { v: '2026.13.212', items: [ // 起動時のお知らせには出さない（説明の枠を隠しただけで、使い方は変わらない・2026-12-18 R A さんの声）
     ['地', '留守宅カードとおすすめの家を地図で見るとき、下に出ていた案内（数や説明）を、はじめは出さないようにしました。文字を大きくしていると、地図がほとんど隠れてしまうためです。案内を見たいときは、地図の右下の「?」を押してください。']
@@ -3881,8 +3887,15 @@ function ask(msg, o) {
     const done = v => { box.hidden = true; box.innerHTML = ''; document.removeEventListener('keydown', key, true); resolve(v); };
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
     document.addEventListener('keydown', key, true);
-    box.querySelector('[data-askyes]').onclick = () => done(true);
-    $$('[data-askno]', box).forEach(x => { x.onclick = () => done(false); });
+    // o.guard：開いてすぐ（0.4秒以内）に指・マウスで押されたときは受けない
+    // （「受け取る」を2回続けて押したとき、2回目が確かめの「受け取る」に当たって受け取ってしまわないように・2026-12-18）。キーボードでの決定は、そのまま受ける
+    // 外側の暗い所も同じ（2回目が暗い所に当たって、確かめがすぐ消えないように）。「やめる」ボタンは、いつでも受ける
+    const t0 = performance.now(), yes = box.querySelector('[data-askyes]'), back = box.querySelector('.askback');
+    const early = new Map(); // 押された所ごと（はい・暗い所）に、開いてすぐの押しか
+    [yes, back].forEach(x => x.addEventListener('pointerdown', () => early.set(x, performance.now() - t0 < 400)));
+    const tooSoon = (x, e) => { const v = o.guard && e && e.detail > 0 && early.get(x); early.delete(x); return v; }; // キーボードの決定（detail 0）は受ける
+    yes.onclick = e => { if (tooSoon(yes, e)) return; done(true); };
+    $$('[data-askno]', box).forEach(x => { x.onclick = e => { if (x === back && tooSoon(back, e)) return; done(false); }; });
     const h = box.querySelector('#askTitle'); h.tabIndex = -1; h.focus({ preventScroll: true });
   });
 }
@@ -3942,6 +3955,7 @@ function setSheet(html) {
   const h = s.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
+let followOnClose = false; // 設定で「現在地を追いかける」を入れて、地図の上で設定を閉じたら始める（2026.13.214）
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
@@ -3951,6 +3965,7 @@ function closeSheet() {
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
   $('#sheet').hidden = true; $('#backdrop').hidden = true;
   document.body.classList.remove('sheet-open');
+  if (followOnClose) { followOnClose = false; if (currentView === 'map') autoFollowMaybe(true); } // 設定で「地図を開いたら」にして、地図の上で設定を閉じたとき
   $('#sheet').dataset.swipe = ''; $('#sheet').style.transform = '';
   if (tmpMarker && map) { map.removeLayer(tmpMarker); tmpMarker = null; }
   if (LIVE && Store.inbox.length) setTimeout(applyInbox, 0);
@@ -5193,6 +5208,7 @@ const isMyHouse = (h, mine) => mine.terrs.has(h.terrId) || targets(h).some(u => 
   [...mine.terrs].some(id => { const t = terrById(id); return isSpecial(t) && inSpecial(h, t); });
 function fitTerr(id) {
   const t = terrById(id); if (!t || !okPoly(t.polygon)) return;
+  stopFollowJump();
   // 上の操作ボタンと下の案内に隠れない範囲で、区域をできるだけ大きく表示する
   const bar = $('#cardBar'), tools = $('#mapTools');
   const top = tools && !tools.hidden ? tools.offsetHeight + 12 : 16;
@@ -5201,6 +5217,7 @@ function fitTerr(id) {
   lsSet(NAMEZ_KEY, String(terrFitZoom(t))); // この大きさから、マンション・学校などの名前を出す
 }
 function fitAll() {
+  stopFollowJump();
   const pts = polyTerrs().flatMap(t => t.polygon);
   if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
 }
@@ -5889,6 +5906,7 @@ function paintNextPanel() {
     let shown = false;
     const show = () => { if (shown) return; shown = true; renderHouses(); showTargetMarker(h); };
     map.once('moveend', show);
+    stopFollowJump();
     map.flyTo([h.lat, h.lng], Math.max(map.getZoom(), 18), { duration: 0.7 });
     setTimeout(show, 1200);
   };
@@ -10037,9 +10055,9 @@ function openRequestSheet(g) {
 }
 async function takeTerr(id) {
   const t = terrById(id);
-  if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return; }
-  if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return; }
-  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`)) return;
+  if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return false; }
+  if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return false; }
+  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`, { guard: true })) return 'cancel'; // 受け取ったか（true）・やめた（'cancel'）・受け取れない（false）を返す（地図で見る nozoku が使う）
   closeSheet();
   commit(`区域${t.no}を受け取りました`, () => {
     const now = new Date().toISOString();
@@ -10048,11 +10066,12 @@ async function takeTerr(id) {
     if (t.group && reqUse === 'all') t.use = 'all'; else delete t.use;
     D().requests = D().requests.filter(r => !(!r.type && r.status === 'pending' && r.by === me().id && r.terrId === id)); // 区域カードの申し込みだけ（拒否の申し出・家の削除の申請は残す・再監査 I-1）
   }, null, NO_UNDO);
+  return true;
 }
 function askTerr(id) {
   const g = !!(reqForGroup && canGroupTerr());
-  if (!hasRoom(g)) { toast(`${g ? 'グループの区域' : '個人の区域'}は${holdMax(g)}枚までです（申し込み中もふくみます）`); return; }
-  if (!canAsk(g)) { toast(`${g ? 'グループ用' : '個人'}の申し込みは、${reqLimit(g)}件までです。係の返事を待ってください`); return; }
+  if (!hasRoom(g)) { toast(`${g ? 'グループの区域' : '個人の区域'}は${holdMax(g)}枚までです（申し込み中もふくみます）`); return false; }
+  if (!canAsk(g)) { toast(`${g ? 'グループ用' : '個人'}の申し込みは、${reqLimit(g)}件までです。係の返事を待ってください`); return false; }
   const t = id ? terrById(id) : null;
   closeSheet();
   commit(t ? `区域${t.no}を係に申し込みました` : '区域カードを係に申し込みました', () => {
@@ -10061,6 +10080,7 @@ function askTerr(id) {
     if (g && reqUse === 'all') r.use = 'all';
     D().requests.push(r);
   });
+  return true;
 }
 
 /* 家の削除の申請の中身（「今日」の［確かめる ▼］の下に出す。見出しなし。削除する／見送るは adminClick が受ける） */
@@ -11108,21 +11128,41 @@ function cardProgress(c) {
   const keys = c.keys.filter(k => houseById(parseKey(k)[0]));
   return { total: keys.length, done: keys.filter(k => visitedSince(k, c.at)).length };
 }
-function takeAwayCard(tid, slot, grp) {
-  const G = !!grp && canGroupTerr(), max = D().settings.awayMax;
-  if (myAwayCount(G) >= max) {
-    toast(`${G ? 'グループの' : ''}留守宅カードは${max}枚まで持てます。終えてから受け取ってください`); return;
+/* 留守宅カードを受け取る（まちがって押したときのために、受け取る前に確かめる・2026-12-18）
+   一覧からのときは、確かめてから一覧を閉じる（「やめる」なら一覧のまま） */
+async function takeAwayCard(tid, slot, grp) {
+  const G = !!grp && canGroupTerr(), t = terrById(tid);
+  if (t && takeAwayCheck(tid, slot, G)) {
+    const who = G ? (reqUse === 'all' ? '全体の集まりの' : 'グループの') : '';
+    if (!await ask('', { title: `区域${t.no}の${who}留守宅カードを受け取りますか？`, body: 'この区域で、まだ会えていない家を回るカードです。', ok: '受け取る', danger: false, guard: true })) return 'cancel'; // やめた（takeTerr と同じ）
   }
+  closeSheet();
+  return takeAwayCardNow(tid, slot, grp); // 確かめているあいだに変わったときのお知らせは、ここで出す。受け取ったかを返す（地図で見る nozoku が使う）
+}
+/* 受け取れないわけ（受け取れるときは null）。確かめの前（takeAwayCard）と受け取るとき（takeAwayCardNow）の両方で使う
+   re：お知らせのあと画面を描き直すか */
+function takeAwayWhy(tid, slot, G) {
+  const max = D().settings.awayMax;
+  if (myAwayCount(G) >= max) return { m: `${G ? 'グループの' : ''}留守宅カードは${max}枚まで持てます。終えてから受け取ってください` };
   const t = terrById(tid);
-  if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) { toast('このカードは受け取れません'); return; }
-  if (afterDone(t)) { toast('この区域は回り終えています。残りの家は、次に区域カードとして受け取った人が回ります'); renderAll(); return; } // 完了した区域は、留守宅カードにしない（2026-10-26）
+  if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) return { m: 'このカードは受け取れません' };
+  if (afterDone(t)) return { m: 'この区域は回り終えています。残りの家は、次に区域カードとして受け取った人が回ります', re: 1 }; // 完了した区域は、留守宅カードにしない（2026-10-26）
   { // 区域ごとに1枚（2026.13.189）：受け取り中のカードがある区域は受け取れない。だれのカードかは出さない（名前は係の画面だけ）
     const held = cardOfTerr(tid);
-    if (held) { toast(held.by === me().id ? `区域${t.no}の留守宅カードは、あなたがもう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`); renderAll(); return; }
+    if (held) return { m: held.by === me().id ? `区域${t.no}の留守宅カードは、あなたがもう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`, re: 1 };
   }
+  if (!awayKeysOf(tid).length) return { m: 'このカードの家は、今はありません', re: 1 };
+  return null;
+}
+const takeAwayCheck = (tid, slot, G) => !takeAwayWhy(tid, slot, G);
+// 区域のまだ会えていない家を全部（時間帯で分けない・軒数の上限なし。2026.13.190）
+const awayKeysOf = (tid, rl) => allKeys(unmetIndex().get(tid) || [], lockedKeys(), rl || awayRule());
+function takeAwayCardNow(tid, slot, grp) {
+  const G = !!grp && canGroupTerr(), t = terrById(tid);
+  const why = takeAwayWhy(tid, slot, G);
+  if (why) { toast(why.m); if (why.re) renderAll(); return false; }
   const rl = awayRule(); // 受け取った時点のルールを、カードに控える（あとで係が設定を変えても、このカードは変わらない）
-  const keys = allKeys(unmetIndex().get(tid) || [], lockedKeys(), rl); // 区域のまだ会えていない家を全部（時間帯で分けない・軒数の上限なし。2026.13.190）
-  if (!keys.length) { toast('このカードの家は、今はありません'); renderAll(); return; }
+  const keys = awayKeysOf(tid, rl);
   const now = new Date();
   const eod = new Date(now); eod.setHours(23, 59, 59, 0); // 今日の終わり（端末の時刻）
   let exp = Date.parse(awayExpiry(t, now.getTime()));
@@ -11137,6 +11177,7 @@ function takeAwayCard(tid, slot, grp) {
   commit(`${G ? (card.use === 'all' ? '全体の集まりの' : 'グループの') : ''}留守宅カード（区域${t.no}）を受け取りました`, () => { D().awayCards.push(card); });
   if (G) openHelpers(null, card.id); // グループのカードは、続けて「今日回る人」をえらぶ
   else openAwayCard(card.id);
+  return true;
 }
 /* 留守宅カードが自動で終わる日：係の設定で「日数」か「区域の返却の目安まで」（区域を受け取った日から、返却の目安の日数） */
 function awayDueBase(t) { return t ? (t.holder ? t.lentAt : (t.awayPoolAt ? t.lastLentAt : null)) : null; }
@@ -11179,6 +11220,7 @@ function openAwayCard(id) {
   showView('map'); renderTerrs();
   const pts = c.keys.map(k => houseById(parseKey(k)[0])).filter(Boolean).map(h => [h.lat, h.lng]);
   setTimeout(() => {
+    stopFollowJump();
     if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 18 }); else fitTerr(c.terrId);
     renderHouses();
   }, 60);
@@ -11613,7 +11655,7 @@ function openAwayPick(grp) {
     if ($('#apGSlot')) $('#apGSlot').onchange = e => { awayGroupSlot = e.target.value; paint(); };
     $$('[data-gmode]', S).forEach(b => b.onclick = () => { awayGroupMode = b.dataset.gmode === 'split' ? 'split' : 'share'; paint(); });
     if ($('[data-gterr]', S)) $('[data-gterr]', S).onclick = () => openRequestSheet(true);
-    $$('[data-awaytake2]', S).forEach(b => b.onclick = () => { closeSheet(); takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G); });
+    $$('[data-awaytake2]', S).forEach(b => b.onclick = () => takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G)); // 確かめてから一覧を閉じる（takeAwayCard）
   };
   paint();
 }
@@ -11833,6 +11875,7 @@ function renderReco() {
 let followMap = false;
 const myFollowKeys = () => Object.keys(D().follows).filter(k => D().follows[k].by === me().id && houseById(parseKey(k)[0]));
 function fitFollowMap() {
+  stopFollowJump();
   const pts = myFollowKeys().map(k => { const h = houseById(parseKey(k)[0]); return [h.lat, h.lng]; });
   if (myPos) pts.push(myPos);
   if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 18 });
@@ -11861,6 +11904,7 @@ function goTo(hid, unit, route, rk) {
     let shown = false;
     const show = () => { if (shown) return; shown = true; renderTerrs(); renderHouses(); showTargetMarker(h); };
     map.once('moveend', show);
+    stopFollowJump();
     map.flyTo([h.lat, h.lng], 19, { duration: 0.9 });
     setTimeout(show, 1400); // 同じ場所のときなど、動かなかった場合
     if (beginner()) toast(route ? 'オレンジの枠の家を押すと、メモ・記録（会えた・留守）と道順が開きます' : 'オレンジの枠の家をタップすると、これまでの記録とメモが見られます');
@@ -11899,7 +11943,7 @@ function drawPos(p) {
      かんたんモード・「回さない」の人は地図は回さず、扇形だけ
    ・地図を指で動かす・地図の画面を離れる・アプリを閉じる・線引きなどにすると終わる（電池のため）。ボタンをもう一度押すと、北が上の地図にもどる
    ・位置と向きはスマホの中だけで使う（サーバーには送らない） */
-const HEAD = { on: false, na: false, watch: null, sm: null, raf: 0, gotAt: 0, cone: null, ev: null, timer: 0, drawDeg: 0, drawAt: 0 };
+const HEAD = { on: false, hold: false, auto: false, first: false, keepZoom: false, na: false, watch: null, sm: null, raf: 0, gotAt: 0, cone: null, ev: null, timer: 0, drawDeg: 0, drawAt: 0 };
 function headingOf(e) {
   let h = null;
   if (typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading; // iPhone：北から時計回り
@@ -11924,6 +11968,7 @@ function headOrient(e) {
   const h = headingOf(e);
   if (h === null) return;
   HEAD.gotAt = Date.now();
+  if (HEAD.auto) { const b = $('#btnLocate'); if (b && !b.classList.contains('head')) b.classList.add('head'); } // 向きが届いたら矢印を出す（位置だけのときは出さない）
   // 少しの揺れでは動かさない（なめらかにする）
   HEAD.sm = HEAD.sm === null ? h : ((HEAD.sm + degNorm(h - HEAD.sm) * 0.25) % 360 + 360) % 360;
   if (!HEAD.raf) HEAD.raf = requestAnimationFrame(headApply);
@@ -11936,7 +11981,7 @@ function headApply() {
       icon: L.divIcon({ className: 'headcone', iconSize: [96, 96], iconAnchor: [48, 48],
         html: '<span><svg viewBox="0 0 96 96" aria-hidden="true"><defs><radialGradient id="hcGrad" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#1A73E8" stop-opacity=".5"/><stop offset="1" stop-color="#1A73E8" stop-opacity="0"/></radialGradient></defs><path d="M48 48 L28 3 A48 48 0 0 1 68 3 Z" fill="url(#hcGrad)"/></svg></span>' }) }).addTo(map);
   }
-  if (rotAllowed()) {
+  if (rotAllowed() && !HEAD.hold) {
     const to = -HEAD.sm;
     if (Math.abs(degNorm(to - mapDeg)) > 2) setMapDeg(to);
     // 回したあと、四すみの家の印・区域の番号を出し直す（なんども描き直さないように間をあける）
@@ -11949,51 +11994,129 @@ function headApply() {
   const sp = el && el.firstElementChild;
   if (sp) sp.style.transform = `rotate(${HEAD.sm + mapDeg}deg)`; // 画面の上での向き（地図を回した分も足す）
 }
-async function startHeading() {
+/* auto：設定「現在地を追いかける：地図を開いたら」から始めたとき（2026.13.214）。
+   向きが分からない（センサーなし・iPhone でまだ許可していない）ときも、やめずに位置だけ追いかける */
+async function startHeading(auto, keepZoom, tapped) {
   const DOE = window.DeviceOrientationEvent;
-  if (!DOE) { toast('この端末では向きが分かりません。現在地だけを出します'); return; }
+  if (!DOE && !auto) { toast('この端末では向きが分かりません。現在地だけを出します'); return; }
   const stillOk = () => currentView === 'map' && mode === 'normal' && !HEAD.on && $('#btnLocate').classList.contains('on'); // 許可の返事を待つ間に画面が変わった・地図を動かしたら始めない（監査 Minor5・再監査）
+  let dir = !!DOE && !HEAD.na, askLater = false;
   // iPhone：向きのセンサーを使ってよいかを聞く（ボタンを押したときにしか聞けない）。
   // Android の Chrome にも同じ名前の関数があるが、許可されなくても向きが届くことがあるので、iPhone・iPad のときだけ止める
-  if (typeof DOE.requestPermission === 'function') {
+  if (dir && typeof DOE.requestPermission === 'function') {
     let r = 'denied';
     try { r = await DOE.requestPermission(); } catch (e) { r = 'denied'; }
-    if (r !== 'granted' && isIOS()) { HEAD.na = true; toast('向きのセンサーを使えませんでした。もう一度ためすときは、アプリを開き直して、出てくる確認で「許可」を押してください'); return; }
+    if (r !== 'granted' && isIOS()) {
+      if (!auto || tapped) { HEAD.na = true; if (auto) lsSet('kuiki_follow_nodir', '1'); } // 押したときに断られた：この起動の間は向きを使わない（設定の人は位置だけ追いかける）
+      if (!auto) { toast('向きのセンサーを使えませんでした。もう一度ためすときは、アプリを開き直して、出てくる確認で「許可」を押してください'); return; }
+      dir = false; askLater = !tapped && followAsked < 2 && !lsGet('kuiki_follow_nodir'); // 地図を開いただけ（押していない）ときは聞けないので、位置だけ追いかけ、お知らせの「向きも出す」で聞く（断った人には、もう出さない）
+    }
   }
   if (!stillOk()) return;
-  HEAD.on = true; HEAD.sm = null; HEAD.gotAt = 0; HEAD.drawDeg = mapDeg; HEAD.drawAt = 0;
+  HEAD.on = true; HEAD.hold = false; HEAD.auto = !!auto; HEAD.first = !!auto; HEAD.keepZoom = !!keepZoom; HEAD.sm = null; HEAD.gotAt = 0; HEAD.drawDeg = mapDeg; HEAD.drawAt = 0;
   HEAD.ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
-  window.addEventListener(HEAD.ev, headOrient, true);
+  if (dir) window.addEventListener(HEAD.ev, headOrient, true);
   if (navigator.geolocation) {
     HEAD.watch = navigator.geolocation.watchPosition(p => {
       if (!HEAD.on) return;
       drawPos(p);
+      if (HEAD.hold) return; // ほかの部品が場所を見せている：地図は動かさない
+      if (HEAD.first) { HEAD.first = false; if (map) map.setView(myPos, HEAD.keepZoom ? map.getZoom() : Math.max(map.getZoom(), 18), { animate: false }); $('#btnLocate').classList.remove('busy'); return; } // 追いかけはじめは、現在地を真ん中に大きく出す（動かしながらだと、すぐ次に届いた位置の panTo が拡大の途中とぶつかって、ずれる）
       // 止まっているときは地図を動かさない（家の印を何度も作り直さないように・監査 Minor4）
       if (map) { const c = map.latLngToContainerPoint(map.getCenter()), q = map.latLngToContainerPoint(myPos); if (c.distanceTo(q) > 6) map.panTo(myPos, { animate: true, duration: 0.5 }); }
-    }, () => { /* 取れないときは前の位置のまま */ }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
+    }, err => {
+      // 取れないときは前の位置のまま。追いかけはじめに、位置情報を許可していないと分かったときは、止めて知らせる（時間切れは待ちつづける）
+      if (!HEAD.on || !HEAD.first) return;
+      if (!err || err.code !== 1) { const lb = $('#btnLocate'); if (lb) lb.classList.remove('busy'); return; }
+      stopHeading(false); const lb = $('#btnLocate'); if (lb) lb.classList.remove('on', 'busy');
+      toast('現在地を取得できませんでした。端末の位置情報の設定を確認してください');
+    }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
   }
   const b = $('#btnLocate');
-  if (b) { b.classList.add('on', 'head'); b.setAttribute('aria-label', '向きに合わせています（押すと、北が上の地図にもどります）'); }
-  if (!lsGet('kuiki_head_tip')) {
+  if (b) { b.classList.add('on'); b.classList.toggle('head', dir && !auto); /* 設定から始めたときは、向きが届いてから矢印を出す */ if (auto && HEAD.first) b.classList.add('busy'); b.setAttribute('aria-label', auto ? '現在地を追いかけています（押すと止まります）' : '向きに合わせています（押すと、北が上の地図にもどります）'); }
+  if (askLater) { // 起動の間に1回だけ
+    followAsked++; lsSet('kuiki_follow_tip', '1');
+    toast('現在地を追いかけています（現在地のボタンを1回押すと止まります）。向いている方も出すときは「向きも出す」を押してください', null, { label: '向きも出す', fn: headAskLater });
+  }
+  else if (auto) {
+    if (!lsGet('kuiki_follow_tip')) { lsSet('kuiki_follow_tip', '1'); toast('現在地を追いかけています。右下の現在地のボタンを1回押すと止まります'); }
+  } else if (!lsGet('kuiki_head_tip')) {
     lsSet('kuiki_head_tip', '1');
     toast(rotAllowed() ? '向いている方が上になるように、地図を回します。地図を指で動かすと、ふつうの地図にもどります'
       : '青い点に、向いている方を出します。地図を指で動かすと、ふつうの地図にもどります');
   }
   clearTimeout(HEAD.timer);
-  // 3秒たっても向きが届かない（センサーのない端末）：向きモードをやめて、ふつうの現在地（青）にもどす（監査 Important3）
-  HEAD.timer = setTimeout(() => { if (HEAD.on && !HEAD.gotAt) { HEAD.na = true; stopHeading(false); toast('この端末では向きが分からないため、ふつうの現在地の表示にもどしました'); } }, 3000);
+  // 3秒たっても向きが届かない（センサーのない端末）：向きモードをやめて、ふつうの現在地（青）にもどす（監査 Important3）。
+  // 設定で追いかけているときは、向きだけあきらめて位置は追いかけつづける
+  if (dir) HEAD.timer = setTimeout(() => {
+    if (!HEAD.on || HEAD.gotAt) return;
+    if (HEAD.auto) return; // 設定から始めたとき：向きが遅れて届くこともあるので待ちつづける（矢印は向きが届くまで出さない）
+    HEAD.na = true;
+    stopHeading(false); toast('この端末では向きが分からないため、ふつうの現在地の表示にもどしました');
+  }, 3000);
+}
+/* iPhone：設定で追いかけはじめたときは向きの許可を聞けない（押したときにしか聞けない）ので、お知らせの「向きも出す」を押したときに聞く */
+function headAskLater() {
+  const DOE = window.DeviceOrientationEvent;
+  followAsked = 2; // 押したら、この起動の間はもう出さない（押さずに消えたときは、次に地図を開いたときにもう1回だけ出す）
+  if (!DOE || typeof DOE.requestPermission !== 'function') return;
+  DOE.requestPermission().then(r => {
+    if (r !== 'granted') { HEAD.na = true; lsSet('kuiki_follow_nodir', '1'); }
+    else { lsSet('kuiki_follow_nodir', ''); if (HEAD.on) { HEAD.gotAt = 0; window.addEventListener(HEAD.ev, headOrient, true); } }
+  }).catch(() => { HEAD.na = true; });
+}
+/* ---------- 現在地を追いかける（設定・2026.13.214） ----------
+   設定「現在地を追いかける：地図を開いたら」の人は、地図を開いたとき（アプリにもどったときも）に、上の向きモードを自動で始める。
+   現在地のボタンを1回押すと止まり、もう1回押すとまた追いかける。地図を指で動かしたときも止まる（今までどおり）。
+   区域カード・「地図で見る」などで見に行った場所から離れているときは、地図を動かさない（青い点だけ出す）。
+   スマホだけ（パソコンは持ち歩かないので）。位置と向きはスマホの中だけで使う（サーバーには送らない） */
+let lastDragAt = 0, lastTouchAt = 0, autoFollowFail = false, autoFollowSeq = 0, mapOpenAt = 0, followAsked = 0; // followAsked：「向きも出す」を出した回数（この起動の間に2回まで）
+/* 区域・家へ地図を飛ばすときは、追いかけ（向きモード）を止める（止めないと、歩いた位置へ地図が引きもどされる）。
+   まだ始まっていない追いかけ（地図を開いて位置を待っている間）も取りやめる。
+   ただし地図を開いた直後（0.8秒まで）の区域・家への移動は「開き方」の一部なので取りやめず、見ている所の近くにいるかで決める */
+function stopFollowJump() {
+  if (Date.now() - mapOpenAt > 800) autoFollowSeq++;
+  if (!HEAD.on) return;
+  stopHeading(false); const b = $('#btnLocate'); if (b) b.classList.remove('on');
+}
+/* ほかの部品（ichi.js の「地図で見る」など）が地図を動かすときに、まだ始まっていない追いかけを取りやめる */
+function holdAutoFollow() { autoFollowSeq++; }
+window.holdAutoFollow = holdAutoFollow;
+const pickingOnMap = () => !!pickPlace || (typeof window.dncPicking === 'function' && window.dncPicking()); // 地図で場所をえらんでいる間は追いかけない
+const autoFollowOn = () => UI.follow === 'on' && isMobile() && !!navigator.geolocation;
+function autoFollowMaybe(fromTab) {
+  if (!autoFollowOn() || !map) return;
+  const t0 = Date.now(), seq = autoFollowSeq;
+  const ok = () => autoFollowOn() && currentView === 'map' && mode === 'normal' && !HEAD.on && !document.hidden && lastDragAt <= t0 && lastTouchAt <= t0 && seq === autoFollowSeq && !pickingOnMap() && $('#sheet').hidden; // 待っている間に地図をさわった（拡大・回す・家を押す）ときも始めない
+  // 区域・家へ飛んでいく動きが終わってから（goTo は約1秒）
+  setTimeout(() => {
+    if (!ok()) return;
+    navigator.geolocation.getCurrentPosition(p => {
+      if (!ok()) return;
+      drawPos(p);
+      const free = fromTab || (!target && !focusCard && !roundTerr && !followMap && !curTerr); // 地図のタブで開いたときは、前にえらんだ区域が出ていても追いかける
+      if (!free && !map.getBounds().pad(-0.1).contains(myPos)) return; // 見に来た所から離れている：地図は動かさない
+      $('#btnLocate').classList.add('on');
+      startHeading(true, !free); // 区域・家を見ているときは、その大きさのまま追いかける
+    }, err => {
+      if (!ok() || !err || err.code !== 1) return; // 時間切れなどは知らせない（地図を開き直すか、ボタンでまた試せる）
+      if (autoFollowFail) return; // 何度も出さない（この起動の間に1回）
+      autoFollowFail = true;
+      toast('現在地を取得できませんでした。端末の位置情報の設定を確認してください');
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
+  }, 1200);
 }
 /* 向きモードをやめる（north：北が上の地図にもどす） */
 function stopHeading(north) {
   if (!HEAD.on) return;
-  HEAD.on = false;
+  HEAD.on = false; HEAD.hold = false; HEAD.auto = false; HEAD.first = false;
   window.removeEventListener(HEAD.ev, headOrient, true);
   if (HEAD.watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(HEAD.watch);
   HEAD.watch = null; clearTimeout(HEAD.timer); cancelAnimationFrame(HEAD.raf); HEAD.raf = 0;
   if (HEAD.cone && map) map.removeLayer(HEAD.cone);
   HEAD.cone = null;
   const b = $('#btnLocate');
-  if (b) { b.classList.remove('head'); b.setAttribute('aria-label', '現在地を表示'); }
+  if (b) { b.classList.remove('head', 'busy'); b.setAttribute('aria-label', '現在地を表示'); }
   if (map && north && mapDeg) animateMapDeg(0); // 向きはそのまま残すときは、描き直さない（動かしたあとの moveend で描かれる・監査 Minor7）
 }
 
@@ -12023,7 +12146,7 @@ const ICONS = ['区', '家', '図', '心', '🏠', '🗺️', '📖', '🚪', '�
 /* 地図の見やすさ（区域の線と番号・建物の名前・目印の名前）の初期値は、初めて開く人のもの（R A さんの設定・2026.13.154）。
    前から使っている人（この端末に設定が保存されている人）は、保存していない項目も今までの初期値（UI_MAP_OLD）のままにして、地図の見え方を変えない */
 const UI_MAP_OLD = { aptName: 'off', fcName: 'off', nameScope: 'sel', aptZoom: 0, fcZoom: 0, terrColor: 'theme', terrWidth: 'normal', lineOp: 35, lmNameZ: 16 };
-const UI_DEFAULT = { fTime: 'off', fTimer: 'on', hello: 'on', fFollow: 'off', todayOn: 'off', cProg: 'off', cReco: 'off', cSlot: 'on', aptName: 'on', fcName: 'on', nameScope: 'all', aptZoom: -1, fcZoom: -2, calList: 'upcoming', terrColor: 'red', terrWidth: 'thin', labOp: 40, lineOp: 15, lmNameZ: 12.5, mapRot: 'on', mode: 'simple', size: 'normal', pct: 0, icon: '区', iconText: '', appName: '区域マップ', splash: 'on', splashSec: 1.8, guide: 'auto', font: 'ud', theme: 'standard', custom: '', contrast: 'normal', density: 'normal', hints: 'show', start: 'home', pin: 'normal', base: 'pale' };
+const UI_DEFAULT = { follow: 'off', fTime: 'off', fTimer: 'on', hello: 'on', fFollow: 'off', todayOn: 'off', cProg: 'off', cReco: 'off', cSlot: 'on', aptName: 'on', fcName: 'on', nameScope: 'all', aptZoom: -1, fcZoom: -2, calList: 'upcoming', terrColor: 'red', terrWidth: 'thin', labOp: 40, lineOp: 15, lmNameZ: 12.5, mapRot: 'on', mode: 'simple', size: 'normal', pct: 0, icon: '区', iconText: '', appName: '区域マップ', splash: 'on', splashSec: 1.8, guide: 'auto', font: 'ud', theme: 'standard', custom: '', contrast: 'normal', density: 'normal', hints: 'show', start: 'home', pin: 'normal', base: 'pale' };
 /* [濃い色（上の帯・主なボタン）, アクセント（線・区域番号など）, うすい色（選んでいる背景）, 名前] */
 const THEMES = {
   standard: ['#17324D', '#0E7C66', '#E5F2EE', '標準'],
@@ -12425,6 +12548,9 @@ function openUiSheet() {
         <button class="choice${det ? '' : ' on'}" data-ui="mode" data-v="simple" aria-pressed="${!det}">かんたん<small>文字の大きさだけ</small></button>
         <button class="choice${det ? ' on' : ''}" data-ui="mode" data-v="detail" aria-pressed="${det}">くわしく<small>色・文字・地図など</small></button>
       </div>`;
+    // 現在地を追いかける（スマホだけ・2026.13.214）。かんたん・くわしくのどちらの設定にも出す
+    const S_FOLLOW = isMobile() ? `<h3 class="sub">現在地</h3>
+      <div class="featrow"><p><b>現在地を追いかける</b><small>「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。区域カードなどから場所を見に行ったときは、その場所を出したままにします。電池を少し多く使います</small></p>${seg('follow', [['off', 'ボタンを押したときだけ'], ['on', '地図を開いたら']], UI.follow || 'off')}</div>` : '';
     const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（使い方の動画のお知らせなど）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
     const tail = `<button class="btn block" id="uiReset">見え方を最初にもどす</button><button class="btn primary block" data-close>閉じる</button>` +
       // この端末で動いているアプリの版（更新が届いたかを、だれでも確かめられるように。2026-10-29）
@@ -12432,7 +12558,7 @@ function openUiSheet() {
     let b;
     if (!det && page !== 'ver') {
       // かんたんモード：目次にせず1画面（地図の見た目・画面の見え方・文字の大きさ・番号と線の濃さ・機能をふやす・はじめの案内・使い方の動画・言語）
-      b = `<h2 id="sheetTitle" class="uititle" tabindex="-1">設定</h2>` + S_BASE + S_VIEW + S_TEXT + S_NOUDO +
+      b = `<h2 id="sheetTitle" class="uititle" tabindex="-1">設定</h2>` + S_BASE + S_VIEW + S_TEXT + S_NOUDO + S_FOLLOW +
         `<details class="kmore"${uiKOpen ? ' open' : ''}><summary>機能をふやす</summary>${F_FEAT}</details>` +
         S_GUIDE_SIMPLE + uiSlot('start') + diagSetHtml() + (window.KI ? KI.picker(false) : '') +
         `<p class="hint">「くわしく」にすると、テーマの色・文字の種類・地図の印の大きさなども、自分の好みに変えられます。</p>` + tail;
@@ -12465,6 +12591,7 @@ function openUiSheet() {
         <p class="q">家の印の大きさ</p>${seg('pin', Object.entries(PINS).map(([k, v]) => [k, v[1]]))}
         ${rotSupported() ? `<p class="q">2本指で地図を回す</p>${seg('mapRot', [['on', '回せる'], ['off', '回さない']], UI.mapRot || 'on')}
         <p class="hint">2本の指でひねるように動かすと、地図の向きが変わります。右下の「北」のボタンで、北が上にもどります。</p>` : ''}
+        ${S_FOLLOW}
         <h3 class="sub">区域の線と番号</h3>
         <p class="q">区域の線の色</p>
         <div class="linecolors">${Object.entries(TERR_COLORS).map(([k, v]) =>
@@ -12573,6 +12700,7 @@ function openUiSheet() {
       if (k === 'cProg' || k === 'cReco') renderAll();
       if (k === 'terrColor' || k === 'terrWidth') renderTerrs();
       if (k === 'mapRot') applyRotSetting();
+      if (k === 'follow') { if (v === 'on' && currentView === 'map') followOnClose = true; else if (v === 'off') { autoFollowSeq++; if (HEAD.auto) stopFollowJump(); } }
       if (k === 'aptName' || k === 'fcName' || k === 'pin' || k === 'nameScope') renderHouses();
       if (k === 'calList' || k === 'todayOn' || k === 'fTimer') renderHome();
       if (k === 'mode') page = 'top'; // かんたん／くわしくを切りかえたら、最初の画面から
@@ -12589,7 +12717,7 @@ function openUiSheet() {
     const rs = $('#uiReset');
     if (rs) rs.onclick = async () => {
       if (!await ask('画面の見え方を、最初の状態にもどします（「使う機能」はそのままです）。地図の線の色や建物の名前も、最初の状態（見やすい設定）になります。よろしいですか？')) return;
-      UI = Object.assign({}, UI_DEFAULT, { fTime: UI.fTime, fTimer: UI.fTimer, hello: UI.hello, fFollow: UI.fFollow, cProg: UI.cProg, cReco: UI.cReco, todayOn: UI.todayOn, icon: UI.icon, iconText: UI.iconText, appName: UI.appName }); uiSave(); applyUi(); setBase('pale'); applyRotSetting(); // 使う機能・区域カードに出すもの・ホーム画面のアイコンはそのまま
+      UI = Object.assign({}, UI_DEFAULT, { fTime: UI.fTime, fTimer: UI.fTimer, hello: UI.hello, fFollow: UI.fFollow, follow: UI.follow, cProg: UI.cProg, cReco: UI.cReco, todayOn: UI.todayOn, icon: UI.icon, iconText: UI.iconText, appName: UI.appName }); uiSave(); applyUi(); setBase('pale'); applyRotSetting(); // 使う機能・区域カードに出すもの・ホーム画面のアイコンはそのまま
       toast('表示の設定を最初にもどしました');
       page = 'top';
       paint(false);
@@ -17698,6 +17826,11 @@ function showView(name) {
   const from = currentView;
   if (currentView === 'map' && name !== 'map' && mode !== 'normal') { if (draw) endDraw(); else setMode('normal'); }
   if (name !== 'map') { clearTarget(); followMap = false; hideNextPanel(); if (window.dncPickEnd) window.dncPickEnd(true); stopHeading(false); } // 地図を離れたら向きモードも止める
+  if (name === 'map' && currentView !== 'map') mapOpenAt = Date.now();
+  if (name !== 'map') autoFollowSeq++; // 地図を離れたら、待っている追いかけも取りやめる
+  // 地図を出したまま、ほかの部品が場所を見せに来た：地図をもう動かさず、少しあとで追いかけをやめる（引きもどさない）。
+  // すぐには止めない：その部品が自分で止める（ichi.js は向きモードを止めて北を上にもどしてから入れる）のを先にさせるため
+  if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.214）
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
@@ -17837,6 +17970,7 @@ function bindStatic() {
   $$('#tabs button').forEach(b => b.onclick = () => {
     const same = b.dataset.view === currentView;
     showView(b.dataset.view);
+    if (!same && currentView === 'map') autoFollowMaybe(true); // 設定「現在地を追いかける」：地図のタブで開いたときだけ（ほかの画面から場所を見せに来たときは、その場所を出したまま）
     if (same && currentView === b.dataset.view) retapView(currentView);
   });
   const adTabClick = e => {
@@ -17994,7 +18128,14 @@ function bindStatic() {
   $('#btnLocate').onclick = () => {
     const b = $('#btnLocate');
     if (locLong) { locLong = false; return; } // 長押しで「現在地を知らせる」を開いたあとの押した扱いは、何もしない
-    if (HEAD.on) { stopHeading(true); if (myPos) map.setView(myPos, Math.max(map.getZoom(), 18)); b.classList.add('on'); return; }
+    if (HEAD.on) {
+      const wasAuto = HEAD.auto;
+      stopHeading(true); if (myPos) map.setView(myPos, wasAuto ? map.getZoom() : Math.max(map.getZoom(), 18)); b.classList.add('on');
+      if (wasAuto) toast('現在地を追いかけるのを止めました。もう一度押すと、また追いかけます');
+      return;
+    }
+    // 設定「現在地を追いかける：地図を開いたら」の人は、1回押すだけでまた追いかける（2026.13.214）
+    if (autoFollowOn() && mode === 'normal') { b.classList.add('on'); startHeading(true, false, true); return; }
     // 向きモードに入るのは、スマホで、地図が今も現在地を見ている（真ん中・拡大18以上）ときだけ。
     // 区域をえらんだ・拡大縮小したあとなどは、今までどおり現在地へもどる（監査 Important1）
     const atMe = () => { if (!myPos || map.getZoom() < 17.9) return false; const c = map.latLngToContainerPoint(map.getCenter()), q = map.latLngToContainerPoint(myPos); return c.distanceTo(q) <= 24; };
@@ -18002,11 +18143,19 @@ function bindStatic() {
     if (b.classList.contains('on') && mode === 'normal' && isMobile() && !HEAD.na && atMe()) { startHeading(); return; }
     locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); b.classList.add('on'); });
   };
-  map.on('dragstart', () => { $('#btnLocate').classList.remove('on'); stopHeading(false); }); // 地図を動かしたら、青い（追いかけ中の）表示と向きモードをやめる
+  ['pointerdown', 'wheel'].forEach(ev => map.getContainer().addEventListener(ev, () => { lastTouchAt = Date.now(); }, { capture: true, passive: true }));
+  map.on('dragstart', () => { lastDragAt = Date.now(); $('#btnLocate').classList.remove('on'); stopHeading(false); }); // 地図を動かしたら、青い（追いかけ中の）表示と向きモードをやめる
   map.createPane('headPane'); // 向きの扇形：青い点（overlayPane 400）のすぐ下
   map.getPane('headPane').style.zIndex = 399;
   map.getPane('headPane').style.pointerEvents = 'none';
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopHeading(false); }); // アプリを閉じたら止める（電池のため）
+  // アプリを閉じたら止める（電池のため）。もどったら、閉じたときに設定で追いかけていた人だけ、また追いかける
+  // （ボタンで止めた・地図を動かして見ていた人は、画面が消えてもどっても引きもどさない。記録の画面などを開いているときも動かさない）
+  let followResume = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { followResume = HEAD.on && HEAD.auto && !HEAD.hold; stopHeading(false); return; }
+    if (followResume && currentView === 'map' && $('#sheet').hidden) autoFollowMaybe();
+    followResume = false;
+  });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
   $('#legendBtn').onclick = () => {
@@ -18290,6 +18439,7 @@ async function init() {
   renderAll();
   if (uiEff().base === 'photo') setBase('photo');
   showView(uiEff().start || 'cards');
+  if (currentView === 'map') autoFollowMaybe(true); // 起動の画面が地図のとき（設定「現在地を追いかける」）
   splashGreeting();
   // 前回からの変更があれば先にお知らせを見せ、押したらあいさつ → ふだんの画面
   bindHello();

@@ -163,7 +163,7 @@ async function run(vp, tag, touch) {
   }
   // KD-13：係の設定で、ほかの人の区域も押せるようにしているとき
   {
-    await reset(); await pg.evaluate(() => { D().settings.lockOthers = 0; selectTerr(null); renderTerrs(); });
+    await reset(); await pg.evaluate(() => { D().settings.lockOthers = 0; selectTerr(null); renderTerrs(); }); await pg.waitForTimeout(600); // 線を描き直すのを待つ
     await tap(ids.other); const s0 = await st(); // 決まりがないときは、ほかの人の区域もえらべる（前提）
     await pg.evaluate(() => selectTerr(null));
     await pg.evaluate(id => openTerr(id), ids.mine); await pg.waitForTimeout(700);
