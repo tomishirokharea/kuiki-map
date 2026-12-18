@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.213';
+var APP_JS_VER = '2026.13.214';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,8 +3188,11 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.213', items: [ // 起動時のお知らせには出さない（はじめは今までどおりの設定を1つ足しただけ）
+  { v: '2026.13.214', items: [ // 起動時のお知らせには出さない（はじめは今までどおりの設定を1つ足しただけ）
     ['地', '設定に「現在地を追いかける」を足しました。「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます（今までは、現在地のボタンを2回押したとき）。現在地のボタンを1回押すと止まります。スマホだけの設定です。']
+  ] },
+  { v: '2026.13.213', items: [ // 起動時のお知らせには出さない（確かめを1つ足しただけ・2026-12-18 R A さんの声）
+    ['区', '留守宅カードの「受け取る」を押したときも、区域カードと同じように「受け取りますか？」と確かめるようにしました（まちがって押して受け取ってしまわないように）。確かめの画面は、続けて2回押しても、2回目では受け取らないようにしました。']
   ] },
   { v: '2026.13.212', items: [ // 起動時のお知らせには出さない（説明の枠を隠しただけで、使い方は変わらない・2026-12-18 R A さんの声）
     ['地', '留守宅カードとおすすめの家を地図で見るとき、下に出ていた案内（数や説明）を、はじめは出さないようにしました。文字を大きくしていると、地図がほとんど隠れてしまうためです。案内を見たいときは、地図の右下の「?」を押してください。']
@@ -3881,8 +3884,15 @@ function ask(msg, o) {
     const done = v => { box.hidden = true; box.innerHTML = ''; document.removeEventListener('keydown', key, true); resolve(v); };
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
     document.addEventListener('keydown', key, true);
-    box.querySelector('[data-askyes]').onclick = () => done(true);
-    $$('[data-askno]', box).forEach(x => { x.onclick = () => done(false); });
+    // o.guard：開いてすぐ（0.4秒以内）に指・マウスで押されたときは受けない
+    // （「受け取る」を2回続けて押したとき、2回目が確かめの「受け取る」に当たって受け取ってしまわないように・2026-12-18）。キーボードでの決定は、そのまま受ける
+    // 外側の暗い所も同じ（2回目が暗い所に当たって、確かめがすぐ消えないように）。「やめる」ボタンは、いつでも受ける
+    const t0 = performance.now(), yes = box.querySelector('[data-askyes]'), back = box.querySelector('.askback');
+    const early = new Map(); // 押された所ごと（はい・暗い所）に、開いてすぐの押しか
+    [yes, back].forEach(x => x.addEventListener('pointerdown', () => early.set(x, performance.now() - t0 < 400)));
+    const tooSoon = (x, e) => { const v = o.guard && e && e.detail > 0 && early.get(x); early.delete(x); return v; }; // キーボードの決定（detail 0）は受ける
+    yes.onclick = e => { if (tooSoon(yes, e)) return; done(true); };
+    $$('[data-askno]', box).forEach(x => { x.onclick = e => { if (x === back && tooSoon(back, e)) return; done(false); }; });
     const h = box.querySelector('#askTitle'); h.tabIndex = -1; h.focus({ preventScroll: true });
   });
 }
@@ -3942,7 +3952,7 @@ function setSheet(html) {
   const h = s.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
-let followOnClose = false; // 設定で「現在地を追いかける」を入れて、地図の上で設定を閉じたら始める（2026.13.213）
+let followOnClose = false; // 設定で「現在地を追いかける」を入れて、地図の上で設定を閉じたら始める（2026.13.214）
 function closeSheet() {
   flushSheetSave(true);
   sheetGuard = null;
@@ -10019,9 +10029,9 @@ function openRequestSheet(g) {
 }
 async function takeTerr(id) {
   const t = terrById(id);
-  if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return; }
-  if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return; }
-  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`)) return;
+  if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return false; }
+  if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return false; }
+  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`, { guard: true })) return 'cancel'; // 受け取ったか（true）・やめた（'cancel'）・受け取れない（false）を返す（地図で見る nozoku が使う）
   closeSheet();
   commit(`区域${t.no}を受け取りました`, () => {
     const now = new Date().toISOString();
@@ -10030,11 +10040,12 @@ async function takeTerr(id) {
     if (t.group && reqUse === 'all') t.use = 'all'; else delete t.use;
     D().requests = D().requests.filter(r => !(!r.type && r.status === 'pending' && r.by === me().id && r.terrId === id)); // 区域カードの申し込みだけ（拒否の申し出・家の削除の申請は残す・再監査 I-1）
   }, null, NO_UNDO);
+  return true;
 }
 function askTerr(id) {
   const g = !!(reqForGroup && canGroupTerr());
-  if (!hasRoom(g)) { toast(`${g ? 'グループの区域' : '個人の区域'}は${holdMax(g)}枚までです（申し込み中もふくみます）`); return; }
-  if (!canAsk(g)) { toast(`${g ? 'グループ用' : '個人'}の申し込みは、${reqLimit(g)}件までです。係の返事を待ってください`); return; }
+  if (!hasRoom(g)) { toast(`${g ? 'グループの区域' : '個人の区域'}は${holdMax(g)}枚までです（申し込み中もふくみます）`); return false; }
+  if (!canAsk(g)) { toast(`${g ? 'グループ用' : '個人'}の申し込みは、${reqLimit(g)}件までです。係の返事を待ってください`); return false; }
   const t = id ? terrById(id) : null;
   closeSheet();
   commit(t ? `区域${t.no}を係に申し込みました` : '区域カードを係に申し込みました', () => {
@@ -10043,6 +10054,7 @@ function askTerr(id) {
     if (g && reqUse === 'all') r.use = 'all';
     D().requests.push(r);
   });
+  return true;
 }
 
 /* 家の削除の申請の中身（「今日」の［確かめる ▼］の下に出す。見出しなし。削除する／見送るは adminClick が受ける） */
@@ -11088,21 +11100,41 @@ function cardProgress(c) {
   const keys = c.keys.filter(k => houseById(parseKey(k)[0]));
   return { total: keys.length, done: keys.filter(k => visitedSince(k, c.at)).length };
 }
-function takeAwayCard(tid, slot, grp) {
-  const G = !!grp && canGroupTerr(), max = D().settings.awayMax;
-  if (myAwayCount(G) >= max) {
-    toast(`${G ? 'グループの' : ''}留守宅カードは${max}枚まで持てます。終えてから受け取ってください`); return;
+/* 留守宅カードを受け取る（まちがって押したときのために、受け取る前に確かめる・2026-12-18）
+   一覧からのときは、確かめてから一覧を閉じる（「やめる」なら一覧のまま） */
+async function takeAwayCard(tid, slot, grp) {
+  const G = !!grp && canGroupTerr(), t = terrById(tid);
+  if (t && takeAwayCheck(tid, slot, G)) {
+    const who = G ? (reqUse === 'all' ? '全体の集まりの' : 'グループの') : '';
+    if (!await ask('', { title: `区域${t.no}の${who}留守宅カードを受け取りますか？`, body: 'この区域で、まだ会えていない家を回るカードです。', ok: '受け取る', danger: false, guard: true })) return 'cancel'; // やめた（takeTerr と同じ）
   }
+  closeSheet();
+  return takeAwayCardNow(tid, slot, grp); // 確かめているあいだに変わったときのお知らせは、ここで出す。受け取ったかを返す（地図で見る nozoku が使う）
+}
+/* 受け取れないわけ（受け取れるときは null）。確かめの前（takeAwayCard）と受け取るとき（takeAwayCardNow）の両方で使う
+   re：お知らせのあと画面を描き直すか */
+function takeAwayWhy(tid, slot, G) {
+  const max = D().settings.awayMax;
+  if (myAwayCount(G) >= max) return { m: `${G ? 'グループの' : ''}留守宅カードは${max}枚まで持てます。終えてから受け取ってください` };
   const t = terrById(tid);
-  if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) { toast('このカードは受け取れません'); return; }
-  if (afterDone(t)) { toast('この区域は回り終えています。残りの家は、次に区域カードとして受け取った人が回ります'); renderAll(); return; } // 完了した区域は、留守宅カードにしない（2026-10-26）
+  if (!t || !awayEligibleTerr(t, me().id) || (!awayEligibleBase(t, me().id) && !focusSlots(t).includes(slot))) return { m: 'このカードは受け取れません' };
+  if (afterDone(t)) return { m: 'この区域は回り終えています。残りの家は、次に区域カードとして受け取った人が回ります', re: 1 }; // 完了した区域は、留守宅カードにしない（2026-10-26）
   { // 区域ごとに1枚（2026.13.189）：受け取り中のカードがある区域は受け取れない。だれのカードかは出さない（名前は係の画面だけ）
     const held = cardOfTerr(tid);
-    if (held) { toast(held.by === me().id ? `区域${t.no}の留守宅カードは、あなたがもう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`); renderAll(); return; }
+    if (held) return { m: held.by === me().id ? `区域${t.no}の留守宅カードは、あなたがもう受け取っています` : `区域${t.no}の留守宅カードは、ほかの人が受け取っています`, re: 1 };
   }
+  if (!awayKeysOf(tid).length) return { m: 'このカードの家は、今はありません', re: 1 };
+  return null;
+}
+const takeAwayCheck = (tid, slot, G) => !takeAwayWhy(tid, slot, G);
+// 区域のまだ会えていない家を全部（時間帯で分けない・軒数の上限なし。2026.13.190）
+const awayKeysOf = (tid, rl) => allKeys(unmetIndex().get(tid) || [], lockedKeys(), rl || awayRule());
+function takeAwayCardNow(tid, slot, grp) {
+  const G = !!grp && canGroupTerr(), t = terrById(tid);
+  const why = takeAwayWhy(tid, slot, G);
+  if (why) { toast(why.m); if (why.re) renderAll(); return false; }
   const rl = awayRule(); // 受け取った時点のルールを、カードに控える（あとで係が設定を変えても、このカードは変わらない）
-  const keys = allKeys(unmetIndex().get(tid) || [], lockedKeys(), rl); // 区域のまだ会えていない家を全部（時間帯で分けない・軒数の上限なし。2026.13.190）
-  if (!keys.length) { toast('このカードの家は、今はありません'); renderAll(); return; }
+  const keys = awayKeysOf(tid, rl);
   const now = new Date();
   const eod = new Date(now); eod.setHours(23, 59, 59, 0); // 今日の終わり（端末の時刻）
   let exp = Date.parse(awayExpiry(t, now.getTime()));
@@ -11117,6 +11149,7 @@ function takeAwayCard(tid, slot, grp) {
   commit(`${G ? (card.use === 'all' ? '全体の集まりの' : 'グループの') : ''}留守宅カード（区域${t.no}）を受け取りました`, () => { D().awayCards.push(card); });
   if (G) openHelpers(null, card.id); // グループのカードは、続けて「今日回る人」をえらぶ
   else openAwayCard(card.id);
+  return true;
 }
 /* 留守宅カードが自動で終わる日：係の設定で「日数」か「区域の返却の目安まで」（区域を受け取った日から、返却の目安の日数） */
 function awayDueBase(t) { return t ? (t.holder ? t.lentAt : (t.awayPoolAt ? t.lastLentAt : null)) : null; }
@@ -11593,7 +11626,7 @@ function openAwayPick(grp) {
     if ($('#apGSlot')) $('#apGSlot').onchange = e => { awayGroupSlot = e.target.value; paint(); };
     $$('[data-gmode]', S).forEach(b => b.onclick = () => { awayGroupMode = b.dataset.gmode === 'split' ? 'split' : 'share'; paint(); });
     if ($('[data-gterr]', S)) $('[data-gterr]', S).onclick = () => openRequestSheet(true);
-    $$('[data-awaytake2]', S).forEach(b => b.onclick = () => { closeSheet(); takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G); });
+    $$('[data-awaytake2]', S).forEach(b => b.onclick = () => takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G)); // 確かめてから一覧を閉じる（takeAwayCard）
   };
   paint();
 }
@@ -11932,7 +11965,7 @@ function headApply() {
   const sp = el && el.firstElementChild;
   if (sp) sp.style.transform = `rotate(${HEAD.sm + mapDeg}deg)`; // 画面の上での向き（地図を回した分も足す）
 }
-/* auto：設定「現在地を追いかける：地図を開いたら」から始めたとき（2026.13.213）。
+/* auto：設定「現在地を追いかける：地図を開いたら」から始めたとき（2026.13.214）。
    向きが分からない（センサーなし・iPhone でまだ許可していない）ときも、やめずに位置だけ追いかける */
 async function startHeading(auto, keepZoom, tapped) {
   const DOE = window.DeviceOrientationEvent;
@@ -12003,7 +12036,7 @@ function headAskLater() {
     else { lsSet('kuiki_follow_nodir', ''); if (HEAD.on) { HEAD.gotAt = 0; window.addEventListener(HEAD.ev, headOrient, true); } }
   }).catch(() => { HEAD.na = true; });
 }
-/* ---------- 現在地を追いかける（設定・2026.13.213） ----------
+/* ---------- 現在地を追いかける（設定・2026.13.214） ----------
    設定「現在地を追いかける：地図を開いたら」の人は、地図を開いたとき（アプリにもどったときも）に、上の向きモードを自動で始める。
    現在地のボタンを1回押すと止まり、もう1回押すとまた追いかける。地図を指で動かしたときも止まる（今までどおり）。
    区域カード・「地図で見る」などで見に行った場所から離れているときは、地図を動かさない（青い点だけ出す）。
@@ -12486,7 +12519,7 @@ function openUiSheet() {
         <button class="choice${det ? '' : ' on'}" data-ui="mode" data-v="simple" aria-pressed="${!det}">かんたん<small>文字の大きさだけ</small></button>
         <button class="choice${det ? ' on' : ''}" data-ui="mode" data-v="detail" aria-pressed="${det}">くわしく<small>色・文字・地図など</small></button>
       </div>`;
-    // 現在地を追いかける（スマホだけ・2026.13.213）。かんたん・くわしくのどちらの設定にも出す
+    // 現在地を追いかける（スマホだけ・2026.13.214）。かんたん・くわしくのどちらの設定にも出す
     const S_FOLLOW = isMobile() ? `<h3 class="sub">現在地</h3>
       <div class="featrow"><p><b>現在地を追いかける</b><small>「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。区域カードなどから場所を見に行ったときは、その場所を出したままにします。電池を少し多く使います</small></p>${seg('follow', [['off', 'ボタンを押したときだけ'], ['on', '地図を開いたら']], UI.follow || 'off')}</div>` : '';
     const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（使い方の動画のお知らせなど）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
@@ -17768,7 +17801,7 @@ function showView(name) {
   if (name !== 'map') autoFollowSeq++; // 地図を離れたら、待っている追いかけも取りやめる
   // 地図を出したまま、ほかの部品が場所を見せに来た：地図をもう動かさず、少しあとで追いかけをやめる（引きもどさない）。
   // すぐには止めない：その部品が自分で止める（ichi.js は向きモードを止めて北を上にもどしてから入れる）のを先にさせるため
-  if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.213）
+  if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.214）
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
@@ -18070,7 +18103,7 @@ function bindStatic() {
       if (wasAuto) toast('現在地を追いかけるのを止めました。もう一度押すと、また追いかけます');
       return;
     }
-    // 設定「現在地を追いかける：地図を開いたら」の人は、1回押すだけでまた追いかける（2026.13.213）
+    // 設定「現在地を追いかける：地図を開いたら」の人は、1回押すだけでまた追いかける（2026.13.214）
     if (autoFollowOn() && mode === 'normal') { b.classList.add('on'); startHeading(true, false, true); return; }
     // 向きモードに入るのは、スマホで、地図が今も現在地を見ている（真ん中・拡大18以上）ときだけ。
     // 区域をえらんだ・拡大縮小したあとなどは、今までどおり現在地へもどる（監査 Important1）

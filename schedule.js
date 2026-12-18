@@ -817,7 +817,7 @@ button.ktag{cursor:pointer}
       const x = list.find(y => y.t.id === b.dataset.peek); if (!x) return;
       const can = canGet(x), G0 = G, U0 = reqUse, y0 = S.scrollTop; // もどったら、もとの一覧の同じ位置に（2026.13.156）
       window.nozoku.peek(x.t.id, { back: () => { reqForGroup = G0; reqUse = U0; window.openRequestSheet(); sheetTo(y0); }, takeLabel: can ? '受け取る' : '係に頼む',
-        take: can || askOk ? () => { reqForGroup = G0; reqUse = U0; if (can) takeTerr(x.t.id); else askTerr(x.t.id); } : null, // 断られるときは「受け取る・係に頼む」を出さない
+        take: can || askOk ? () => { reqForGroup = G0; reqUse = U0; return can ? takeTerr(x.t.id) : askTerr(x.t.id); } : null, // 断られるときは「受け取る・係に頼む」を出さない
         sub: `${x.n}軒・部屋　${x.last ? `前回返却した日 ${fmtDay(x.last)}` : 'まだ回ったことがない区域'}` });
     });
   };
@@ -1183,7 +1183,7 @@ button.ktag{cursor:pointer}
           if (nu === reqUse) return;
           reqUse = nu; awayGroupSlot = nextGroupSlot(nu === 'all'); paint(); // 時間帯は、その集まりの次の予定から
         });
-        $$('[data-awaytake2]', S).forEach(b => b.onclick = () => { closeSheet(); takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G); });
+        $$('[data-awaytake2]', S).forEach(b => b.onclick = () => takeAwayCard(b.dataset.awaytake2, b.dataset.slot, G)); // 確かめてから一覧を閉じる（takeAwayCard）
         // 受け取る前に、地図でこのカードの家を見る（nozoku.js。2026.13.156）。「一覧にもどる」で、同じ一覧（集まり・時間帯・並べ方・もっと見る・位置）にもどる
         $$('[data-apeek]', S).forEach(b => b.onclick = () => {
           const x = list[Number(b.dataset.apeek)]; if (!x || !window.nozoku) return;
@@ -1192,7 +1192,7 @@ button.ktag{cursor:pointer}
           window.nozoku.peek(x.t.id, { pts, title: '留守宅カード',
             sub: `会えていない家 ${x.keys.length}軒${pts.length ? '（オレンジの点）' : ''}`, // 家の場所がわからないときは、点のことを書かない（監査 L4）。カードには区域の留守宅が全部入る（2026.13.190）
             back: () => { reqUse = U0; awayGroupSlot = slot0; window.openAwayPick(G, true); sheetTo(y0); },
-            take: full ? null : () => { reqUse = U0; awayGroupSlot = slot0; takeAwayCard(x.t.id, x.slot, G); } }); // 持てる枚数に届いているときは「受け取る」を出さない
+            take: full ? null : () => { reqUse = U0; awayGroupSlot = slot0; return takeAwayCard(x.t.id, x.slot, G); } }); // 受け取ったかを返す（やめたら地図の帯にもどす・nozoku.js） // 持てる枚数に届いているときは「受け取る」を出さない
         });
       };
       paint();
