@@ -57,7 +57,7 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
 // --- 2. 設定していない人：地図を開いても何もしない（今までどおり） ---
 {
   const { pg, ctx, errs } = await page('android');
-  await pg.evaluate(() => showView('map')); await W(2500);
+  await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(2500);
   const s = await st(pg);
   ok(!s.on && !/\bon\b/.test(s.cls), '2 設定なし：地図を開いても追いかけない', s);
   // 今までどおり：1回目で現在地へ（青）、2回目で向きモード
@@ -73,7 +73,7 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
 // --- 3. 設定した人（Android）：地図を開くと追いかける。歩くとついてくる。1回押すと止まる・もう1回でまた ---
 {
   const { pg, ctx, errs } = await page('android', { follow: 'on' });
-  await pg.evaluate(() => { map.setView([26.30, 127.80], 14); showView('map'); }); await W(400);
+  await pg.evaluate(() => { map.setView([26.30, 127.80], 14); document.querySelector('#tabs button[data-view="map"]').click(); }); await W(400);
   await orient(pg, 0);
   await W(2600); await orient(pg, 10); await W(300);
   let s = await st(pg);
@@ -97,7 +97,7 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
   // ほかの画面に行ってもどると、また追いかける
   await pg.evaluate(() => showView('home')); await W(200);
   s = await st(pg); ok(!s.on, '3 ほかの画面では止まる', s);
-  await pg.evaluate(() => showView('map')); await W(2600); await orient(pg, 0);
+  await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(2600); await orient(pg, 0);
   s = await st(pg); ok(s.on && s.auto, '3 地図にもどると、また追いかける', s);
   // アプリを閉じる→もどる
   await pg.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -113,9 +113,10 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
 // --- 4. 向きのセンサーがない Android：やめずに位置だけ追いかける ---
 {
   const { pg, ctx, errs } = await page('android', { follow: 'on' });
-  await pg.evaluate(() => showView('map')); await W(5000);
+  await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(5000);
   let s = await st(pg);
   ok(s.on && s.auto, '4 センサーなし：3秒たっても位置は追いかけつづける', s);
+  ok(!/head/.test(s.cls) && !s.cls.includes('busy'), '4 センサーなし：向きの矢印は出さない', s.cls);
   await ctx.setGeolocation({ latitude: 26.1815, longitude: 127.6815, accuracy: 10 }); await W(1500);
   s = await st(pg); ok(near(s, 26.1815, 127.6815), '4 センサーなし：歩くとついてくる', s);
   const t = await pg.evaluate(() => document.getElementById('toast') ? document.getElementById('toast').textContent : '');
@@ -126,7 +127,7 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
 // --- 5. iPhone：押していないので向きの許可を聞けない → 位置だけ追いかけ、お知らせの「向きも出す」で聞く ---
 {
   const { pg, ctx, errs } = await page('iphone', { follow: 'on', ios: 'gesture' });
-  await pg.evaluate(() => showView('map')); await W(2800);
+  await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(2800);
   let s = await st(pg);
   ok(s.on && s.auto && !/head/.test(s.cls), '5 iPhone：位置だけ追いかける（向きの矢印は出さない）', s);
   const na = await pg.evaluate(() => HEAD.na); ok(!na, '5 iPhone：「向きが使えない」と決めつけない', na);
@@ -144,40 +145,44 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
 // iPhone で断ったら、次からは「向きも出す」を出さない
 {
   const { pg, ctx, errs } = await page('iphone', { follow: 'on', ios: 'deny' });
-  await pg.evaluate(() => { window.DeviceOrientationEvent.requestPermission = () => { window.__ask++; return window.__inClick ? Promise.resolve('denied') : Promise.reject(new Error('NotAllowedError')); }; showView('map'); });
+  await pg.evaluate(() => { window.DeviceOrientationEvent.requestPermission = () => { window.__ask++; return window.__inClick ? Promise.resolve('denied') : Promise.reject(new Error('NotAllowedError')); }; document.querySelector('#tabs button[data-view="map"]').click(); });
   await W(2800); await pg.click('#toast button.tact'); await W(300);
   let s = await st(pg); const r = await pg.evaluate(() => ({ na: HEAD.na, ls: localStorage.getItem('kuiki_follow_nodir') }));
   ok(s.on && r.na && r.ls === '1', '5 iPhone：断っても位置は追いかけ、断ったことを覚える', { s, r });
-  await pg.evaluate(() => { showView('home'); HEAD.na = false; showView('map'); }); await W(2800);
+  await pg.evaluate(() => { showView('home'); HEAD.na = false; document.querySelector('#tabs button[data-view="map"]').click(); }); await W(2800);
   const tb = await pg.evaluate(() => { const b = document.querySelector('#toast:not([hidden]) button.tact'); return b ? b.textContent : ''; });
   s = await st(pg); ok(s.on && tb !== '向きも出す', '5 iPhone：断ったあとは「向きも出す」を出さない', { s, tb });
   ok(!errs.length, '5 エラーなし（断る）', errs); await ctx.close();
 }
 
-// --- 6. 見に行った区域・家から離れているときは、地図を動かさない ---
+// --- 6. 区域カード・「地図で見る」などで場所を見に行ったときは追いかけない。追いかけ中に、ほかの部品が場所を見せに来たら止める ---
 {
-  const { pg, ctx, errs } = await page('android', { follow: 'on', geo: { latitude: 26.60, longitude: 128.10, accuracy: 10 } });
-  const h = await pg.evaluate(() => { const h = D().houses[0]; goTo(h.id); return [h.lat, h.lng]; });
-  await W(3000);
-  let s = await st(pg);
-  ok(!s.on && near(s, h[0], h[1]), '6 遠い家を「地図で見る」：追いかけず、家を見せたまま', s);
-  await ctx.close();
-  // 近くにいるときは追いかける
-  const p2 = await page('android', { follow: 'on' });
-  const h2 = await p2.pg.evaluate(() => [D().houses[0].lat, D().houses[0].lng]);
-  await p2.ctx.setGeolocation({ latitude: h2[0] + 0.0002, longitude: h2[1], accuracy: 10 });
-  await p2.pg.evaluate(() => goTo(D().houses[0].id)); await W(3200);
-  s = await st(p2.pg); ok(s.on && s.auto, '6 見に行った家の近くにいる：追いかける', s);
+  const { pg, ctx, errs } = await page('android', { follow: 'on' });
+  const h = await pg.evaluate(() => [D().houses[0].lat, D().houses[0].lng]);
+  await ctx.setGeolocation({ latitude: h[0] + 0.0002, longitude: h[1], accuracy: 10 });
+  await pg.evaluate(() => goTo(D().houses[0].id)); await W(3000);
+  let s = await st(pg); ok(!s.on && near(s, h[0], h[1]), '6 「地図で見る」：近くにいても、家を見せたまま（追いかけない）', s);
+  // 地図のタブで開き直す→追いかける
+  await pg.evaluate(() => { showView('home'); clearTarget(); }); await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(2800);
+  s = await st(pg); ok(s.on && s.auto, '6 地図のタブで開くと追いかける', s);
   // 追いかけ中に区域へ飛ぶと止まる（引きもどされない）
-  await p2.pg.evaluate(() => fitAll()); await W(300);
-  s = await st(p2.pg); ok(!s.on, '6 追いかけ中に地図を区域へ飛ばすと止まる', s);
-  ok(!errs.length && !p2.errs.length, '6 エラーなし', errs.concat(p2.errs)); await p2.ctx.close();
+  await pg.evaluate(() => fitAll()); await W(300);
+  s = await st(pg); ok(!s.on, '6 追いかけ中に地図を区域へ飛ばすと止まる', s);
+  // 追いかけ中に、ほかの部品が showView('map') で場所を見せに来たら止まる
+  await pg.click('#btnLocate'); await W(1500); s = await st(pg); ok(s.on, '6 （ボタン1回でまた追いかける）', s);
+  await pg.evaluate(() => { showView('map'); map.setView([26.25, 127.75], 16); }); await ctx.setGeolocation({ latitude: h[0] + 0.0004, longitude: h[1], accuracy: 10 }); await W(2200);
+  s = await st(pg); ok(!s.on && Math.abs(s.lat - 26.25) < 0.001, '6 ほかの部品が場所を見せに来たら止まり、引きもどさない', s);
+  // 待っている間に地図をさわった（拡大など）・記録の画面を開いたら始めない
+  await pg.evaluate(() => showView('home')); await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(500);
+  const box = await pg.locator('#map').boundingBox(); await pg.mouse.click(box.x + 30, box.y + 200); await W(2600);
+  s = await st(pg); ok(!s.on, '6 待っている間に地図をさわったら始めない', s);
+  ok(!errs.length, '6 エラーなし', errs); await ctx.close();
 }
 
 // --- 7. パソコン：設定が残っていても何もしない ---
 {
   const { pg, ctx, errs } = await page('pc', { follow: 'on' });
-  await pg.evaluate(() => showView('map')); await W(2500);
+  await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(2500);
   const s = await st(pg); ok(!s.on, '7 パソコン：追いかけない', s);
   ok(!errs.length, '7 エラーなし', errs); await ctx.close();
 }
@@ -185,20 +190,21 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
 {
   const { pg, ctx, errs } = await page('android', { follow: 'on' });
   // ほかの部品（ichi.js の「地図で見る」）が地図を動かすと取りやめる
-  await pg.evaluate(() => { showView('map'); holdAutoFollow(); }); await W(2600);
-  let s = await st(pg); ok(!s.on, '8 「地図で見る」（現在地の知らせ）のあとは追いかけない', s);
+  await pg.evaluate(() => showView('map')); await W(2600);
+  let s = await st(pg); ok(!s.on, '8 ほかの画面から場所を見せに地図を出したとき（現在地の知らせ・目印など）は追いかけない', s);
+  await pg.evaluate(() => showView('home'));
   // 地図を開いて待っている間に、区域へ飛んだら取りやめる
-  await pg.evaluate(() => showView('home')); await pg.evaluate(() => showView('map')); await W(900);
+  await pg.evaluate(() => showView('home')); await pg.evaluate(() => document.querySelector('#tabs button[data-view="map"]').click()); await W(900);
   await pg.evaluate(() => fitAll()); await W(2000);
   s = await st(pg); ok(!s.on, '8 待っている間に区域へ飛んだら追いかけない', s);
   // 待っている間に設定を切ったら始めない
-  await pg.evaluate(() => showView('home')); await pg.evaluate(() => { showView('map'); UI.follow = 'off'; }); await W(2600);
+  await pg.evaluate(() => showView('home')); await pg.evaluate(() => { document.querySelector('#tabs button[data-view="map"]').click(); UI.follow = 'off'; }); await W(2600);
   s = await st(pg); ok(!s.on, '8 待っている間に設定を切ったら始めない', s);
   await pg.evaluate(() => { UI.follow = 'on'; });
   // 集まりの場所を地図でえらんでいる間は追いかけない
-  await pg.evaluate(() => showView('home')); await pg.evaluate(() => { showView('map'); pickPlace = () => {}; }); await W(2600);
+  await pg.evaluate(() => showView('home')); await pg.evaluate(() => { document.querySelector('#tabs button[data-view="map"]').click(); pickPlace = () => {}; }); await W(2600);
   s = await st(pg); ok(!s.on, '8 地図で場所をえらんでいる間は追いかけない', s);
-  await pg.evaluate(() => { pickPlace = null; showView('home'); showView('map'); }); await W(2600);
+  await pg.evaluate(() => { pickPlace = null; showView('home'); document.querySelector('#tabs button[data-view="map"]').click(); }); await W(2600);
   s = await st(pg); ok(s.on, '8 （くらべ）ふつうに開けば追いかける', s);
   // ボタンで止めたあと、アプリを閉じてもどっても、引きもどさない
   await pg.click('#btnLocate'); await W(200);
@@ -223,10 +229,10 @@ for (const [ua, want] of [['android', true], ['iphone', true], ['pc', false]]) {
   await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: CFG }));
   await pg.goto(`http://localhost:${port}/index.html`);
   await pg.waitForFunction(() => typeof startHeading === 'function' && Store.data && map);
-  await pg.evaluate(() => { document.getElementById('splash')?.remove(); UI.follow = 'on'; showView('map'); }); await W(2500);
+  await pg.evaluate(() => { document.getElementById('splash')?.remove(); UI.follow = 'on'; document.querySelector('#tabs button[data-view="map"]').click(); }); await W(2500);
   let t = await pg.evaluate(() => document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent);
   ok(/取得できませんでした/.test(t), '9 位置が取れない：地図を開くと知らせる', t);
-  await pg.evaluate(() => { document.getElementById('toast').hidden = true; showView('home'); showView('map'); }); await W(2500);
+  await pg.evaluate(() => { document.getElementById('toast').hidden = true; showView('home'); document.querySelector('#tabs button[data-view="map"]').click(); }); await W(2500);
   t = await pg.evaluate(() => document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent);
   ok(!/取得できませんでした/.test(t), '9 位置が取れない：2回目からは知らせない', t);
   await pg.click('#btnLocate'); await W(1500);
