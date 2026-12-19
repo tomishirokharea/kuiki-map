@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.222';
+var APP_JS_VER = '2026.13.223';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.223', items: [ // 起動時のお知らせには出さない（1行足しただけ・2026-12-19 こまったこと ag8jam）
+    ['集', '集合住宅の部屋の画面で、「前回」の下に、その前の記録も2回分まで出すようにしました（いつ留守だったかが分かります）。前は前回の1件だけで、前の留守の日時が消えたように見えていました。']
+  ] },
   { v: '2026.13.222', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-19）
     ['集', '区域を受け取った人の集合住宅の画面で、受け取る前の結果（会えた・留守）も部屋のボタンに出すようにしました。係の設定「最近会えた家」の日数の中の結果を、点線のわくに「会」「留」の字で出します。受け取ってから記録した部屋は、今までどおり色と緑のチェックです。'],
     ['集', '自分の区域の留守宅カードで回るときは、受け取る前の結果も、ふつうの色で出します。']
@@ -7816,7 +7819,10 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       const uk2 = dispUnitKind(h, u);
       b += `<p class="seqroom"><b>${esc(uName(h, u))}</b>${/\d$/.test(uName(h, u)) ? '号室' : ''}${uk2 !== 'home' ? ` <span class="kindtag">${kindBadge(uk2, K(hid, u))}${kindName(uk2)}</span>` : ''} <span class="muted">（${idx + 1} / ${n}）</span></p>`;
       const pvNow = roundOnly && last && !visitedSince(k, since) && prevRes(k, statusOf(k));
-      b += `<p class="muted">${last ? `前回：${fmtWhenV(last)}　${RESULT_LABEL[last.result]}${pvNow ? '<span class="pvtag">受け取る前</span>' : ''}` : 'はじめて訪ねる部屋'}</p>`;
+      // 前回より前の記録も2回分まで出す（前の留守の日時が見えず「消えた」と思われた・こまったこと ag8jam・2026-12-19 R A さんの決め）
+      const older = visitsOf(k).slice(1, 3).map((v, j) => `<br>${j ? 'さらに前' : 'その前'}：<span>${fmtWhenV(v)}</span>　${RESULT_LABEL[v.result] || ''}`).join('');
+      // 日時は span に分ける（スペイン語で「前回：12/18 17:39　留守」がひとまとまりでは訳せなかったため。見出し・日時・結果を別々に訳す）
+      b += `<p class="muted prevrec">${last ? `前回：<span>${fmtWhenV(last)}</span>　${RESULT_LABEL[last.result] || ''}${pvNow ? '<span class="pvtag">受け取る前</span>' : ''}${older}` : 'はじめて訪ねる部屋'}</p>`;
       if (window.fixLineHtml) b += window.fixLineHtml(k); // 今日つけた記録を直す（naoshi.js。不具合C：2026-11-04まで、この画面には出ていなかった）
       b += recentOtherHtml(k);
       if (dncSkip(k)) b += skipNoteHtml('部屋', false).replace('ほかは訪ねられます。', '次の部屋へ進んでください。');
