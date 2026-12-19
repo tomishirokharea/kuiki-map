@@ -15489,6 +15489,7 @@ function bindDayMin() {
 const isYmd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 function selectDay(date, opt) {
   if (!isYmd(date)) return; // 日付の形でないもの（取りこんだデータなど）は受けつけない
+  calPosGen++; // 月を変えたあとの位置の見張りはやめる（その日の予定へ動かすため）
   calLeave(date);
   calSel = date;
   const d = parseYmd(date); calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
@@ -15593,18 +15594,27 @@ function openEventActions(id) {
 let calLpAt = 0;
 /* 月を変えるとき（はらう・‹ ›・今日）：画面の位置を動かさない。カレンダーの上のはしを、変える前と同じ高さに保つ。
    描き直すあいだに中身が一瞬短くなり（かんたんモードは上の中身を入れ直す）、画面が上にもどってしまうのを防ぐ（R A さんの声・2026-12-19） */
+let calPosGen = 0; // 位置を合わせる番号（日をえらんでその日へ動かすときなどは、前の見張りをやめる）
 function calKeepPos(fn) {
+  const gen = ++calPosGen;
   const v = $('#view-home'), hc = $('#homeCal'), g0 = $('#homeCal .kc');
   const top = g0 ? g0.getBoundingClientRect().top : null;
   if (hc) hc.style.minHeight = hc.offsetHeight + 'px'; // 描き直すあいだ、高さを保つ
-  fn();
+  let moved = false; // 指やホイールで動かしたら、もう位置は合わせない
+  const touched = () => { moved = true; };
   const fix = () => {
-    const g = $('#homeCal .kc'); if (top == null || !g) return;
+    const g = $('#homeCal .kc'); if (moved || gen !== calPosGen || top == null || !g) return;
     const d = g.getBoundingClientRect().top - top; if (Math.abs(d) < 1) return;
     if (v && v.scrollHeight > v.clientHeight) v.scrollTop += d; else window.scrollBy(0, d);
   };
-  fix();
-  requestAnimationFrame(() => { if (hc) hc.style.minHeight = ''; fix(); });
+  try { fn(); fix(); }
+  finally {
+    requestAnimationFrame(() => { if (hc) hc.style.minHeight = ''; fix(); });
+    // スマホは描き直しのあと少しおくれて位置が変わることがあるので、少しのあいだ見張る（さわったらやめる）
+    ['touchstart', 'wheel', 'keydown'].forEach(t => addEventListener(t, touched, { once: true, passive: true, capture: true }));
+    [120, 350].forEach(ms => setTimeout(fix, ms));
+    setTimeout(() => ['touchstart', 'wheel', 'keydown'].forEach(t => removeEventListener(t, touched, { capture: true })), 400);
+  }
 }
 function bindCalLongPress() {
   const home = $('#view-home'); if (!home) return;
