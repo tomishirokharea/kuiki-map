@@ -2645,7 +2645,7 @@ body.duemode .terr-label:not(.duelab){display:none}
         <option value="open"${lm === 'open' ? ' selected' : ''}>貸出可能にする</option>
         <option value="day"${lm === 'day' ? ' selected' : ''}>1日だけ貸し出す（翌朝に自動で返却）</option>
         <option value="stop"${lm === 'stop' ? ' selected' : ''}>貸出中止にする</option></select></label>
-      ${lm === 'day' ? `<p class="hint">だれでも受け取れます。受け取った次の朝4時を過ぎると、自動で返却されます（回った割合に合わせて、途中の返却・留守宅カード・回り終えたのどれかになります）。${t.holder && !dayLent(t) ? '<br>今持っている人のカードは、返されてから「1日だけ」になります。' : ''}</p>` : ''}
+      ${lm === 'day' ? `<p class="hint">受け取った次の朝4時を過ぎると、自動で返却されます（回った割合に合わせて、途中の返却・留守宅カード・回り終えたのどれかになります）。受け取れるかは区域の決まりのとおりです（途中の返却はすぐ・回り終えたら決まりの日数のあと）。${t.holder && !dayLent(t) ? '<br>今持っている人のカードは、返されてから「1日だけ」になります。' : ''}</p>` : ''}
       <div class="krow"><button type="button" class="btn" data-kredraw>線を直す</button><button type="button" class="btn" data-krename>番号・名前</button>
         ${AGE_ON ? '<button type="button" class="btn" data-kaza>字を直す</button>' : ''}${isSpecial(t) ? '<button type="button" class="btn" data-kspec>条件を変える</button>' : ''}</div>
       <details><summary>区域を削除する</summary><p class="hint">家を残すか、まとめて消すかを、次の画面でえらびます。</p><button type="button" class="btn danger block" data-kdel>この区域を削除する</button></details>

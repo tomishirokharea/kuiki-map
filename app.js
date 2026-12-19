@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.225';
+var APP_JS_VER = '2026.13.226';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.226', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-19）
+    ['区', '1日だけの区域も、受け取れるかは区域の決まりのとおりにしました。途中で返された区域はすぐ受け取れて、続きから回れます。回り終えた区域は、決まりの日数（返却から○日）がたってから受け取れます。']
+  ] },
   { v: '2026.13.225', items: [ // 起動時のお知らせには出さない（1行足しただけ・2026-12-19 こまったこと ag8jam）
     ['集', '集合住宅の部屋の画面で、「前回」の下に、その前の記録も2回分まで出すようにしました（いつ留守だったかが分かります）。前は前回の1件だけで、前の留守の日時が消えたように見えていました。']
   ] },
@@ -9879,8 +9882,7 @@ function isFree(t) {
   const m = lendMode(t);
   if (m === 'stop') return false;
   if (m === 'open') return true;
-  if (m === 'day') return !t.awayPoolAt; // 1日だけの区域も、留守宅カードで回っている間は受け取れない（サーバーと同じ・監査2）
-  return autoFreeOf(t);
+  return autoFreeOf(t); // 1日だけの区域も、受け取れるかは区域の決まりのとおり（途中の返却はすぐ・回り終えたら決めた日数のあと。R A さんの決め 2026-12-19）
 }
 const lendTag = t => {
   if (t && t.holder) return `<span class="lendtag lent">貸出中${dayLent(t) ? '（1日だけ）' : ''}</span>`;
@@ -9888,7 +9890,7 @@ const lendTag = t => {
   const m = lendMode(t);
   if (m === 'stop') return '<span class="lendtag stop">貸出中止</span>';
   if (m === 'open') return '<span class="lendtag open">受取可（係）</span>';
-  if (m === 'day') return t.awayPoolAt ? '<span class="lendtag adm">留守宅カードで回っています（1日だけ）</span>' : '<span class="lendtag open">受取可（1日だけ）</span>';
+  if (m === 'day') return t.awayPoolAt ? '<span class="lendtag adm">留守宅カードで回っています（1日だけ）</span>' : autoFreeOf(t) ? '<span class="lendtag open">受取可（1日だけ）</span>' : '<span class="lendtag adm">1日だけ（今は係が貸し出す）</span>';
   return autoFreeOf(t) ? '<span class="lendtag auto">受取可（自動）</span>' : '<span class="lendtag adm">係が貸し出す</span>';
 };
 /* 1人が持てる区域カードの枚数（区域係が決める）。グループ奉仕の区域と個人の区域を、別々に数える。申し込み中もふくむ */
