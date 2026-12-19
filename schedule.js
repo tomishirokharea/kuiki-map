@@ -2667,9 +2667,9 @@ body.duemode .terr-label:not(.duelab){display:none}
     on('[data-kgrp]', 'onchange', e => setTerrUse(t, e.target.value));
     on('[data-klend]', 'onchange', e => {
       const v = e.target.value;
-      // 1日だけ（2026-12-19）：dayFrom＝1日だけにした日時。これより前から持っている人のカードは、自動で返さない（取り上げない）
+      // 1日だけ（2026-12-19）：今持っている人のカードには、1日だけの印（dayLend）が付かないので、自動で返さない（取り上げない）
       commit(v === 'stop' ? `区域${t.no}を貸出中止にしました` : v === 'open' ? `区域${t.no}を貸出可能にしました` : v === 'day' ? `区域${t.no}を、1日だけ貸し出す区域にしました` : `区域${t.no}は、区域の決まりのとおりに貸し出します`,
-        () => { t.lend = v; delete t.free; if (v === 'day') t.dayFrom = new Date().toISOString(); else delete t.dayFrom; });
+        () => { t.lend = v; delete t.free; });
       sheetKeep = true; openKarte(t.id);
     });
     on('[data-kpoolfin]', 'onclick', async () => {

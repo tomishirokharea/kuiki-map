@@ -206,6 +206,8 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "だれでも受け取れます。受け取った次の朝4時を過ぎると、自動で返却されます（回った割合に合わせて、途中の返却・留守宅カード・回り終えたのどれかになります）。": "Cualquiera puede recibirlo. Después de las 4 de la mañana siguiente se devuelve automáticamente (según lo trabajado: devolución parcial, tarjeta de ausentes o terminado).",
 "今持っている人のカードは、返されてから「1日だけ」になります。": "La tarjeta de quien lo tiene ahora pasa a «solo 1 día» cuando la devuelva.",
 "1日だけのカードです。{0}の朝に、自動で返却されます。回りきれなかった家は、次の人が続きから回れます。": "Es una tarjeta de solo 1 día. Se devolverá automáticamente la mañana del {0}. Las casas que no alcance a visitar las podrá continuar la siguiente persona.",
+"1日だけのカードです。{0}の朝に、自動で返却されます。": "Es una tarjeta de solo 1 día. Se devolverá automáticamente la mañana del {0}.",
+"留守宅カードで回っています（1日だけ）": "Se está trabajando con tarjeta de ausentes (solo 1 día)",
 "{0}の朝に、自動で返却されます": "Se devolverá automáticamente la mañana del {0}",
 "{0}の朝（自動で返却）": "{0} por la mañana (devolución automática)",
 "エレベーターありが先": "Primero con ascensor",

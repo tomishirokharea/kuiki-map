@@ -9813,8 +9813,8 @@ const canAsk = forGroup => pendingOf(forGroup).length < reqLimit(forGroup);
 /* 区域ごとの貸し出し：auto＝きまりのとおり、open＝貸出可能（いつでも受け取れる）、stop＝貸出中止 */
 const lendMode = t => (t && (t.lend === 'open' || t.lend === 'stop' || t.lend === 'auto' || t.lend === 'day') ? t.lend : (t && t.free ? 'open' : 'auto'));
 /* 1日だけ貸す区域（lend＝day・2026-12-19）：だれでも受け取れて、受け取った次の朝4時を過ぎるとサーバーが自動で返す（auto の gas/ichinichi.gs）。
-   t.dayFrom＝係が「1日だけ」にした日時。それより前から持っている人のカードは返さない（取り上げない） */
-const dayLent = t => !!(t && t.holder && t.lentAt && lendMode(t) === 'day' && t.dayFrom && String(t.lentAt) >= String(t.dayFrom) && !paperHandOf(t));
+   t.dayLend＝1日だけの区域として受け取った印（サーバーが受け取り・貸し出しのときに付ける）。1日だけにする前から持っている人には付かないので、返さない（取り上げない） */
+const dayLent = t => !!(t && t.holder && t.lentAt && lendMode(t) === 'day' && t.dayLend === 1 && !paperHandOf(t));
 /* 受け取った日時のあとの、最初の朝4時（日本時間）。サーバーの dayCutMs_ と同じ区切り */
 function dayBackAt(lentAt) {
   const n = Date.parse(lentAt), j = new Date(n + 9 * 3600000);
@@ -9869,7 +9869,8 @@ function isFree(t) {
   if (!t || isLent(t)) return false;
   const m = lendMode(t);
   if (m === 'stop') return false;
-  if (m === 'open' || m === 'day') return true;
+  if (m === 'open') return true;
+  if (m === 'day') return !t.awayPoolAt; // 1日だけの区域も、留守宅カードで回っている間は受け取れない（サーバーと同じ・監査2）
   return autoFreeOf(t);
 }
 const lendTag = t => {
@@ -9878,7 +9879,7 @@ const lendTag = t => {
   const m = lendMode(t);
   if (m === 'stop') return '<span class="lendtag stop">貸出中止</span>';
   if (m === 'open') return '<span class="lendtag open">受取可（係）</span>';
-  if (m === 'day') return '<span class="lendtag open">受取可（1日だけ）</span>';
+  if (m === 'day') return t.awayPoolAt ? '<span class="lendtag adm">留守宅カードで回っています（1日だけ）</span>' : '<span class="lendtag open">受取可（1日だけ）</span>';
   return autoFreeOf(t) ? '<span class="lendtag auto">受取可（自動）</span>' : '<span class="lendtag adm">係が貸し出す</span>';
 };
 /* 1人が持てる区域カードの枚数（区域係が決める）。グループ奉仕の区域と個人の区域を、別々に数える。申し込み中もふくむ */
@@ -9887,7 +9888,7 @@ const heldOf = g => D().territories.filter(t => t.holder === me().id && !!t.grou
 const hasRoom = g => heldOf(g) + pendingOf(g).length < holdMax(g);
 const canTakeFree = g => hasRoom(g) && (g || heldOf(false) < D().settings.selfTakeMax);
 const myPending = () => myPendings()[0];
-const freeTerrs = () => D().territories.filter(t => !isLent(t) && lendMode(t) !== 'stop' && !t.dummy); // 貸出中止・紙の記録で貸出中の区域は、申し込みの一覧に出さない
+const freeTerrs = () => D().territories.filter(t => !isLent(t) && lendMode(t) !== 'stop' && !t.dummy && !(lendMode(t) === 'day' && t.awayPoolAt)); // 貸出中止・紙の記録で貸出中の区域は、申し込みの一覧に出さない
 const heldCount = uid => D().territories.filter(t => t.holder === uid).length;
 const agoLabel = iso => { const d = daysSince(iso); return d === 0 ? '今日' : `${d}日前`; };
 const byLongest = (a, b) => ((a.last || '') < (b.last || '') ? -1 : 1); // 長く回っていない順（記録なしが先）
@@ -10107,7 +10108,7 @@ async function takeTerr(id) {
   if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return false; }
   if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return false; }
   // 1日だけの区域は、翌朝に自動で返ることを受け取る前に知らせる（2026-12-19）
-  const dayNote = lendMode(t) === 'day' ? `1日だけのカードです。${fmtDay(dayBackAt(new Date().toISOString()))}の朝に、自動で返却されます。回りきれなかった家は、次の人が続きから回れます。` : '';
+  const dayNote = lendMode(t) === 'day' ? `1日だけのカードです。${fmtDay(dayBackAt(new Date().toISOString()))}の朝に、自動で返却されます。${(D().settings.contDays == null || D().settings.contDays === '' ? 60 : Number(D().settings.contDays) || 0) > 0 ? '回りきれなかった家は、次の人が続きから回れます。' : ''}` : '';
   if (!await ask(`区域${t.no}を受け取ります。${dayNote}よろしいですか？`, { guard: true })) return 'cancel'; // 受け取ったか（true）・やめた（'cancel'）・受け取れない（false）を返す（地図で見る nozoku が使う）
   closeSheet();
   commit(`区域${t.no}を受け取りました`, () => {
@@ -10115,6 +10116,7 @@ async function takeTerr(id) {
     t.holder = me().id; t.lentAt = now; t.selfTakenAt = now; t.selfSeen = false; t.helpers = []; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow; delete t.recLess; t.awayPoolAt = null; t.poolRetId = null;
     t.group = reqForGroup && canGroupTerr() ? myGroup() : null;
     if (t.group && reqUse === 'all') t.use = 'all'; else delete t.use;
+    if (lendMode(t) === 'day') t.dayLend = 1; else delete t.dayLend; // 1日だけの印（サーバーも同じ印を付ける。すぐ画面に出すため）
     D().requests = D().requests.filter(r => !(!r.type && r.status === 'pending' && r.by === me().id && r.terrId === id)); // 区域カードの申し込みだけ（拒否の申し出・家の削除の申請は残す・再監査 I-1）
   }, null, NO_UNDO);
   return true;
