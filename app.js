@@ -7397,8 +7397,15 @@ const unitUsed = h => new Set(h.units.concat(h.units.map(u => uName(h, u))));
    （2階の部屋を 101・102 と呼ぶ建物など。R A さん・2026-12-13・2026.13.204）。元の番号で読めないときだけ、表示の名前で */
 /* 名前を店や会社の名前（コンビニ・〇〇商事など、数字の入らない名前）に直した部屋は、元の番号の階・場所に置く
    （1階の101を「コンビニ」にしても1階のまま。前は「そのほか」に移っていた・R A さん 2026-12-19・2026.13.227）。
-   数字の入った名前（まとめて変えた A-1・通し番号の 1, 2…・○○2号店など）は今までどおり表示の名前で（A-1 は A棟、読めなければ「そのほか」） */
-const unitNamed = (h, u) => !!(h.ul && h.ul[u]) && !/[0-9０-９]/.test(h.ul[u]) && (p => !!p && !p.frame)(unitPos(u));
+   数字の入った名前（まとめて変えた A-1・通し番号の 1, 2…・○○2号店など）は今までどおり表示の名前で（A-1 は A棟、読めなければ「そのほか」）
+   頭の文字を足した（101→東-101）・階を文字にした（101→A-1）建物は、店だけが別の棟に出ないように、今までどおり（監査 I-1） */
+const unitPlainNames = (h, skip) => h.units.every(x => { // ほかの部屋の名前が、元の番号と同じ頭の文字の部屋番号か（呼び方のちがう階 201→101 はよい）
+  const v = h.ul && h.ul[x]; if (!v || x === skip || !/[0-9０-９]/.test(v)) return true;
+  const a = unitPos(v), k = unitPos(x); return !!a && !!k && !a.frame && !k.frame && a.pre === k.pre;
+});
+const unitNamed = (h, u) => !!(h.ul && h.ul[u]) && !/[0-9０-９]/.test(h.ul[u]) && (p => !!p && !p.frame)(unitPos(u)) && unitPlainNames(h, u);
+/* 並べるときの名前：店などの名前にした部屋は元の番号で。その階に店があるときは、階の中をぜんぶ元の番号の順に（監査 Minor-1） */
+const unitSortRow = (h, us) => (us.some(u => unitNamed(h, u)) ? us.sort((a, b) => cmpNo(a, b)) : us.sort((a, b) => cmpNo(uName(h, a), uName(h, b))));
 const unitPosName = (h, u) => (unitNamed(h, u) ? u : uName(h, u));
 const unitPosOf = (h, u) => {
   if (unitNamed(h, u)) return Object.assign({}, unitPos(u), { named: true });
@@ -7425,7 +7432,7 @@ function bldLayout(h) {
     // 1201 や 5-1 のように下の階がずっと空く建物は、今までどおり部屋のある階から（空の行が長く並ばないように・監査 I-1）
     const fls = [...g.floors.keys()], mn = Math.min(...fls), lo = mn <= 3 ? 1 : mn, hi = Math.max(...fls);
     g.rows = [];
-    for (let f = hi; f >= lo; f--) g.rows.push({ fl: f, units: (g.floors.get(f) || []).sort((a, b) => cmpNo(unitPosName(h, a), unitPosName(h, b))) }); // 店などの名前にした部屋も、元の番号の場所に
+    for (let f = hi; f >= lo; f--) g.rows.push({ fl: f, units: unitSortRow(h, g.floors.get(f) || []) }); // 店などの名前にした部屋も、元の番号の場所に
   });
   return { groups: list, other: other.sort((a, b) => cmpNo(uName(h, a), uName(h, b))) };
 }
@@ -7453,8 +7460,9 @@ function nextFloorUnits(h, g) {
   const ps = top.units.map(u => unitPosOf(h, u)).filter(p => p && !p.frame);
   if (!ps.length) return used.has(`${fl}階`) ? [] : [{ key: `${fl}階`, name: `${fl}階` }];
   // 名前の形で足すのは、上の階の部屋がぜんぶ同じ「ちがう階の番号」で呼ばれているときだけ（監査 M-1）
-  const off = ps.every(p => p.kp && p.nameFl === ps[0].nameFl);
-  const xs = ps.map(p => { const k = p.kp ? unitFmt(p.kp, fl, p.kp.rm) : unitFmt(p, fl, p.rm); return { key: k, name: off ? unitFmt(p, p.nameFl + 1, p.rm) : k }; });
+  // 店などの名前にした部屋は、決めるときに入れない（監査 Minor-2）。その部屋の上は、元の番号のまま（かさなるときは下の決まりで）
+  const pn = ps.filter(p => !p.named), off = pn.length > 0 && pn.every(p => p.kp && p.nameFl === pn[0].nameFl);
+  const xs = ps.map(p => { const k = p.kp ? unitFmt(p.kp, fl, p.kp.rm) : unitFmt(p, fl, p.rm); return { key: k, name: off && !p.named ? unitFmt(p, p.nameFl + 1, p.rm) : k }; });
   // 名前が、ほかの部屋の元の番号とかさなるとき（2階が 201 で 101 と呼ぶ建物の3階を「201」にするなど）は、その階はぜんぶ元の番号のまま（監査 M-7）
   if (xs.some(x => !x.name || used.has(x.name))) xs.forEach(x => { x.name = x.key; });
   // 元の番号が、ほかの部屋の名前とかさなるとき（101 を 201 と呼ぶ建物の上の階など）は、名前を元の番号にする（何も足せなくならないように・再監査 I-1）
@@ -7469,8 +7477,10 @@ function pushUnits(h, xs) {
     h.units.push(x.key); used.add(x.key); used.add(x.name);
     if (x.name !== x.key) h.ul = Object.assign({}, h.ul || {}, { [x.key]: x.name });
   });
-  h.units.sort((a, b) => cmpNo(uName(h, a), uName(h, b)));
+  unitSortAll(h);
 }
+/* 建物の部屋（h.units）の並べ直し。店などの名前にした部屋は元の番号の場所に（続けて入力の「次へ」の順が階の順になるように・監査 I-2）。店がなければ今までどおり */
+function unitSortAll(h) { h.units.sort((a, b) => cmpNo(unitPosName(h, a), unitPosName(h, b))); }
 function dropUnitData(h, us) {
   const del = new Set(us);
   h.units = h.units.filter(x => !del.has(x));
@@ -7508,14 +7518,14 @@ function openBuilding(hid, startSel) {
     };
     const actions = u => {
       if (st.ren) return `<div class="bact"><div class="inline"><input type="text" id="bRen" maxlength="12" value="${esc(uName(h, u))}" aria-label="部屋の新しい名前"><button class="btn small primary" id="bRenOk">直す</button></div>
-        <button class="btn small block" id="bRenNo">やめる</button>${unitPos(u) && !unitPos(u).frame ? '<p class="hint">店や会社の名前（例：コンビニ）にしても、部屋は同じ階のままです。</p>' : ''}${unitHasRec(hid, u) ? '<p class="hint">名前を直しても、これまでの記録はそのまま残ります。</p>' : ''}</div>`;
+        <button class="btn small block" id="bRenNo">やめる</button>${unitPos(u) && !unitPos(u).frame && unitPlainNames(h, u) ? '<p class="hint">店や会社の名前（例：コンビニ）にしても、部屋は同じ階のままです。</p>' : ''}${unitHasRec(hid, u) ? '<p class="hint">名前を直しても、これまでの記録はそのまま残ります。</p>' : ''}</div>`;
       const rec = unitHasRec(hid, u), n = visitsOf(K(hid, u)).length;
       return `<div class="bact"><p class="bact-t"><b>${esc(unitTitle(h, u))}</b>${rec ? `<span class="muted">　記録${n ? n + '件' : 'あり'}</span>` : ''}</p>
         <div class="bact-b"><button class="btn small" id="bRenGo">名前を直す</button>
         ${!rec || isMgr() ? `<button class="btn small danger" id="bDelOne">この部屋を消す</button>` : ''}
         <button class="btn small" id="bMore">種別・記録</button></div>
         ${rec && !isMgr() ? '<p class="hint">記録のある部屋は、区域係だけが消せます。</p>' : ''}
-        ${lay.other.includes(u) && lay.groups.length ? '<p class="hint">店や会社を階の中に入れたいときは、その階の「＋」で部屋を足してから、その部屋の名前を直してください。</p>' : ''}</div>`;
+        ${lay.other.includes(u) && lay.groups.length && !unitPos(u) ? '<p class="hint">店や会社を階の中に入れたいときは、その階の「＋」で部屋を足してから、その部屋の名前を直してください。</p>' : ''}</div>`;
     };
     // 「−」で消せる、その階の部屋（「部屋はまだ」の階の枠も入れる）。消したあとも、その階の行が残るときだけ出す（2026.13.201）
     // （いちばん上の階や、消すと下の階の行ごと消える建物では出さない。行が消えると「階は残る」が本当でなくなるため・再監査 I-A）
@@ -7641,7 +7651,7 @@ function openBuilding(hid, startSel) {
       const used = unitUsed(h2);
       const us = parseUnits($('#bAdd').value).map(cleanUnit).filter(u => u && !used.has(u));
       if (!us.length) { toast('新しい部屋の名前を入れてください（同じ名前の部屋は足せません）'); return; }
-      save(`${us.join('・')}を足しました`, h => { h.units.push(...us); h.units.sort((a, b) => cmpNo(uName(h, a), uName(h, b))); });
+      save(`${us.join('・')}を足しました`, h => { h.units.push(...us); unitSortAll(h); });
     };
     on('bAddOk', addFree);
     if ($('#bAdd')) $('#bAdd').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addFree(); } };
@@ -8057,7 +8067,7 @@ function unitGroups(h) {
   }
   if (list.length > 1 && list.every(([k]) => /^\d+階$/.test(k))) list.reverse(); // 階は、上の階から（建物の形に近く）
   // 店などの名前にした部屋がある階は、元の番号の順に（101 を「コンビニ」にしたら、102 の前に）
-  list.forEach(([, us]) => { if (us.some(u => unitNamed(h, u))) us.sort((a, b) => cmpNo(unitPosName(h, a), unitPosName(h, b))); });
+  list.forEach(([, us]) => { if (us.some(u => unitNamed(h, u))) unitSortRow(h, us); });
   return list;
 }
 function openUnitNames(hid, back) {

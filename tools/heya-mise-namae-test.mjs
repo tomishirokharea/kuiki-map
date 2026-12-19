@@ -39,7 +39,7 @@ ok(r.join('|') === '2階:201,202|1階:コンビニ,102', 'MN-2 建物の編集�
 ok(JSON.stringify(await groups(hid)) === '["2階:201,202","1階:コンビニ,102"]', 'MN-3 部屋の入力・カードの階分け（unitGroups）も1階 ' + JSON.stringify(await groups(hid)));
 ok(await pg.evaluate(h => { const x = houseById(h); return x.units.includes('101') && x.ul['101'] === 'コンビニ'; }, hid), 'MN-4 データは元の番号101のまま（記録はそのまま）');
 await pg.click('[data-badd="|1"]'); await pg.waitForTimeout(400);
-ok(await pg.evaluate(h => houseById(h).units.includes('103') && houseById(h).units.length === 5, hid), 'MN-5 1階の「＋」は103（101とかさならない） ' + JSON.stringify(await pg.evaluate(h => houseById(h).units, hid)));
+ok(JSON.stringify(await pg.evaluate(h => houseById(h).units, hid)) === '["101","102","103","201","202"]', 'MN-5 1階の「＋」は103（101とかさならない）・部屋の並びも元の番号の場所（続けて入力の順・監査 I-2） ' + JSON.stringify(await pg.evaluate(h => houseById(h).units, hid)));
 if (SHOT) { await pg.evaluate(h => openBuilding(h), hid); await pg.waitForTimeout(300); await pg.screenshot({ path: SHOT + '-sp.png' }); }
 // MN-6：階分けの画面（部屋の入力）でも「そのほか」が出ない
 ok(await pg.evaluate(h => seqFloorGroups(houseById(h)).every(([g]) => g), hid), 'MN-6 続けて入力の階分けに「そのほか」がない');
@@ -84,6 +84,27 @@ await pg.evaluate(h => openBuilding(h), hid6); await pg.waitForTimeout(300);
 r = await rows();
 ok(r.join('|') === '2階:201|1階:|そのほか:2,A-1,ローソン2号店', 'MN-21 数字の入った名前は今までどおり（階に入れない） ' + r.join('|'));
 ok((await groups(hid6)).some(g => g.startsWith('A棟:A-1')), 'MN-22 A-1 は今までどおり A棟 ' + JSON.stringify(await groups(hid6)));
+// MN-23〜26：頭の文字を足した（東-101）・階を文字にした（A-1）建物では、今までどおり（店だけ別の棟に出ない・監査 I-1）
+const hid7 = await mk(['101', '102', '201', '202'], { ul: { 101: '東-101', 102: '東-102', 201: '東-201', 202: '東-202' } });
+const hint7 = await ren(hid7, '101', 'コンビニ');
+ok(!/同じ階のままです/.test(hint7), 'MN-23 東-101 の建物では「同じ階のまま」の説明を出さない');
+r = await rows();
+ok(r.join('|') === '2階:東-201,東-202|1階:東-102|そのほか:コンビニ', 'MN-24 東-101 の建物：今までどおりそのほか（棟の名前なしの行を作らない） ' + r.join('|'));
+ok(JSON.stringify(await groups(hid7)) === '["そのほか:コンビニ","東棟:東-102,東-201,東-202"]', 'MN-25 東-101 の建物の unitGroups も今までどおり ' + JSON.stringify(await groups(hid7)));
+const hid8 = await mk(['101', '102', '201'], { ul: { 101: 'コンビニ', 102: 'A-2', 201: 'B-1' } });
+ok(JSON.stringify(await groups(hid8)) === '["そのほか:コンビニ","A棟:A-2","B棟:B-1"]', 'MN-26 A-1 の建物も今までどおり ' + JSON.stringify(await groups(hid8)));
+await pg.evaluate(h => openBuilding(h), hid8); await pg.waitForTimeout(300);
+await pg.click('[data-bt="102"]'); await pg.waitForTimeout(200);
+ok(!/その階の「＋」で/.test(await pg.$eval('#sheet .bact', x => x.textContent)), 'MN-27 名前を変えた部屋（A-2）には「＋で足してから」の説明を出さない（監査 Minor-3）');
+// MN-28：呼び方のちがう階（2階を 102・103 と呼ぶ）の店は、元の番号の順で先頭（監査 Minor-1）
+const hid9 = await mk(['201', '202', '203'], { ul: { 201: 'コンビニ', 202: '102', 203: '103' } });
+await pg.evaluate(h => openBuilding(h), hid9); await pg.waitForTimeout(300);
+r = await rows();
+ok(r[0] === '2階:コンビニ,102,103', 'MN-28 呼び方のちがう階の店も、元の番号の順 ' + r.join('|'));
+// MN-29：その階の「上に階を足す」は、呼び方のちがう名前の形のまま（店を入れずに決める・監査 Minor-2）
+const hid10 = await mk(['301', '302', '303'], { ul: { 301: 'コンビニ', 302: '102', 303: '103' } });
+const up9 = await pg.evaluate(h => { const x = houseById(h), g = bldLayout(x).groups[0]; return nextFloorUnits(x, g).map(y => y.key + '=' + y.name); }, hid10);
+ok(JSON.stringify(up9) === '["401=401","402=202","403=203"]', 'MN-29 上に階を足す ' + JSON.stringify(up9));
 // MN-19：PC の幅でも同じ
 await pg.setViewportSize({ width: 1280, height: 900 });
 await pg.evaluate(h => openBuilding(h), hid); await pg.waitForTimeout(300);
