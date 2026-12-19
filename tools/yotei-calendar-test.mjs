@@ -365,6 +365,37 @@ for (const role of ['admin', 'pub']) {
   await pg.context().close();
 }
 
+/* YC-29 月を変えても（はらう・‹ ›・今日）画面が上にもどらない（R A さんの声・2026-12-19）。
+   描き直しの途中で画面の高さを読む（スマホでは途中の短い中身で位置が切りつめられる）形も試す */
+for (const mode of ['simple', 'detail']) {
+  const pg = await newPage({ width: 390, height: 700 }, true, mode);
+  await as(pg, 'admin');
+  // iPhone の Safari は、中身が変わったときに位置を保つしくみ（overflow-anchor）がないので、同じ形にして試す
+  await pg.evaluate(() => { document.querySelectorAll('#view-home, #view-home *').forEach(e => { e.style.overflowAnchor = 'none'; }); document.documentElement.style.overflowAnchor = 'none'; });
+  await pg.evaluate(() => { const f = window.printMonthPicker; window.printMonthPicker = function () { void document.querySelector('#view-home').scrollHeight; void document.querySelector('#view-home').scrollTop; return f.apply(this, arguments); }; });
+  await pg.evaluate(() => { if (!document.querySelector('#kcDay') && document.querySelector('#kCalBtn')) document.querySelector('#kCalBtn').click(); });
+  await wait(200);
+  const pos = () => pg.evaluate(() => Math.round(document.querySelector('#homeCal .kc').getBoundingClientRect().top));
+  await pg.evaluate(() => { const v = document.querySelector('#view-home'), k = document.querySelector('#homeCal .kc'); v.scrollTop += k.getBoundingClientRect().top - 90; });
+  await wait(200);
+  const p0 = await pos(), st0 = await pg.evaluate(() => document.querySelector('#view-home').scrollTop);
+  const g = await pg.locator('.kc-grid').boundingBox();
+  const y = Math.min(650, g.y + 120);
+  await pg.mouse.move(g.x + g.width - 30, y); await pg.mouse.down(); await pg.mouse.move(g.x + g.width / 2, y, { steps: 4 }); await pg.mouse.move(g.x + 30, y, { steps: 4 }); await pg.mouse.up(); await wait(300);
+  const p1 = await pos(), m1 = await pg.evaluate(() => document.querySelector('.kc-head b').textContent);
+  await pg.evaluate(() => document.querySelector('[data-cm="1"]').click()); await wait(300);
+  const p2 = await pos();
+  await pg.evaluate(() => document.querySelector('[data-cmtoday]').click()); await wait(300);
+  const p3 = await pos();
+  ok(st0 > 100 && m1 === '2027年1月' && [p1, p2, p3].every(p => Math.abs(p - p0) <= 2), `YC-29 ${mode}：月を変えても画面の位置が変わらない（はらう・‹ ›・今日）`, { st0, p0, p1, p2, p3, m1 });
+  await pg.evaluate(() => document.querySelector('#kcMinSave').click()); await wait(300); // 奉仕時間の保存など、ほかの描き直しでも
+  const p4 = await pos();
+  ok(Math.abs(p4 - p0) <= 2, `YC-29 ${mode}：奉仕時間を保存して描き直しても、画面の位置が変わらない`, { p0, p4 });
+  ok(await pg.evaluate(() => document.querySelector('#homeCal').style.minHeight === ''), `YC-29 ${mode}：描き直しのあと、高さの固定を外す`, '');
+  ok(!pg.errs.length, `YC-15 月を変える ${mode}：画面のエラーがない`, pg.errs);
+  await pg.context().close();
+}
+
 /* ---------- 幅・文字の大きさ ---------- */
 for (const [w, h, touch, z] of [[390, 844, true, 1], [320, 640, true, 1], [390, 844, true, 1.3], [1280, 900, false, 1]]) {
   const pg = await newPage({ width: w, height: h }, touch);

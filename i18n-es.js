@@ -3604,5 +3604,6 @@ window.KUIKI_I18N.es = {
 "受け取る前": "Antes de recibirlo",
 "{0}号室（受け取る前 {1}）へ": "Ir a la habitación {0} (antes de recibirlo: {1})",
 "区域を受け取った人の集合住宅の画面で、受け取る前の結果（会えた・留守）も部屋のボタンに出すようにしました。係の設定「最近会えた家」の日数の中の結果を、点線のわくに「会」「留」の字で出します。受け取ってから記録した部屋は、今までどおり色と緑のチェックです。": "En la pantalla del edificio, quien recibió el territorio ahora ve también los resultados anteriores (en casa / no estaba) en los botones de los departamentos. Los resultados dentro de los días de «Casa con contacto reciente» (ajuste del encargado) se muestran con borde punteado y la letra «会» o «留». Los departamentos anotados después de recibirlo siguen con color y la marca verde.",
-"自分の区域の留守宅カードで回るときは、受け取る前の結果も、ふつうの色で出します。": "Cuando recorre su propio territorio con una «Tarjeta de ausentes», los resultados anteriores se muestran con el color normal."
+"自分の区域の留守宅カードで回るときは、受け取る前の結果も、ふつうの色で出します。": "Cuando recorre su propio territorio con una «Tarjeta de ausentes», los resultados anteriores se muestran con el color normal.",
+"ホームのカレンダーで月を変えたとき（左右にはらう・‹ ›・今日）や、奉仕時間を保存したときに、画面が上にもどってしまうことがあったのを直しました。": "Se corrigió que la pantalla volviera arriba al cambiar de mes en el calendario (deslizar, ‹ ›, Hoy) o al guardar las horas de servicio.",
 };
