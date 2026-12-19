@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.226"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.227"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1858,6 +1858,19 @@ body.renshu #btnUpd{display:none!important}
 .kc-pick small{display:block;font-size:14px;font-weight:400;color:var(--ink2);margin-top:2px}
 .kc-pick .chev{margin-left:auto;color:#8A99A6;font-size:22px}
 .kc-pic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:20px}
+/* 会衆のイベント（2026-12-19）：日にちの下の黄色い帯。何日も続くときは帯をつなぐ。名前の字も出すので、色だけで分けない */
+.kc-ev{display:block;margin:0 -2px;height:17px;line-height:15px;font-size:11px;font-weight:700;color:#5A3E00;background:#FFE08A;border-top:1.5px solid #B88A00;border-bottom:1.5px solid #B88A00;white-space:nowrap;overflow:hidden;padding:0 3px;letter-spacing:-.3px}
+.kc-ev.s{margin-left:1px;border-left:1.5px solid #B88A00;border-radius:5px 0 0 5px}
+.kc-ev.e{margin-right:1px;border-right:1.5px solid #B88A00;border-radius:0 5px 5px 0}
+.kc-ev.s.e{border-radius:5px}
+.kc-ev.cont{color:transparent}
+.kc-d.ev:not(.out):not(.hol):not(.today):not(.pressing){background:#FFFBEA}
+.kc-keys .kc-ev{display:inline-block;margin:0;height:auto;line-height:1.5;border-radius:5px;border:1.5px solid #B88A00;padding:0 5px}
+.kc-bar.ev{background:#FFE08A;border:1.5px solid #B88A00}
+.kc-pic.ev{background:#FFE08A;color:#5A3E00;border:1.5px solid #B88A00}
+.kc-evdl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:17px}
+.kc-evdl dt{color:var(--ink2);font-weight:700}
+.kc-evdl dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 @media (max-width:360px){.kc-chip,.kc-mine{font-size:10px}.kc-d{min-height:72px}.kc-row{grid-template-columns:54px 6px minmax(0,1fr) 14px;gap:0 8px}}
 </style>
 </head>
