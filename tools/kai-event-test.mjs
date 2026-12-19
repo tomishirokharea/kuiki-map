@@ -150,11 +150,14 @@ const JK = { id: 'ceJ', name: '巡回訪問', start: '2026-12-22', end: '2026-12
     Store.buildFp();
     D().settings.congEvents = D().settings.congEvents.filter(x => x.id !== 'oA');
     const ch = Store.collectChanges(true);
-    const m = mergeChanges([{ settings: { congEvents: [], congEvPrev: ['p1', 'p2'] } }, { settings: { congEvents: [{ id: 'n' }], congEvPrev: ['p2', 'n0'] } }]);
-    return [ch.settings, m.settings.congEvPrev.sort().join(',')];
+    const m = mergeChanges([{ settings: { congEvents: [], congEvPrev: ['p1', 'p2'], congEvCh: ['c1'] } }, { settings: { congEvents: [{ id: 'n' }], congEvPrev: ['p2', 'n0'], congEvCh: ['n'] } }]);
+    D().settings.congEvents = D().settings.congEvents.map(x => Object.assign({}, x, { name: '直し' }));
+    const ch2 = Store.collectChanges(true);
+    return [ch.settings, m.settings.congEvPrev.sort().join(',') + '|' + m.settings.congEvCh.sort().join(','), ch2.settings.congEvCh, 'congEvPrev' in D().settings];
   });
-  ok(sent[0] && sent[0].congEvents.length === 1 && sent[0].congEvPrev.sort().join(',') === 'oA,oB' && !('awayDays' in sent[0]), 'CE-10 送るのは変えた項目（イベントの一覧）と、前に知っていた id', sent[0]);
-  ok(sent[1] === 'n0,p1,p2', 'CE-10 送り直しでまとめるとき、前に知っていた id は合わせる（消したことを忘れない）', sent[1]);
+  ok(sent[0] && sent[0].congEvents.length === 1 && sent[0].congEvPrev.sort().join(',') === 'oA,oB' && sent[0].congEvCh.length === 0 && !('awayDays' in sent[0]), 'CE-10 送るのは変えた項目（イベントの一覧）と、前に知っていた id', sent[0]);
+  ok(sent[2] && sent[2].join(',') === 'oB' && !sent[3], 'CE-10 直したイベントの id は congEvCh で送る・手元の設定には残さない', sent.slice(2));
+  ok(sent[1] === 'n0,p1,p2|c1,n', 'CE-10 送り直しでまとめるとき、前に知っていた id は合わせる（消したことを忘れない）', sent[1]);
   // 取り消し：ほかの係が入れたイベントは残す
   await set(pg, [{ id: 'oA', name: '巡回訪問', start: '2026-12-21', end: '2026-12-23', time: '', place: '', note: '' }]);
   await pg.evaluate(() => { commit('消した', () => { D().settings.congEvents = []; }); D().settings.congEvents = D().settings.congEvents.concat({ id: 'oth', name: 'ほかの係', start: '2026-12-28', end: '2026-12-28', time: '', place: '', note: '' }); D().settings.awayDays = 9; });

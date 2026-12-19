@@ -649,7 +649,10 @@ function applyDiff(st, ch) {
     ch[c].up.forEach(x => { st[c][x.id] = clone(x.value); });
     ch[c].del.forEach(id => { delete st[c][id]; });
   });
-  if (ch.settings) st.settings = Object.assign({}, st.settings || {}, clone(ch.settings)); // 変えた項目だけのこともあるので、重ねる
+  if (ch.settings) { // 変えた項目だけのこともあるので、重ねる。イベントの送り方の印（congEvPrev・congEvCh）は手元に残さない
+    st.settings = Object.assign({}, st.settings || {}, clone(ch.settings));
+    delete st.settings.congEvPrev; delete st.settings.congEvCh;
+  }
 }
 
 const Store = {
@@ -760,8 +763,13 @@ const Store = {
       if (prev && typeof prev === 'object') {
         const diff = {};
         Object.keys(cur).forEach(k => { if (JSON.stringify(cur[k]) !== JSON.stringify(prev[k])) diff[k] = cur[k]; });
-        // 会衆のイベント：一覧ごと送るので、前に知っていた id も送る。サーバーは、ここにも送った一覧にもない id（そのあいだにほかの係が入れたもの）を消さずに残す（監査 I-1）
-        if ('congEvents' in diff) diff.congEvPrev = (Array.isArray(prev.congEvents) ? prev.congEvents : []).map(x => x && x.id).filter(Boolean);
+        // 会衆のイベント：一覧ごと送るので、前に知っていた id（congEvPrev）と、この端末で足した・直した id（congEvCh）も送る。
+        // サーバーは「前に知っていて一覧にない id」だけを消し、congEvCh の id だけを書きかえる。ほかの係が入れた・消した・直したイベントはそのまま（監査 I-1）
+        if ('congEvents' in diff) {
+          const pl = Array.isArray(prev.congEvents) ? prev.congEvents : [], pm = new Map(pl.filter(x => x && x.id).map(x => [x.id, JSON.stringify(x)]));
+          diff.congEvPrev = [...pm.keys()];
+          diff.congEvCh = (Array.isArray(cur.congEvents) ? cur.congEvents : []).filter(x => x && x.id && pm.get(x.id) !== JSON.stringify(x)).map(x => x.id);
+        }
         out.settings = Object.keys(diff).length ? diff : cur;
       } else out.settings = cur;
       fp.settings = sj;
@@ -2080,9 +2088,10 @@ function mergeChanges(list) {
   list.forEach(ch => {
     Object.keys(ch).forEach(c => {
       if (c === 'settings') { // 変えた項目だけのこともあるので、重ねる。イベントの「前に知っていた id」は、まとめる前のものも合わせる（消したことを忘れないように）
-        const pv = settings && Array.isArray(settings.congEvPrev) ? settings.congEvPrev : null;
+        const pv = settings && Array.isArray(settings.congEvPrev) ? settings.congEvPrev : null, pc = settings && Array.isArray(settings.congEvCh) ? settings.congEvCh : null;
         settings = Object.assign({}, settings || {}, ch.settings);
         if (pv && Array.isArray(settings.congEvPrev)) settings.congEvPrev = [...new Set(pv.concat(settings.congEvPrev))];
+        if (pc && Array.isArray(settings.congEvCh)) settings.congEvCh = [...new Set(pc.concat(settings.congEvCh))];
         return;
       }
       const o = acc[c] || (acc[c] = { up: new Map(), del: new Set() });
