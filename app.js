@@ -7401,7 +7401,7 @@ const unitUsed = h => new Set(h.units.concat(h.units.map(u => uName(h, u))));
    頭の文字を足した（101→東-101）・階を文字にした（101→A-1）建物は、店だけが別の棟に出ないように、今までどおり（監査 I-1） */
 const unitPlainNames = (h, skip) => h.units.every(x => { // ほかの部屋の名前が、元の番号と同じ頭の文字の部屋番号か（呼び方のちがう階 201→101 はよい）
   const v = h.ul && h.ul[x]; if (!v || x === skip || !/[0-9０-９]/.test(v)) return true;
-  const a = unitPos(v), k = unitPos(x); return !!a && !!k && !a.frame && !k.frame && a.pre === k.pre;
+  const a = unitPos(v), k = unitPos(x); return !!a && !!k && !a.frame && !k.frame && a.pre === k.pre && a.fmt === k.fmt && (a.suf || '') === (k.suf || ''); // 101号・1-1・1A も今までどおり（再監査 I-1）
 });
 const unitNamed = (h, u) => !!(h.ul && h.ul[u]) && !/[0-9０-９]/.test(h.ul[u]) && (p => !!p && !p.frame)(unitPos(u)) && unitPlainNames(h, u);
 /* 並べるときの名前：店などの名前にした部屋は元の番号で。その階に店があるときは、階の中をぜんぶ元の番号の順に（監査 Minor-1） */
@@ -7462,7 +7462,7 @@ function nextFloorUnits(h, g) {
   // 名前の形で足すのは、上の階の部屋がぜんぶ同じ「ちがう階の番号」で呼ばれているときだけ（監査 M-1）
   // 店などの名前にした部屋は、決めるときに入れない（監査 Minor-2）。その部屋の上は、元の番号のまま（かさなるときは下の決まりで）
   const pn = ps.filter(p => !p.named), off = pn.length > 0 && pn.every(p => p.kp && p.nameFl === pn[0].nameFl);
-  const xs = ps.map(p => { const k = p.kp ? unitFmt(p.kp, fl, p.kp.rm) : unitFmt(p, fl, p.rm); return { key: k, name: off && !p.named ? unitFmt(p, p.nameFl + 1, p.rm) : k }; });
+  const xs = ps.map(p => { const k = p.kp ? unitFmt(p.kp, fl, p.kp.rm) : unitFmt(p, fl, p.rm); return { key: k, name: off ? (p.named ? unitFmt(pn[0], pn[0].nameFl + 1, p.rm) : unitFmt(p, p.nameFl + 1, p.rm)) : k }; });
   // 名前が、ほかの部屋の元の番号とかさなるとき（2階が 201 で 101 と呼ぶ建物の3階を「201」にするなど）は、その階はぜんぶ元の番号のまま（監査 M-7）
   if (xs.some(x => !x.name || used.has(x.name))) xs.forEach(x => { x.name = x.key; });
   // 元の番号が、ほかの部屋の名前とかさなるとき（101 を 201 と呼ぶ建物の上の階など）は、名前を元の番号にする（何も足せなくならないように・再監査 I-1）

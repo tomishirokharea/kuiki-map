@@ -104,7 +104,10 @@ ok(r[0] === '2階:コンビニ,102,103', 'MN-28 呼び方のちがう階の店�
 // MN-29：その階の「上に階を足す」は、呼び方のちがう名前の形のまま（店を入れずに決める・監査 Minor-2）
 const hid10 = await mk(['301', '302', '303'], { ul: { 301: 'コンビニ', 302: '102', 303: '103' } });
 const up9 = await pg.evaluate(h => { const x = houseById(h), g = bldLayout(x).groups[0]; return nextFloorUnits(x, g).map(y => y.key + '=' + y.name); }, hid10);
-ok(JSON.stringify(up9) === '["401=401","402=202","403=203"]', 'MN-29 上に階を足す ' + JSON.stringify(up9));
+ok(JSON.stringify(up9) === '["401=201","402=202","403=203"]', 'MN-29 上に階を足す ' + JSON.stringify(up9));
+// MN-30：後ろに「号」を足した建物（101号）も今までどおり（再監査 I-1）
+const hid11 = await mk(['101', '102', '201'], { ul: { 101: 'コンビニ', 102: '102号', 201: '201号' } });
+ok(JSON.stringify(await groups(hid11)) === '["そのほか:コンビニ,102号,201号"]', 'MN-30 101号の建物は今までどおり ' + JSON.stringify(await groups(hid11)));
 // MN-19：PC の幅でも同じ
 await pg.setViewportSize({ width: 1280, height: 900 });
 await pg.evaluate(h => openBuilding(h), hid); await pg.waitForTimeout(300);
