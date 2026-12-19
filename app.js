@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.227';
+var APP_JS_VER = '2026.13.228';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -649,7 +649,10 @@ function applyDiff(st, ch) {
     ch[c].up.forEach(x => { st[c][x.id] = clone(x.value); });
     ch[c].del.forEach(id => { delete st[c][id]; });
   });
-  if (ch.settings) st.settings = Object.assign({}, st.settings || {}, clone(ch.settings)); // 変えた項目だけのこともあるので、重ねる
+  if (ch.settings) { // 変えた項目だけのこともあるので、重ねる。イベントの送り方の印（congEvPrev・congEvCh）は手元に残さない
+    st.settings = Object.assign({}, st.settings || {}, clone(ch.settings));
+    delete st.settings.congEvPrev; delete st.settings.congEvCh;
+  }
 }
 
 const Store = {
@@ -760,6 +763,13 @@ const Store = {
       if (prev && typeof prev === 'object') {
         const diff = {};
         Object.keys(cur).forEach(k => { if (JSON.stringify(cur[k]) !== JSON.stringify(prev[k])) diff[k] = cur[k]; });
+        // 会衆のイベント：一覧ごと送るので、前に知っていた id（congEvPrev）と、この端末で足した・直した id（congEvCh）も送る。
+        // サーバーは「前に知っていて一覧にない id」だけを消し、congEvCh の id だけを書きかえる。ほかの係が入れた・消した・直したイベントはそのまま（監査 I-1）
+        if ('congEvents' in diff) {
+          const pl = Array.isArray(prev.congEvents) ? prev.congEvents : [], pm = new Map(pl.filter(x => x && x.id).map(x => [x.id, JSON.stringify(x)]));
+          diff.congEvPrev = [...pm.keys()];
+          diff.congEvCh = (Array.isArray(cur.congEvents) ? cur.congEvents : []).filter(x => x && x.id && pm.get(x.id) !== JSON.stringify(x)).map(x => x.id);
+        }
         out.settings = Object.keys(diff).length ? diff : cur;
       } else out.settings = cur;
       fp.settings = sj;
@@ -2077,7 +2087,13 @@ function mergeChanges(list) {
   let settings;
   list.forEach(ch => {
     Object.keys(ch).forEach(c => {
-      if (c === 'settings') { settings = Object.assign({}, settings || {}, ch.settings); return; } // 変えた項目だけのこともあるので、重ねる
+      if (c === 'settings') { // 変えた項目だけのこともあるので、重ねる。イベントの「前に知っていた id」は、まとめる前のものも合わせる（消したことを忘れないように）
+        const pv = settings && Array.isArray(settings.congEvPrev) ? settings.congEvPrev : null, pc = settings && Array.isArray(settings.congEvCh) ? settings.congEvCh : null;
+        settings = Object.assign({}, settings || {}, ch.settings);
+        if (pv && Array.isArray(settings.congEvPrev)) settings.congEvPrev = [...new Set(pv.concat(settings.congEvPrev))];
+        if (pc && Array.isArray(settings.congEvCh)) settings.congEvCh = [...new Set(pc.concat(settings.congEvCh))];
+        return;
+      }
       const o = acc[c] || (acc[c] = { up: new Map(), del: new Set() });
       ch[c].up.forEach(x => {
         o.del.delete(x.id);
@@ -2582,7 +2598,24 @@ function undoChange(pre, post, preVisits, postIds) {
       else delete d[c][k];
     });
   });
-  if (!same(pre.settings, post.settings)) d.settings = pre.settings;
+  // 設定は、この操作で変わった項目だけをもどす（そのあいだに届いた、ほかの係の設定の変更は消さない・監査 I-2）
+  if (!same(pre.settings, post.settings)) {
+    const a = pre.settings || {}, b = post.settings || {};
+    d.settings = Object.assign({}, d.settings);
+    new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => {
+      if (same(a[k], b[k])) return;
+      if (k === 'congEvents') { // 会衆のイベントは、変わったイベントだけをもどす
+        const am = new Map((Array.isArray(a[k]) ? a[k] : []).map(x => [x.id, x])), bm = new Map((Array.isArray(b[k]) ? b[k] : []).map(x => [x.id, x])), ch = new Set();
+        am.forEach((x, id) => { if (!bm.has(id) || !same(x, bm.get(id))) ch.add(id); });
+        bm.forEach((x, id) => { if (!am.has(id)) ch.add(id); });
+        const keep = (Array.isArray(d.settings[k]) ? d.settings[k] : []).filter(x => x && !ch.has(x.id));
+        ch.forEach(id => { if (am.has(id)) keep.push(am.get(id)); });
+        d.settings[k] = keep.sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0));
+        return;
+      }
+      if (k in a) d.settings[k] = a[k]; else delete d.settings[k];
+    });
+  }
   if (!postIds) return; // 記録は変えていなかった
   const preIds = new Set(preVisits.map(v => v.id));
   const added = new Set([...postIds].filter(id => !preIds.has(id)));
@@ -3188,8 +3221,11 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.227', items: [ // 起動時のお知らせには出さない（小さな直し・2026-12-19 R A さんの声）
+  { v: '2026.13.228', items: [ // 起動時のお知らせには出さない（小さな直し・2026-12-19 R A さんの声）
     ['集', '集合住宅の編集で、部屋の名前を店や会社の名前（例：101 を「コンビニ」）に直しても、その部屋は同じ階のままにしました。前は「そのほか」に移っていました。']
+  ] },
+  { v: '2026.13.227', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-19）
+    ['予', 'ホームのカレンダーに、巡回訪問や大会などの会衆のイベントが出るようにしました。日にちの下の黄色い帯で、何日も続くときは帯がつながります。日を押すと、いちばん上にイベントが出て、押すと場所やひとことが見られます。区域係は「この日に予定を入れる」から入れられます。']
   ] },
   { v: '2026.13.226', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-19）
     ['区', '1日だけの区域も、受け取れるかは区域の決まりのとおりにしました。途中で返された区域はすぐ受け取れて、続きから回れます。回り終えた区域は、決まりの日数（返却から○日）がたってから受け取れます。']
@@ -7396,7 +7432,7 @@ const unitUsed = h => new Set(h.units.concat(h.units.map(u => uName(h, u))));
 /* 部屋の階は、部屋の元の番号（データの名前）で決める。表示の名前を直しても、部屋は同じ階のまま
    （2階の部屋を 101・102 と呼ぶ建物など。R A さん・2026-12-13・2026.13.204）。元の番号で読めないときだけ、表示の名前で */
 /* 名前を店や会社の名前（コンビニ・〇〇商事など、数字の入らない名前）に直した部屋は、元の番号の階・場所に置く
-   （1階の101を「コンビニ」にしても1階のまま。前は「そのほか」に移っていた・R A さん 2026-12-19・2026.13.227）。
+   （1階の101を「コンビニ」にしても1階のまま。前は「そのほか」に移っていた・R A さん 2026-12-19・2026.13.228）。
    数字の入った名前（まとめて変えた A-1・通し番号の 1, 2…・○○2号店など）は今までどおり表示の名前で（A-1 は A棟、読めなければ「そのほか」）
    頭の文字を足した（101→東-101）・階を文字にした（101→A-1）建物は、店だけが別の棟に出ないように、今までどおり（監査 I-1） */
 const unitPlainNames = (h, skip) => h.units.every(x => { // ほかの部屋の名前が、元の番号と同じ頭の文字の部屋番号か（呼び方のちがう階 201→101 はよい）
@@ -7440,7 +7476,7 @@ function bldLayout(h) {
    階の部屋がぜんぶ「ちがう階の番号」で呼ばれているとき（2階を 101・102 と呼ぶ建物）は、名前は 103、元の番号は 203 のように */
 function nextUnitName(h, g, row) {
   const used = unitUsed(h);
-  // 店などの名前にした部屋は、次の名前の形には使わない（元の番号は used でよける・2026.13.227）
+  // 店などの名前にした部屋は、次の名前の形には使わない（元の番号は used でよける・2026.13.228）
   const ps = row.units.map(u => unitPosOf(h, u)).filter(p => p && !p.frame && !p.named);
   // 部屋番号がまだなく「N階」の枠だけの建物で、部屋のない階に足すときは、その階の枠を足す（101 などをまぜない・監査 I-2）
   if (!ps.length && !g.fmt && !row.units.length && !g.pre) { const fr = `${row.fl}階`; return used.has(fr) ? null : { key: fr, name: fr }; }
@@ -8049,7 +8085,7 @@ function seqFloorGroups(h) {
 function unitGroups(h) {
   const g = new Map();
   h.units.forEach(u => {
-    const n = unitPosName(h, u); // 店などの名前にした部屋は、元の番号で階・棟を決める（2026.13.227）
+    const n = unitPosName(h, u); // 店などの名前にした部屋は、元の番号で階・棟を決める（2026.13.228）
     let m, key = '';
     if ((m = n.match(/^(.+?)[-－ー]/))) key = /[棟館号]$/.test(m[1]) ? m[1] : m[1] + '棟';
     else if ((m = n.match(/^(\d{1,2})\d{2}$/))) { const p = unitPosOf(h, u); key = `${p && !p.frame ? p.fl : Number(m[1])}階`; } // 階は建物の編集と同じ決め方（201 を 101 と呼んでも2階・2026.13.204）
@@ -15422,6 +15458,29 @@ const hm0 = t => (t ? String(t).replace(/^0(\d)/, '$1') : ''); // 09:30 → 9:30
 /* 札：時刻とグループの字は別の箱。ます目がせまい（小さい画面・文字が大きい）ときは、グループの字が2行目に回る（字を切らない） */
 const schedChip = s => `<span>${esc(hmShort(s.time))}</span><span>${esc(s.group ? [...s.group][0] : allMark())}</span>`;
 const holShort = n => (jaUi() ? (HOL_SHORT[n] || String(n)) : String(n)); // スペイン語では名前をそのまま（辞書で訳す）
+/* ---- 会衆のイベント（巡回訪問・大会など・2026-12-19）：区域係だけが入れる。係の設定 congEvents に入り、全員のカレンダーに出る。
+   サーバーの cleanCongEvents_ と同じ決まり：名前20字・14日まで・場所40字・ひとこと60字。古いサーバー（capEvents なし）では入れられない ---- */
+const capEvents = () => !LIVE || Number(D().settings.capEvents) === 1;
+const CEV_DAYS = 14, CEV_MAX = 60;
+const CEV_BAD_RE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
+const cevDays = (a, b) => { const x = parseYmd(a), y = parseYmd(b); return Math.round((Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()) - Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())) / 864e5) + 1; };
+let cevCache = null; // カレンダーを描くあいだだけ
+function congEvents() {
+  if (cevCache) return cevCache;
+  const a = D().settings && D().settings.congEvents;
+  return (Array.isArray(a) ? a : []).filter(e => e && typeof e === 'object' && e.name && isYmd(e.start) && isYmd(e.end) && e.end >= e.start)
+    .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+}
+const cevOn = key => congEvents().filter(e => e.start <= key && key <= e.end);
+const cevSpan = e => (e.start === e.end ? fmtYmd(e.start) : `${fmtYmd(e.start)} 〜 ${fmtYmd(e.end)}（${cevDays(e.start, e.end)}日間）`);
+const cevShort = e => [...String(e.name)].slice(0, 4).join(''); // ます目の帯に入る字数
+/* Googleカレンダー：1日で時刻があれば時刻つき、ほかは終日（何日も続くときは、その日数） */
+function cevGcal(e) {
+  if (e.start === e.end) return gcalUrl(e.name, e.start, e.time, '', e.place, e.note);
+  const nx = parseYmd(e.end); nx.setDate(nx.getDate() + 1);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia%2FTokyo&text=' + encodeURIComponent(e.name) +
+    '&dates=' + e.start.replace(/-/g, '') + '/' + ymd(nx).replace(/-/g, '') + (e.place ? '&location=' + encodeURIComponent(e.place) : '') + (e.note ? '&details=' + encodeURIComponent(e.note) : '');
+}
 /* その日の自分の予定（このスマホの中だけ）：自分で入れた予定と、再訪問の約束 */
 function mineOn(o, key) {
   const ev = o.events.filter(e => e.date === key).map(e => ({ kind: 'ev', time: e.time || '', title: e.title, e }));
@@ -15435,35 +15494,42 @@ function calSelDay() {
   return calSel;
 }
 function calHtml(o) {
-  apptCache = apptsByDate(); calGroups = groupsAll();
-  try { return calHtmlIn(o); } finally { apptCache = null; calGroups = null; }
+  apptCache = apptsByDate(); calGroups = groupsAll(); cevCache = congEvents();
+  try { return calHtmlIn(o); } finally { apptCache = null; calGroups = null; cevCache = null; }
 }
 function calHtmlIn(o) {
   const base = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1), last = new Date(y, m + 1, 0).getDate();
   const today = ymd(new Date()), sel = calSelDay(), rows = Math.ceil((first.getDay() + last) / 7);
-  let cells = '';
+  let cells = '', anyEv = false, prevEv = '';
   for (let i = 0; i < rows * 7; i++) {
     const d = new Date(y, m, 1 - first.getDay() + i), key = ymd(d), wd = d.getDay(), out = d.getMonth() !== m, hn = holidayOf(key);
-    const sc = schedsOn(key), mi = mineOn(o, key);
+    const sc = schedsOn(key), mi = mineOn(o, key), ce = cevOn(key);
+    if (ce.length) anyEv = true;
+    /* イベントの帯：はじまる日・週のはじめ（日曜）・前の日とちがうイベントになった日（重なったとき）に名前のはじめの4字。続く日は帯だけ（字は見えなくする）。
+       2つ以上ある日は「+1」 */
+    const band = ce.slice(0, 1).map(e => { const s0 = e.start === key, lab = s0 || wd === 0 || prevEv !== e.id;
+      return `<span class="kc-ev${s0 ? ' s' : ''}${e.end === key ? ' e' : ''}${lab ? '' : ' cont'}" aria-hidden="true" data-notr>${lab ? esc(cevShort(e)) : '・'}</span>`; }).join('')
+      + (ce.length > 1 ? `<span class="kc-more" aria-hidden="true">+${ce.length - 1}</span>` : '');
+    prevEv = ce.length ? ce[0].id : '';
     const mn = featTime() ? (o.log[key] || 0) : 0, pl = featTime() && !mn && key >= today ? (o.plan[key] || 0) : 0;
     const shown = sc.slice(0, 2), room = 2 - shown.length, rest = sc.length + mi.length - shown.length - Math.min(room, mi.length);
     const inner = shown.map(s => `<span class="kc-chip" style="background:${schedColor(s.group)}" data-notr>${schedChip(s)}</span>`).join('')
       + mi.slice(0, room).map(x => `<span class="kc-mine">${esc(x.time ? hm0(x.time) : x.kind === 'ev' ? x.title : '約束')}</span>`).join('')
       + (rest > 0 ? `<span class="kc-more">+${rest}</span>` : '');
     // 読み上げの文：ことばごとに訳してからつなぐ（日本語のときはそのまま）
-    const label = [Tr(`${d.getMonth() + 1}月${d.getDate()}日（${WD[wd]}）`), hn ? `${Tr('祝日')} ${Tr(hn)}` : '',
+    const label = [Tr(`${d.getMonth() + 1}月${d.getDate()}日（${WD[wd]}）`), hn ? `${Tr('祝日')} ${Tr(hn)}` : '', ce.length ? `${Tr('イベント')} ${ce.map(e => e.name).join(jaUi() ? '、' : ', ')}` : '',
       sc.length ? `${Tr('集まり')} ${sc.map(x => (x.time ? hm0(x.time) + ' ' : '') + Tr(schedGroupName(x.group))).join(jaUi() ? '、' : ', ')}` : '',
       mi.length ? `${Tr('自分の予定')} ${mi.length}${jaUi() ? '件' : ''}` : '', mn ? `${Tr('奉仕した時間')} ${Tr(fmtMin(mn))}` : pl ? `${Tr('計画')} ${Tr(fmtMin(pl))}` : ''].filter(Boolean).join(jaUi() ? '　' : '. ');
-    cells += `<button type="button" class="kc-d${out ? ' out' : ''}${wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''}${hn ? ' hol' : ''}${key === today ? ' today' : ''}${key === sel ? ' sel' : ''}" data-day="${key}"${key === sel ? ' aria-pressed="true"' : ''}${key === today ? ' aria-current="date"' : ''} aria-label="${esc(label)}">
-      <span class="kc-dn"><b>${d.getDate()}</b></span>${hn ? `<span class="kc-hn">${esc(holShort(hn))}</span>` : ''}${inner}${mn ? `<small class="kc-h">${(mn / 60).toFixed(mn % 60 ? 1 : 0)}h</small>` : pl ? `<small class="kc-h pl">${fmtH(pl)}</small>` : ''}</button>`;
+    cells += `<button type="button" class="kc-d${out ? ' out' : ''}${wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''}${hn ? ' hol' : ''}${ce.length ? ' ev' : ''}${key === today ? ' today' : ''}${key === sel ? ' sel' : ''}" data-day="${key}"${key === sel ? ' aria-pressed="true"' : ''}${key === today ? ' aria-current="date"' : ''} aria-label="${esc(label)}">
+      <span class="kc-dn"><b>${d.getDate()}</b></span>${hn ? `<span class="kc-hn">${esc(holShort(hn))}</span>` : ''}${band}${inner}${mn ? `<small class="kc-h">${(mn / 60).toFixed(mn % 60 ? 1 : 0)}h</small>` : pl ? `<small class="kc-h pl">${fmtH(pl)}</small>` : ''}</button>`;
   }
   const gs = [''].concat(isAdmin() ? groupsAll() : myGroup() ? [myGroup()] : []);
   return `<section class="kc" aria-label="月のカレンダー"><div class="kc-head"><b>${y}年${m + 1}月</b>
       <button type="button" class="kc-nav kc-today" data-cmtoday>今日</button>
       <button type="button" class="kc-nav" data-cm="-1" aria-label="前の月">‹</button><button type="button" class="kc-nav" data-cm="1" aria-label="次の月">›</button></div>
     <div class="kc-grid">${WD.map((w, i) => `<span class="kc-w${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</span>`).join('')}${cells}</div>
-    <p class="kc-keys">${gs.map(g => `<span><span class="kc-chip" style="background:${schedColor(g)}" data-notr>${g ? esc([...g][0]) : allMark()}</span><span>${esc(schedGroupName(g))}</span><span>の集まり</span></span>`).join('')}<span><span class="kc-mine">9:00</span>自分の予定・再訪問の約束</span>${featTime() ? '<span><small class="kc-h">1.5h</small>奉仕した時間</span><span><small class="kc-h pl">2h</small>計画</span>' : ''}<span><b class="kc-holkey">元日</b>祝日</span></p>
+    <p class="kc-keys">${gs.map(g => `<span><span class="kc-chip" style="background:${schedColor(g)}" data-notr>${g ? esc([...g][0]) : allMark()}</span><span>${esc(schedGroupName(g))}</span><span>の集まり</span></span>`).join('')}${anyEv ? '<span><span class="kc-ev s e">巡回訪問</span>会衆のイベント（巡回訪問・大会など）</span>' : ''}<span><span class="kc-mine">9:00</span>自分の予定・再訪問の約束</span>${featTime() ? '<span><small class="kc-h">1.5h</small>奉仕した時間</span><span><small class="kc-h pl">2h</small>計画</span>' : ''}<span><b class="kc-holkey">元日</b>祝日</span></p>
     <p class="kc-tip">日を長押しすると、すぐその日に予定を入れられます。</p></section>
     ${dayPanelHtml(o, sel)}`;
 }
@@ -15489,6 +15555,10 @@ function dayPanelHtml(o, date) {
       <span class="kc-tt">${ev ? esc(x.title) : targetName(x.a.h, x.a.unit)}<span class="kc-sub"><span class="kc-tag mine">${ev ? '自分の予定' : '再訪問の約束'}</span>${esc(memoScope())}</span></span>
       <span class="chev" aria-hidden="true">›</span></button>`;
   }).join('');
+  const evRows = cevOn(date).map(e => `<button type="button" class="kc-row" data-cevopen="${esc(e.id)}">
+      <span class="kc-tm">${e.start === e.end ? (e.time ? esc(hm0(e.time)) : '終日') : `${cevDays(e.start, date)}日目<i>/${cevDays(e.start, e.end)}日</i>`}</span><span class="kc-bar ev"></span>
+      <span class="kc-tt"><span aria-hidden="true">★ </span><span data-notr>${esc(e.name)}</span><span class="kc-sub">${e.start === e.end ? (e.place ? `<span data-notr>${esc(e.place)}</span>` : '') : esc(`${fmtYmd(e.start)} 〜 ${fmtYmd(e.end)}`)}</span></span>
+      <span class="chev" aria-hidden="true">›</span></button>`).join('');
   let hours = '';
   if (featTime()) {
     const plan = o.plan[date] ? `<p class="kc-plan">この日の計画 ${fmtMin(o.plan[date])}</p>` : '';
@@ -15499,7 +15569,7 @@ function dayPanelHtml(o, date) {
     } else if (plan) hours = `<div class="kc-hours">${plan}</div>`;
   }
   return `<section class="kc-day" id="kcDay" data-date="${date}" aria-labelledby="kcDayT"><h3 class="kc-dayhead" id="kcDayT"><span>${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）${hn ? `　${esc(hn)}` : ''}</span>${date === today ? '<small>今日</small>' : ''}</h3>
-    ${rows || '<p class="kc-none">この日の予定はありません。</p>'}${hours}
+    ${evRows + rows || '<p class="kc-none">この日の予定はありません。</p>'}${hours}
     <button type="button" class="kc-add" id="kcAdd" data-addday="${date}"><span class="kc-plus" aria-hidden="true">＋</span>この日に予定を入れる</button></section>`;
 }
 /* その日の奉仕時間の欄（カレンダーの下）：数字を押して入れる・−／＋は15分ずつ・保存。
@@ -15571,10 +15641,12 @@ function openAddFor(date) {
     <div class="kc-pick">
       <button type="button" id="kcPickMine"><span class="kc-pic" style="background:var(--met)" aria-hidden="true" data-notr>${jaUi() ? '私' : 'M'}</span><span>自分だけの予定<small>このスマホの中だけ。ほかの人には見えません</small></span><span class="chev" aria-hidden="true">›</span></button>
       <button type="button" id="kcPickSched"><span class="kc-pic" style="background:#0E7C66" aria-hidden="true" data-notr>${jaUi() ? '集' : 'R'}</span><span>奉仕の集まり<small>${isAdmin() ? '全体か、えらんだグループに見えます' : isOverseer() ? 'グループか全体のみんなに見えます' : '全体のみんなに見えます'}</small></span><span class="chev" aria-hidden="true">›</span></button>
+      ${isAdmin() && capEvents() ? '<button type="button" id="kcPickEv"><span class="kc-pic ev" aria-hidden="true">★</span><span>会衆のイベント<small>巡回訪問・大会など。全員のカレンダーに出ます</small></span><span class="chev" aria-hidden="true">›</span></button>' : ''}
     </div>`);
   const again = () => openAddFor(date); // 「もどる」で、この えらぶ画面へ
   $('#kcPickMine').onclick = () => openEventForm(date, again);
   $('#kcPickSched').onclick = () => openSchedForm(null, date, null, null, again);
+  if ($('#kcPickEv')) $('#kcPickEv').onclick = () => openCevForm(null, date, again);
   if (sv) calSavedToast(sv);
 }
 /* 自分の予定を入れる（集まりの予定の画面と同じ作り：いつ・なにをする・下にまとめと もどる／保存する） */
@@ -15639,6 +15711,104 @@ function openEventActions(id) {
     if (!await ask('', { title: 'この予定を消しますか？', body: `${fmtYmd(e.date)}　${e.time ? hm0(e.time) + ' ' : ''}${e.title}`, danger: true, ok: '消す' })) return;
     const x = myData(); x.events = x.events.filter(v => v.id !== e.id); mySave(x);
     closeSheet(); renderHome(); toast('自分の予定を消しました');
+  };
+}
+/* 会衆のイベントを入れる・直す（区域係だけ）。自分の予定の画面と同じ作り（いつ・なにがある・下にまとめと もどる／保存する） */
+function openCevForm(ev, date, cancel) {
+  if (!isAdmin()) { toast('イベントを入れられるのは区域係だけです'); return; }
+  if (!capEvents()) { toast('サーバーの更新が必要です（イベントはまだ入れられません）'); return; }
+  const IC = SF_IC, st = ev ? ev.start : date, en0 = ev ? ev.end : date;
+  setSheet(`<div class="sf-top"><span class="grab" aria-hidden="true"></span>${headHtml(null, ev ? 'イベントを直す' : '会衆のイベントを入れる', '')}
+      <nav class="sf-steps" aria-label="入力のまとまり">${[['ceSWhat', 'なにがある'], ['ceSWhen', 'いつ'], ['ceSMore', 'くわしく']].map(([id, l], i) =>
+        `<button type="button" data-sfgo="${id}" aria-current="${i === 0}">${l}</button>`).join('')}</nav></div>
+    <section class="sf-sec" id="ceSWhat" aria-labelledby="ceHWhat"><h3 class="sf-sech" id="ceHWhat">${IC.msg}なにがある</h3><div class="sf-card">
+      <div><label class="sf-lab" for="ceName">名前</label><input class="sf-in" type="text" id="ceName" maxlength="20" placeholder="例：巡回訪問・巡回大会" autocomplete="off" value="${esc(ev ? ev.name : '')}">
+        <p class="sf-err" id="ceNameErr" hidden>名前を入れてください</p></div>
+      <div class="sf-note">${IC.info}<span>カレンダーの帯には、名前のはじめの4字が出ます。</span></div></div></section>
+    <section class="sf-sec" id="ceSWhen" aria-labelledby="ceHWhen"><h3 class="sf-sech" id="ceHWhen">${IC.cal}いつ</h3><div class="sf-card">
+      <div class="sf-times">${sfTile('ceStart', 'はじまる日', 'date', st, 'えらぶ')}${sfTile('ceEnd', 'おわる日', 'date', en0, 'えらぶ')}</div>
+      <p class="sf-err" id="ceEndErr" role="alert" hidden></p>
+      <div class="sf-times">${sfTile('ceTime', 'はじまる時刻', 'time', ev ? ev.time : '', 'なくてもよい', `<button type="button" class="sf-tclear" id="ceTimeClear" aria-label="時刻を消す" hidden>${IC.x}</button><span class="sf-ti" id="ceTimeIc">${IC.clock}</span>`)}</div></div></section>
+    <section class="sf-sec" id="ceSMore" aria-labelledby="ceHMore"><h3 class="sf-sech" id="ceHMore">${IC.pin}くわしく <span class="sf-opt">なくてもよい</span></h3><div class="sf-card">
+      <div><label class="sf-lab" for="cePlace">場所</label><input class="sf-in" type="text" id="cePlace" maxlength="40" placeholder="例：会館" autocomplete="off" value="${esc(ev ? ev.place : '')}"></div>
+      <div><label class="sf-lab" for="ceNote">ひとこと</label><input class="sf-in" type="text" id="ceNote" maxlength="60" placeholder="例：この日の奉仕の集まりはありません" autocomplete="off" value="${esc(ev ? ev.note : '')}"></div>
+      <div class="sf-note">${IC.info}<span>全員のカレンダーに出ます。人の名前や住所は書かないでください。</span></div></div></section>
+    <div class="sf-foot"><p class="sf-sum" id="ceSum"></p>
+      <div class="sf-acts"><button type="button" class="sf-btnb" id="ceBack">もどる</button><button type="button" class="sf-btnb save" id="ceSave">保存する</button></div></div>`);
+  $('#sheet').classList.add('sf-sheet');
+  let prevStart = st;
+  const bad = () => { const a = $('#ceStart').value, b = $('#ceEnd').value; return !isYmd(a) || !isYmd(b) ? '' : b < a ? 'おわる日が、はじまる日より前になっています。' : cevDays(a, b) > CEV_DAYS ? `イベントは${CEV_DAYS}日までにしてください。` : ''; };
+  const paint = () => {
+    const a = $('#ceStart').value, b = $('#ceEnd').value, tv = $('#ceTime').value, er = bad();
+    [['ceStart', a, 'えらぶ'], ['ceEnd', b, 'えらぶ']].forEach(([id, v, em]) => { const V = $('#' + id + 'V'); V.classList.toggle('none', !v); V.textContent = v ? fmtYmd(v) : em; });
+    const T1 = $('#ceTimeV'); T1.classList.toggle('none', !tv); T1.textContent = tv ? hm0(tv) : 'なくてもよい';
+    $('#ceTimeClear').hidden = !tv; $('#ceTimeIc').hidden = !!tv;
+    const E1 = $('#ceEndErr'); E1.hidden = !er; E1.textContent = er;
+    if (er) $('#ceEnd').setAttribute('aria-invalid', 'true'); else $('#ceEnd').removeAttribute('aria-invalid');
+    $('#ceSum').innerHTML = IC.cal + (isYmd(a) && isYmd(b) && !er ? `<span class="sf-sd">${esc(cevSpan({ start: a, end: b }))}</span>` : '<span class="sf-sd none">日にちを直してください</span>')
+      + (tv ? `<span>${esc(hm0(tv))}</span>` : '') + '<span>全員に見える</span>';
+  };
+  ['ceStart', 'ceEnd', 'ceTime'].forEach(id => {
+    const e = $('#' + id);
+    ['input', 'change'].forEach(t => e.addEventListener(t, () => {
+      // はじまる日を変えたら、日数を保ったまま おわる日も動かす（おわる日がはじまる日より前だったときは、同じ日に）
+      if (id === 'ceStart' && isYmd(e.value) && isYmd(prevStart) && e.value !== prevStart) {
+        const b = $('#ceEnd').value, n = isYmd(b) && b >= prevStart ? cevDays(prevStart, b) : 1;
+        const d = parseYmd(e.value); d.setDate(d.getDate() + n - 1); $('#ceEnd').value = ymd(d);
+      }
+      if (id === 'ceStart' && isYmd(e.value)) prevStart = e.value;
+      paint();
+    }));
+    e.addEventListener('click', () => { if (!matchMedia('(pointer: coarse)').matches && e.showPicker) { try { e.showPicker(); } catch (er) { /* 開けないブラウザは、そのまま */ } } });
+  });
+  $('#ceTimeClear').onclick = x => { x.preventDefault(); x.stopPropagation(); $('#ceTime').value = ''; paint(); $('#ceTime').focus({ preventScroll: true }); };
+  $('#ceName').addEventListener('input', () => { $('#ceName').removeAttribute('aria-invalid'); $('#ceName').removeAttribute('aria-describedby'); $('#ceNameErr').hidden = true; });
+  paint();
+  sfWire(['ceSWhat', 'ceSWhen', 'ceSMore']);
+  $('#ceBack').onclick = () => (cancel ? cancel() : closeSheet());
+  $('#ceSave').onclick = () => {
+    const clean = v => String(v || '').replace(CEV_BAD_RE, '').trim(); // サーバーの cleanCongEvents_ と同じく、改行・制御文字・文字の向きを変える文字をのぞく
+    const name = clean($('#ceName').value), a = $('#ceStart').value, b = $('#ceEnd').value;
+    if (!name) {
+      toast('名前を入れてください');
+      $('#ceName').setAttribute('aria-invalid', 'true'); $('#ceName').setAttribute('aria-describedby', 'ceNameErr'); $('#ceNameErr').hidden = false; $('#ceName').focus();
+      return;
+    }
+    if (!isYmd(a) || !isYmd(b)) { toast('日にちを入れてください'); return; }
+    const er = bad(); if (er) { toast(er); $('#ceEnd').focus({ preventScroll: true }); return; }
+    const old = new Date(); old.setDate(old.getDate() - 62);
+    if (b < ymd(old)) { toast('62日より前に終わったイベントは入れられません'); return; }
+    if (!ev && congEvents().length >= CEV_MAX) { toast(`イベントは${CEV_MAX}件までです。終わったイベントを消してから入れてください`); return; }
+    const cut = (v, n) => [...clean(v)].slice(0, n).join('');
+    const rec = { id: ev ? ev.id : 'ce' + uid(), name: cut(name, 20), start: a, end: b, time: $('#ceTime').value || '',
+      place: cut($('#cePlace').value, 40), note: cut($('#ceNote').value, 60) };
+    const sv = calLeave(a, true);
+    commit(ev ? 'イベントを直しました' : 'イベントを入れました。全員のカレンダーに出ます', () => {
+      const cur = Array.isArray(D().settings.congEvents) ? D().settings.congEvents.filter(x => x && x.id !== rec.id) : [];
+      D().settings.congEvents = cur.concat(rec).sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0));
+    });
+    closeSheet(); selectDay(a, { noScroll: true });
+    if (sv) calSavedToast(sv, ev ? 'イベントを直しました。' : 'イベントを入れました。');
+  };
+}
+/* イベントを押したとき：だれでも いつ・場所・ひとこと と Googleカレンダー。区域係は 直す・消す */
+function openCevView(id) {
+  const e = congEvents().find(x => x.id === id); if (!e) { toast('このイベントは消されました'); renderHome(); return; }
+  const canEd = isAdmin() && capEvents();
+  setSheet(headHtml(null, `★ <span data-notr>${esc(e.name)}</span>`, 'イベント') + `
+    <div class="schedbox"><dl class="kc-evdl"><dt>いつ</dt><dd>${esc(cevSpan(e))}</dd>
+      ${e.time ? `<dt>時刻</dt><dd>${esc(hm0(e.time))}から</dd>` : ''}${e.place ? `<dt>場所</dt><dd data-notr>${esc(e.place)}</dd>` : ''}${e.note ? `<dt>ひとこと</dt><dd data-notr>${esc(e.note)}</dd>` : ''}</dl></div>
+    <a class="btn${canEd ? '' : ' primary'} block" href="${esc(cevGcal(e))}" target="_blank" rel="noopener">Googleカレンダーに入れる</a>
+    ${canEd ? `<button type="button" class="btn primary block" id="cevEdit">直す</button><button type="button" class="btn block danger" id="cevDel">このイベントを消す</button>` : ''}
+    <button type="button" class="btn block" data-close>閉じる</button>`);
+  if (!canEd) return;
+  $('#cevEdit').onclick = () => openCevForm(e, e.start, () => openCevView(e.id));
+  $('#cevDel').onclick = async () => {
+    if (!await ask('', { title: 'このイベントを消しますか？', body: `${e.name}　${cevSpan(e)}\n全員のカレンダーから消えます。`, danger: true, ok: '消す' })) return;
+    commit('イベントを消しました', () => {
+      D().settings.congEvents = (Array.isArray(D().settings.congEvents) ? D().settings.congEvents : []).filter(x => x && x.id !== e.id);
+    });
+    closeSheet();
   };
 }
 /* カレンダーの指の動き：日の長押し（0.5秒）で、その日に予定を入れる画面。左右にはらうと月を変える（左へ＝次の月）。
@@ -16141,6 +16311,7 @@ function bindHome() {
     else if (q('[data-cmtoday]')) { calLeave(ymd(new Date())); calMonth = null; calSel = null; calKeepPos(renderHome); }
     else if ((x = q('[data-day]'))) { if (Date.now() - calLpAt < 700) return; selectDay(x.dataset.day); } // 長押しのあとの「押した」は、えらび直さない
     else if ((x = q('[data-evopen]'))) openEventActions(x.dataset.evopen);
+    else if ((x = q('[data-cevopen]'))) openCevView(x.dataset.cevopen);
     else if ((x = q('#kcAdd'))) openAddFor(x.dataset.addday);
     else if (q('#kcTopAdd')) openAddFor(ymd(new Date()));
     else if (q('#homeScPrint')) printPickedMonth('homeScPrint');

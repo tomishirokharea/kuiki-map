@@ -1,5 +1,5 @@
 // 使い方：リポジトリの上で python3 -m http.server 8766 を動かしてから  node tools/heya-mise-namae-test.mjs http://localhost:8766
-// 建物の編集：部屋の名前を店や会社の名前（コンビニなど）に直しても、同じ階のまま（2026.13.227・R A さん 2026-12-19）
+// 建物の編集：部屋の名前を店や会社の名前（コンビニなど）に直しても、同じ階のまま（2026.13.228・R A さん 2026-12-19）
 import { chromium } from 'playwright';
 const ROOT = process.argv[2] || 'http://localhost:8766';
 const SHOT = process.env.SHOT || '';
