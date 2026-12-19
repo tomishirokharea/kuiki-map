@@ -9824,7 +9824,7 @@ const canAsk = forGroup => pendingOf(forGroup).length < reqLimit(forGroup);
 /* 自由に受け取ってよい区域：係のチェック、または「返却から○日たった区域」（日数は係が決める） */
 /* 区域ごとの貸し出し：auto＝きまりのとおり、open＝貸出可能（いつでも受け取れる）、stop＝貸出中止 */
 const lendMode = t => (t && (t.lend === 'open' || t.lend === 'stop' || t.lend === 'auto' || t.lend === 'day') ? t.lend : (t && t.free ? 'open' : 'auto'));
-/* 1日だけ貸す区域（lend＝day・2026-12-19）：だれでも受け取れて、受け取った次の朝4時を過ぎるとサーバーが自動で返す（auto の gas/ichinichi.gs）。
+/* 1日だけ貸す区域（lend＝day・2026-12-19）：受け取りは区域の決まりのとおりで、受け取った次の朝4時を過ぎるとサーバーが自動で返す（auto の gas/ichinichi.gs）。
    t.dayLend＝1日だけの区域として受け取った印（サーバーが受け取り・貸し出しのときに付ける）。1日だけにする前から持っている人には付かないので、返さない（取り上げない） */
 const dayLent = t => !!(t && t.holder && t.lentAt && lendMode(t) === 'day' && t.dayLend === 1 && !paperHandOf(t));
 /* 受け取った日時のあとの、最初の朝4時（日本時間）。サーバーの dayCutMs_ と同じ区切り */
@@ -10304,7 +10304,7 @@ function renderInbox() {
 function returnFreeText(t) {
   const m = lendMode(t);
   if (m === 'stop') return 'この区域は貸出中止なので、区域係が次の人を決めます。';
-  if (m === 'open' || m === 'day' || Number(D().settings.autoFree) === 1) return '区域はすぐに、ほかの人が受け取れるようになります。次の人は、続きから回れます。';
+  if (m === 'open' || Number(D().settings.autoFree) === 1) return '区域はすぐに、ほかの人が受け取れるようになります。次の人は、続きから回れます。';
   return '区域係が、次に回る人に貸し出します。';
 }
 function openReturnSheet(tid) {
@@ -10659,7 +10659,7 @@ function lowAdoptList() {
   if (Number(st.autoFree) !== 1 || fd <= 0) return [];
   const lim = Math.min(fd, Math.max(1, Number(st.keepMonths) || 12) * 30 - 7), th = Math.max(0, (Number(st.donePct) || 90) - 10), out = [];
   for (const t of D().territories) {
-    if (t.dummy || t.holder || t.awayPoolAt || !t.completedAt || lendMode(t) !== 'auto') continue;
+    if (t.dummy || t.holder || t.awayPoolAt || !t.completedAt || (lendMode(t) !== 'auto' && lendMode(t) !== 'day')) continue; // 1日だけの区域も、受け取りは区域の決まりのとおり
     if (t.returnedAt && t.returnedAt > t.completedAt) continue;   // すでに途中の返却（すぐ受け取れる）
     if (t.recLess === 1) continue;                                 // この巡回は紙や口頭で回り終えた（記録では確かめない。H2 と同じ印）
     if (!(daysSince(t.completedAt) < lim)) continue;
@@ -10944,7 +10944,7 @@ function extState(t) {
   const comp = Date.parse(t.completedAt), now = Date.now();
   let end = comp + x.days * DAY;
   const fd = Number(D().settings.freeAfterDays) || 0;
-  if (Number(D().settings.autoFree) === 1 && lendMode(t) === 'auto' && fd > 0) end = Math.min(end, comp + (fd - x.before) * DAY);
+  if (Number(D().settings.autoFree) === 1 && (lendMode(t) === 'auto' || lendMode(t) === 'day') && fd > 0) end = Math.min(end, comp + (fd - x.before) * DAY);
   const cards = D().awayCards.filter(c => c.ext && c.terrId === t.id && c.at > t.completedAt);
   const using = cards.find(c => !c.endedAt && Date.parse(c.expiresAt) > now && !extTakenAt(c));
   const lastEnd = Math.max(comp, ...cards.filter(c => c !== using).map(c => Date.parse(c.endedAt || c.expiresAt)));
