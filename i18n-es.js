@@ -3608,5 +3608,6 @@ window.KUIKI_I18N.es = {
 "前回：": "Última vez: ",
 "その前：": "Anterior: ",
 "さらに前：": "Antes: ",
-"集合住宅の部屋の画面で、「前回」の下に、その前の記録も2回分まで出すようにしました（いつ留守だったかが分かります）。前は前回の1件だけで、前の留守の日時が消えたように見えていました。": "En la pantalla de los departamentos, debajo de «Última vez» ahora se ven también hasta 2 registros anteriores (para saber cuándo no estaba). Antes solo se veía el último, y parecía que las fechas anteriores de «no estaba» se habían borrado."
+"集合住宅の部屋の画面で、「前回」の下に、その前の記録も2回分まで出すようにしました（いつ留守だったかが分かります）。前は前回の1件だけで、前の留守の日時が消えたように見えていました。": "En la pantalla de los departamentos, debajo de «Última vez» ahora se ven también hasta 2 registros anteriores (para saber cuándo no estaba). Antes solo se veía el último, y parecía que las fechas anteriores de «no estaba» se habían borrado.",
+"ホームのカレンダーで月を変えたとき（左右にはらう・‹ ›・今日）や、奉仕時間を保存したときに、画面が上にもどってしまうことがあったのを直しました。": "Se corrigió que la pantalla volviera arriba al cambiar de mes en el calendario (deslizar, ‹ ›, Hoy) o al guardar las horas de servicio.",
 };
