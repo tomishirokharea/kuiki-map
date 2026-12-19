@@ -3642,4 +3642,7 @@ window.KUIKI_I18N.es = {
 "巡回訪問": "Visita del superintendente",
 "サーバーの更新が必要です（イベントはまだ入れられません）": "Hace falta actualizar el servidor (todavía no se pueden agregar eventos)",
 "62日より前に終わったイベントは入れられません": "No se pueden agregar eventos que terminaron hace más de 62 días",
+"集合住宅の編集で、部屋の名前を店や会社の名前（例：101 を「コンビニ」）に直しても、その部屋は同じ階のままにしました。前は「そのほか」に移っていました。": "Al editar un edificio, si cambia el nombre de un departamento por el de una tienda o empresa (ej.: 101 → «Konbini»), ahora se queda en el mismo piso. Antes pasaba a «Otros».",
+"店や会社の名前（例：コンビニ）にしても、部屋は同じ階のままです。": "Aunque le ponga el nombre de una tienda o empresa (ej.: Konbini), el departamento se queda en el mismo piso.",
+"店や会社を階の中に入れたいときは、その階の「＋」で部屋を足してから、その部屋の名前を直してください。": "Para poner una tienda o empresa dentro de un piso, agregue un departamento con «＋» en ese piso y luego cambie su nombre.",
 };
