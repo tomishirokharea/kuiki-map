@@ -3610,4 +3610,7 @@ window.KUIKI_I18N.es = {
 "さらに前：": "Antes: ",
 "集合住宅の部屋の画面で、「前回」の下に、その前の記録も2回分まで出すようにしました（いつ留守だったかが分かります）。前は前回の1件だけで、前の留守の日時が消えたように見えていました。": "En la pantalla de los departamentos, debajo de «Última vez» ahora se ven también hasta 2 registros anteriores (para saber cuándo no estaba). Antes solo se veía el último, y parecía que las fechas anteriores de «no estaba» se habían borrado.",
 "ホームのカレンダーで月を変えたとき（左右にはらう・‹ ›・今日）や、奉仕時間を保存したときに、画面が上にもどってしまうことがあったのを直しました。": "Se corrigió que la pantalla volviera arriba al cambiar de mes en el calendario (deslizar, ‹ ›, Hoy) o al guardar las horas de servicio.",
+"集合住宅の編集で、部屋の名前を店や会社の名前（例：101 を「コンビニ」）に直しても、その部屋は同じ階のままにしました。前は「そのほか」に移っていました。": "Al editar un edificio, si cambia el nombre de un departamento por el de una tienda o empresa (ej.: 101 → «Konbini»), ahora se queda en el mismo piso. Antes pasaba a «Otros».",
+"店や会社の名前（例：コンビニ）にしても、部屋は同じ階のままです。": "Aunque le ponga el nombre de una tienda o empresa (ej.: Konbini), el departamento se queda en el mismo piso.",
+"店や会社を階の中に入れたいときは、その階の「＋」で部屋を足してから、その部屋の名前を直してください。": "Para poner una tienda o empresa dentro de un piso, agregue un departamento con «＋» en ese piso y luego cambie su nombre.",
 };
