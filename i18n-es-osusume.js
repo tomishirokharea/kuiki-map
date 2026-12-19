@@ -210,6 +210,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "留守宅カードで回っています（1日だけ）": "Se está trabajando con tarjeta de ausentes (solo 1 día)",
 "{0}の朝に、自動で返却されます": "Se devolverá automáticamente la mañana del {0}",
 "{0}の朝（自動で返却）": "{0} por la mañana (devolución automática)",
+"回り終えたら、その日のうちに自分で「返す」を押してください（自動の返却は、途中の返却になります）。": "Cuando termine, pulse «Devolver» usted mismo ese mismo día (la devolución automática queda como parcial).",
 "エレベーターありが先": "Primero con ascensor",
 "並べ方：エレベーターありが先": "Orden: primero con ascensor",
 "集合住宅が多く、エレベーターのある区域を先に、その次に集合住宅の多い区域を出します。階段がつらい方や、雨の日に。": "Muestra primero los territorios con muchos apartamentos y ascensor, y luego los que tienen muchos apartamentos. Útil si le cuestan las escaleras o cuando llueve.",

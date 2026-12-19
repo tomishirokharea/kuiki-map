@@ -10108,7 +10108,7 @@ async function takeTerr(id) {
   if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return false; }
   if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return false; }
   // 1日だけの区域は、翌朝に自動で返ることを受け取る前に知らせる（2026-12-19）
-  const dayNote = lendMode(t) === 'day' ? `1日だけのカードです。${fmtDay(dayBackAt(new Date().toISOString()))}の朝に、自動で返却されます。${(D().settings.contDays == null || D().settings.contDays === '' ? 60 : Number(D().settings.contDays) || 0) > 0 ? '回りきれなかった家は、次の人が続きから回れます。' : ''}` : '';
+  const dayNote = lendMode(t) === 'day' ? `1日だけのカードです。${fmtDay(dayBackAt(new Date().toISOString()))}の朝に、自動で返却されます。${(D().settings.contDays == null || D().settings.contDays === '' ? 60 : Number(D().settings.contDays) || 0) > 0 ? '回りきれなかった家は、次の人が続きから回れます。' : ''}${isSpecial(t) ? '回り終えたら、その日のうちに自分で「返す」を押してください（自動の返却は、途中の返却になります）。' : ''}` : '';
   if (!await ask(`区域${t.no}を受け取ります。${dayNote}よろしいですか？`, { guard: true })) return 'cancel'; // 受け取ったか（true）・やめた（'cancel'）・受け取れない（false）を返す（地図で見る nozoku が使う）
   closeSheet();
   commit(`区域${t.no}を受け取りました`, () => {
