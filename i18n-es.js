@@ -3639,4 +3639,7 @@ window.KUIKI_I18N.es = {
 "終日": "Todo el día",
 "会衆のイベント（巡回訪問・大会など）": "Eventos de la congregación (visita del superintendente, asambleas, etc.)",
 "ホームのカレンダーに、巡回訪問や大会などの会衆のイベントが出るようにしました。日にちの下の黄色い帯で、何日も続くときは帯がつながります。日を押すと、いちばん上にイベントが出て、押すと場所やひとことが見られます。区域係は「この日に予定を入れる」から入れられます。": "El calendario de Inicio ahora muestra los eventos de la congregación, como la visita del superintendente o las asambleas. Aparecen como una franja amarilla debajo de la fecha, que continúa si dura varios días. Al tocar el día, el evento sale arriba y, al tocarlo, se ven el lugar y la nota. El encargado de territorios los agrega desde «Agregar una cita este día».",
+"巡回訪問": "Visita del superintendente",
+"サーバーの更新が必要です（イベントはまだ入れられません）": "Hace falta actualizar el servidor (todavía no se pueden agregar eventos)",
+"62日より前に終わったイベントは入れられません": "No se pueden agregar eventos que terminaron hace más de 62 días",
 };

@@ -10,6 +10,7 @@
 //  CE-7  区域係は直す（名前・日を変える）・消す（確かめのあと）ことができる。「取り消す」でもどる
 //  CE-8  イベントのある月だけ、下の説明に「会衆のイベント」が出る
 //  CE-9  iPhone（390・320）で横にはみ出さない・画面のエラーがない
+//  CE-10 重なったイベント（+1・名前）・送る形（congEvPrev）・取り消しはこの操作の分だけ（監査の直し）
 import { chromium } from 'playwright';
 const port = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '8765';
 const CFG = "window.KUIKI_CONFIG={apiUrl:'',lang:'ja',homeView:[26.18,127.68],homeZoom:16};";
@@ -134,6 +135,34 @@ const JK = { id: 'ceJ', name: '巡回訪問', start: '2026-12-22', end: '2026-12
   await pg.evaluate(() => { const b = [...document.querySelectorAll('#toast button, .toast button')].find(x => /取り消/.test(x.textContent)); if (b) b.click(); }); await wait(400);
   ok(await pg.evaluate(() => (D().settings.congEvents || []).length === 1), 'CE-7 「取り消す」でもどる', await pg.evaluate(() => D().settings.congEvents));
   ok(pg.errs.length === 0, 'CE-9 画面のエラーがない（区域係）', pg.errs);
+}
+
+/* ---------- CE-10 重なったイベント・送る形・取り消し（監査の直し） ---------- */
+{
+  const pg = await newPage();
+  await as(pg, 'admin');
+  await set(pg, [{ id: 'oA', name: '巡回訪問', start: '2026-12-21', end: '2026-12-23', time: '', place: '', note: '' }, { id: 'oB', name: '地区大会', start: '2026-12-23', end: '2026-12-25', time: '', place: '', note: '' }]);
+  const r = await pg.evaluate(() => ['2026-12-23', '2026-12-24'].map(d => { const c = document.querySelector(`.kc-d[data-day="${d}"]`); return [c.querySelector('.kc-ev').textContent, c.querySelector('.kc-ev').className, (c.querySelector('.kc-more') || {}).textContent]; }));
+  ok(r[0][0] === '巡回訪問' || /cont/.test(r[0][1]), 'CE-10 重なった日は先のイベントの帯', r);
+  ok(r[0][2] === '+1' && r[1][0] === '地区大会' && !/cont/.test(r[1][1]), 'CE-10 2つある日は「+1」・次の日はあとのイベントの名前が出る', r);
+  // 送る形：変えたときは一覧と「前に知っていた id」（congEvPrev）。まとめるときは前に知っていた id を合わせる
+  const sent = await pg.evaluate(() => {
+    Store.buildFp();
+    D().settings.congEvents = D().settings.congEvents.filter(x => x.id !== 'oA');
+    const ch = Store.collectChanges(true);
+    const m = mergeChanges([{ settings: { congEvents: [], congEvPrev: ['p1', 'p2'] } }, { settings: { congEvents: [{ id: 'n' }], congEvPrev: ['p2', 'n0'] } }]);
+    return [ch.settings, m.settings.congEvPrev.sort().join(',')];
+  });
+  ok(sent[0] && sent[0].congEvents.length === 1 && sent[0].congEvPrev.sort().join(',') === 'oA,oB' && !('awayDays' in sent[0]), 'CE-10 送るのは変えた項目（イベントの一覧）と、前に知っていた id', sent[0]);
+  ok(sent[1] === 'n0,p1,p2', 'CE-10 送り直しでまとめるとき、前に知っていた id は合わせる（消したことを忘れない）', sent[1]);
+  // 取り消し：ほかの係が入れたイベントは残す
+  await set(pg, [{ id: 'oA', name: '巡回訪問', start: '2026-12-21', end: '2026-12-23', time: '', place: '', note: '' }]);
+  await pg.evaluate(() => { commit('消した', () => { D().settings.congEvents = []; }); D().settings.congEvents = D().settings.congEvents.concat({ id: 'oth', name: 'ほかの係', start: '2026-12-28', end: '2026-12-28', time: '', place: '', note: '' }); D().settings.awayDays = 9; });
+  await pg.evaluate(() => { const b = [...document.querySelectorAll('#toast button, .toast button')].find(x => /取り消/.test(x.textContent)); b.click(); }); await wait(300);
+  const u = await pg.evaluate(() => [D().settings.congEvents.map(x => x.id).sort().join(','), D().settings.awayDays]);
+  ok(u[0] === 'oA,oth' && u[1] === 9, 'CE-10 取り消すと消したイベントだけもどり、そのあいだのほかの変更（イベント・設定）は残る', u);
+  ok(pg.errs.length === 0, 'CE-10 画面のエラーがない', pg.errs);
+  await pg.context().close();
 }
 
 /* ---------- CE-5・6 伝道者の見え方 ---------- */

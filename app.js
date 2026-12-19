@@ -760,6 +760,8 @@ const Store = {
       if (prev && typeof prev === 'object') {
         const diff = {};
         Object.keys(cur).forEach(k => { if (JSON.stringify(cur[k]) !== JSON.stringify(prev[k])) diff[k] = cur[k]; });
+        // 会衆のイベント：一覧ごと送るので、前に知っていた id も送る。サーバーは、ここにも送った一覧にもない id（そのあいだにほかの係が入れたもの）を消さずに残す（監査 I-1）
+        if ('congEvents' in diff) diff.congEvPrev = (Array.isArray(prev.congEvents) ? prev.congEvents : []).map(x => x && x.id).filter(Boolean);
         out.settings = Object.keys(diff).length ? diff : cur;
       } else out.settings = cur;
       fp.settings = sj;
@@ -2077,7 +2079,12 @@ function mergeChanges(list) {
   let settings;
   list.forEach(ch => {
     Object.keys(ch).forEach(c => {
-      if (c === 'settings') { settings = Object.assign({}, settings || {}, ch.settings); return; } // 変えた項目だけのこともあるので、重ねる
+      if (c === 'settings') { // 変えた項目だけのこともあるので、重ねる。イベントの「前に知っていた id」は、まとめる前のものも合わせる（消したことを忘れないように）
+        const pv = settings && Array.isArray(settings.congEvPrev) ? settings.congEvPrev : null;
+        settings = Object.assign({}, settings || {}, ch.settings);
+        if (pv && Array.isArray(settings.congEvPrev)) settings.congEvPrev = [...new Set(pv.concat(settings.congEvPrev))];
+        return;
+      }
       const o = acc[c] || (acc[c] = { up: new Map(), del: new Set() });
       ch[c].up.forEach(x => {
         o.del.delete(x.id);
@@ -2582,7 +2589,24 @@ function undoChange(pre, post, preVisits, postIds) {
       else delete d[c][k];
     });
   });
-  if (!same(pre.settings, post.settings)) d.settings = pre.settings;
+  // 設定は、この操作で変わった項目だけをもどす（そのあいだに届いた、ほかの係の設定の変更は消さない・監査 I-2）
+  if (!same(pre.settings, post.settings)) {
+    const a = pre.settings || {}, b = post.settings || {};
+    d.settings = Object.assign({}, d.settings);
+    new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => {
+      if (same(a[k], b[k])) return;
+      if (k === 'congEvents') { // 会衆のイベントは、変わったイベントだけをもどす
+        const am = new Map((Array.isArray(a[k]) ? a[k] : []).map(x => [x.id, x])), bm = new Map((Array.isArray(b[k]) ? b[k] : []).map(x => [x.id, x])), ch = new Set();
+        am.forEach((x, id) => { if (!bm.has(id) || !same(x, bm.get(id))) ch.add(id); });
+        bm.forEach((x, id) => { if (!am.has(id)) ch.add(id); });
+        const keep = (Array.isArray(d.settings[k]) ? d.settings[k] : []).filter(x => x && !ch.has(x.id));
+        ch.forEach(id => { if (am.has(id)) keep.push(am.get(id)); });
+        d.settings[k] = keep.sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0));
+        return;
+      }
+      if (k in a) d.settings[k] = a[k]; else delete d.settings[k];
+    });
+  }
   if (!postIds) return; // 記録は変えていなかった
   const preIds = new Set(preVisits.map(v => v.id));
   const added = new Set([...postIds].filter(id => !preIds.has(id)));
@@ -15405,7 +15429,8 @@ const holShort = n => (jaUi() ? (HOL_SHORT[n] || String(n)) : String(n)); // ス
 /* ---- 会衆のイベント（巡回訪問・大会など・2026-12-19）：区域係だけが入れる。係の設定 congEvents に入り、全員のカレンダーに出る。
    サーバーの cleanCongEvents_ と同じ決まり：名前20字・14日まで・場所40字・ひとこと60字。古いサーバー（capEvents なし）では入れられない ---- */
 const capEvents = () => !LIVE || Number(D().settings.capEvents) === 1;
-const CEV_DAYS = 14;
+const CEV_DAYS = 14, CEV_MAX = 60;
+const CEV_BAD_RE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
 const cevDays = (a, b) => { const x = parseYmd(a), y = parseYmd(b); return Math.round((Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()) - Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())) / 864e5) + 1; };
 let cevCache = null; // カレンダーを描くあいだだけ
 function congEvents() {
@@ -15437,21 +15462,24 @@ function calSelDay() {
   return calSel;
 }
 function calHtml(o) {
-  apptCache = apptsByDate(); calGroups = groupsAll(); cevCache = null; cevCache = congEvents();
+  apptCache = apptsByDate(); calGroups = groupsAll(); cevCache = congEvents();
   try { return calHtmlIn(o); } finally { apptCache = null; calGroups = null; cevCache = null; }
 }
 function calHtmlIn(o) {
   const base = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1), last = new Date(y, m + 1, 0).getDate();
   const today = ymd(new Date()), sel = calSelDay(), rows = Math.ceil((first.getDay() + last) / 7);
-  let cells = '', anyEv = false;
+  let cells = '', anyEv = false, prevEv = '';
   for (let i = 0; i < rows * 7; i++) {
     const d = new Date(y, m, 1 - first.getDay() + i), key = ymd(d), wd = d.getDay(), out = d.getMonth() !== m, hn = holidayOf(key);
     const sc = schedsOn(key), mi = mineOn(o, key), ce = cevOn(key);
-    if (ce.length && !out) anyEv = true;
-    /* イベントの帯：はじまる日と週のはじめ（日曜）に名前のはじめの4字。続く日は帯だけ（字は見えなくする） */
-    const band = ce.slice(0, 1).map(e => { const s0 = e.start === key, lab = s0 || wd === 0;
-      return `<span class="kc-ev${s0 ? ' s' : ''}${e.end === key ? ' e' : ''}${lab ? '' : ' cont'}" aria-hidden="true" data-notr>${lab ? esc(cevShort(e)) : '・'}</span>`; }).join('');
+    if (ce.length) anyEv = true;
+    /* イベントの帯：はじまる日・週のはじめ（日曜）・前の日とちがうイベントになった日（重なったとき）に名前のはじめの4字。続く日は帯だけ（字は見えなくする）。
+       2つ以上ある日は「+1」 */
+    const band = ce.slice(0, 1).map(e => { const s0 = e.start === key, lab = s0 || wd === 0 || prevEv !== e.id;
+      return `<span class="kc-ev${s0 ? ' s' : ''}${e.end === key ? ' e' : ''}${lab ? '' : ' cont'}" aria-hidden="true" data-notr>${lab ? esc(cevShort(e)) : '・'}</span>`; }).join('')
+      + (ce.length > 1 ? `<span class="kc-more" aria-hidden="true">+${ce.length - 1}</span>` : '');
+    prevEv = ce.length ? ce[0].id : '';
     const mn = featTime() ? (o.log[key] || 0) : 0, pl = featTime() && !mn && key >= today ? (o.plan[key] || 0) : 0;
     const shown = sc.slice(0, 2), room = 2 - shown.length, rest = sc.length + mi.length - shown.length - Math.min(room, mi.length);
     const inner = shown.map(s => `<span class="kc-chip" style="background:${schedColor(s.group)}" data-notr>${schedChip(s)}</span>`).join('')
@@ -15655,7 +15683,8 @@ function openEventActions(id) {
 }
 /* 会衆のイベントを入れる・直す（区域係だけ）。自分の予定の画面と同じ作り（いつ・なにがある・下にまとめと もどる／保存する） */
 function openCevForm(ev, date, cancel) {
-  if (!isAdmin() || !capEvents()) { toast('イベントを入れられるのは区域係だけです'); return; }
+  if (!isAdmin()) { toast('イベントを入れられるのは区域係だけです'); return; }
+  if (!capEvents()) { toast('サーバーの更新が必要です（イベントはまだ入れられません）'); return; }
   const IC = SF_IC, st = ev ? ev.start : date, en0 = ev ? ev.end : date;
   setSheet(`<div class="sf-top"><span class="grab" aria-hidden="true"></span>${headHtml(null, ev ? 'イベントを直す' : '会衆のイベントを入れる', '')}
       <nav class="sf-steps" aria-label="入力のまとまり">${[['ceSWhat', 'なにがある'], ['ceSWhen', 'いつ'], ['ceSMore', 'くわしく']].map(([id, l], i) =>
@@ -15706,7 +15735,8 @@ function openCevForm(ev, date, cancel) {
   sfWire(['ceSWhat', 'ceSWhen', 'ceSMore']);
   $('#ceBack').onclick = () => (cancel ? cancel() : closeSheet());
   $('#ceSave').onclick = () => {
-    const name = $('#ceName').value.trim(), a = $('#ceStart').value, b = $('#ceEnd').value;
+    const clean = v => String(v || '').replace(CEV_BAD_RE, '').trim(); // サーバーの cleanCongEvents_ と同じく、改行・制御文字・文字の向きを変える文字をのぞく
+    const name = clean($('#ceName').value), a = $('#ceStart').value, b = $('#ceEnd').value;
     if (!name) {
       toast('名前を入れてください');
       $('#ceName').setAttribute('aria-invalid', 'true'); $('#ceName').setAttribute('aria-describedby', 'ceNameErr'); $('#ceNameErr').hidden = false; $('#ceName').focus();
@@ -15714,8 +15744,12 @@ function openCevForm(ev, date, cancel) {
     }
     if (!isYmd(a) || !isYmd(b)) { toast('日にちを入れてください'); return; }
     const er = bad(); if (er) { toast(er); $('#ceEnd').focus({ preventScroll: true }); return; }
-    const rec = { id: ev ? ev.id : 'ce' + uid(), name: [...name].slice(0, 20).join(''), start: a, end: b, time: $('#ceTime').value || '',
-      place: $('#cePlace').value.trim().slice(0, 40), note: $('#ceNote').value.trim().slice(0, 60) };
+    const old = new Date(); old.setDate(old.getDate() - 62);
+    if (b < ymd(old)) { toast('62日より前に終わったイベントは入れられません'); return; }
+    if (!ev && congEvents().length >= CEV_MAX) { toast(`イベントは${CEV_MAX}件までです。終わったイベントを消してから入れてください`); return; }
+    const cut = (v, n) => [...clean(v)].slice(0, n).join('');
+    const rec = { id: ev ? ev.id : 'ce' + uid(), name: cut(name, 20), start: a, end: b, time: $('#ceTime').value || '',
+      place: cut($('#cePlace').value, 40), note: cut($('#ceNote').value, 60) };
     const sv = calLeave(a, true);
     commit(ev ? 'イベントを直しました' : 'イベントを入れました。全員のカレンダーに出ます', () => {
       const cur = Array.isArray(D().settings.congEvents) ? D().settings.congEvents.filter(x => x && x.id !== rec.id) : [];
