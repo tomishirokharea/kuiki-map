@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.221';
+var APP_JS_VER = '2026.13.222';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,10 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.222', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-19）
+    ['集', '区域を受け取った人の集合住宅の画面で、受け取る前の結果（会えた・留守）も部屋のボタンに出すようにしました。係の設定「最近会えた家」の日数の中の結果を、点線のわくに「会」「留」の字で出します。受け取ってから記録した部屋は、今までどおり色と緑のチェックです。'],
+    ['集', '自分の区域の留守宅カードで回るときは、受け取る前の結果も、ふつうの色で出します。']
+  ] },
   { v: '2026.13.221', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-18）
     ['予', 'ホームの「奉仕の予定」のカレンダーを見やすくしました。日のます目に集まりの時刻とグループを色の札で出し、祝日もいつも出します。左右にはらうと月が変わり、「今日」で今月にもどれます。'],
     ['予', '日を押すと、カレンダーの下にその日の予定と奉仕時間が出ます（前の「この日」の画面は開きません）。予定を入れるのは、その下の「この日に予定を入れる」か、日の長押しです。'],
@@ -7748,7 +7752,13 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
   const since = unitDoneSince(h0), inRound = since !== todayIso();
+  // 部屋のボタンの色を「今の巡回」の結果だけにするか。自分の区域の留守宅カードで回っているときは、留守だった部屋・もう会えた部屋が
+  // 見えないと回れないので、受け取る前の結果の色も出す（区域を持っていない人と同じ。緑のチェックと見出しの数は今の巡回のまま・2026-12-19）。
+  // 留守宅カードで回っているかは、記録の印（cardMark）と同じ決め方：この建物の部屋が入った自分の（一緒に回る）カードの画面（focusCard）を開いているとき。見本のカードも同じ
+  const roundOnly = inRound && !(focusCard && activeCards().some(c => c.id === focusCard && c.terrId === h0.terrId && (c.by === me().id || isCardHelper(c)) && h0.units.some(u => c.keys.includes(K(hid, u)))));
   const isRef = u => !!dncAt(K(hid, u));
+  // 受け取る前の結果（会・留）のうち、係の設定「最近会えた家」の日数（skipDays）の中のもの。点線のわくに字だけで出す（R A さん・2026-12-19）
+  const prevRes = (k, s0) => { const v = (s0 === 'met' || s0 === 'away') && skipDays() ? sum(k).last : null; return v && Date.now() - Date.parse(v.at) <= skipDays() * DAY ? s0 : ''; };
   const doneToday = u => !isRef(u) && visitedSince(K(hid, u), since); // 緑のチェックが付く部屋
   // 今日わたされた範囲が、この建物の一部の部屋だけのとき：自分の部屋だけを順に回る（ほかの部屋は薄く。押せば入力はできる）
   const mine = (() => {
@@ -7784,9 +7794,10 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     const chip = u => {
       // 色と字は、見出しと同じ「今の巡回（受け取ってから）」の結果で出す。前の巡回の結果は出さない（総点検 L5・2026.13.105）
       // 今回の巡回で会えた部屋は、あとから留守の記録が付いても「会」（地図の印 pinState と同じ「いつから」で決める。
-      // 受け取っていない区域・留守宅カードの段階は periodStart（返却・回り終えた日から）・2026.13.150）
-      const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !inRound || visitedSince(K(hid, u), since) ? (s0 === 'away' && metFrom(K(hid, u), inRound ? since : periodStart(h)) ? 'met' : s0) : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u), g = UST_GLYPH[s];
-      return `<button class="uchip st-${s}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}</button>`;
+      // 受け取っていない区域・留守宅カードの段階は periodStart（返却・回り終えた日から）・2026.13.150）。自分の区域の留守宅カードで回るときも periodStart（roundOnly）
+      const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !roundOnly || visitedSince(K(hid, u), since) ? (s0 === 'away' && metFrom(K(hid, u), roundOnly ? since : periodStart(h)) ? 'met' : s0) : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u),
+        pv = s === 'new' ? prevRes(K(hid, u), s0) : '', g = UST_GLYPH[s] || UST_GLYPH[pv];
+      return `<button class="uchip st-${s}${pv ? ' pv pv-' + pv : ''}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : pv ? '（受け取る前 ' + UST_NAME[pv] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}</button>`;
     };
     // 部屋のない階（1階が駐車場など）も「部屋なし」として出す。建物の編集と同じく、部屋が3階までにあれば1階から（2026.13.202）
     const groups = seqFloorGroups(h);
@@ -7804,7 +7815,8 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       const u = h.units[idx], k = K(hid, u), last = visitsOf(k)[0];
       const uk2 = dispUnitKind(h, u);
       b += `<p class="seqroom"><b>${esc(uName(h, u))}</b>${/\d$/.test(uName(h, u)) ? '号室' : ''}${uk2 !== 'home' ? ` <span class="kindtag">${kindBadge(uk2, K(hid, u))}${kindName(uk2)}</span>` : ''} <span class="muted">（${idx + 1} / ${n}）</span></p>`;
-      b += `<p class="muted">${last ? `前回：${fmtWhenV(last)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる部屋'}</p>`;
+      const pvNow = roundOnly && last && !visitedSince(k, since) && prevRes(k, statusOf(k));
+      b += `<p class="muted">${last ? `前回：${fmtWhenV(last)}　${RESULT_LABEL[last.result]}${pvNow ? '<span class="pvtag">受け取る前</span>' : ''}` : 'はじめて訪ねる部屋'}</p>`;
       if (window.fixLineHtml) b += window.fixLineHtml(k); // 今日つけた記録を直す（naoshi.js。不具合C：2026-11-04まで、この画面には出ていなかった）
       b += recentOtherHtml(k);
       if (dncSkip(k)) b += skipNoteHtml('部屋', false).replace('ほかは訪ねられます。', '次の部屋へ進んでください。');
