@@ -389,9 +389,14 @@
   const leftOf = t => { try { const r = roundInfo(t.id, true); return r ? r.c.todo : null; } catch (e) { return null; } };
   const _renderHome = window.renderHome;
   window.renderHome = function () {
-    const out = _renderHome.apply(this, arguments);
-    try { if (simple()) simpleHome(); } catch (e) { console.error(e); }
-    return out;
+    // 描き直すあいだ、ホームの中身の高さを保つ（元の描き直しで上の中身が一度消え、iPhone では画面が上にもどってしまうため・2026-12-19）
+    const hc = simple() ? document.getElementById('homeCal') : null, keep = hc && hc.style.minHeight;
+    if (hc && !keep) hc.style.minHeight = hc.offsetHeight + 'px';
+    try { return _renderHome.apply(this, arguments); }
+    finally {
+      try { if (simple()) simpleHome(); } catch (e) { console.error(e); }
+      if (hc && !keep) hc.style.minHeight = '';
+    }
   };
   function simpleHome() {
     const view = document.getElementById('view-home'), cal = document.getElementById('homeCal');

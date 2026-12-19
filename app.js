@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.222';
+var APP_JS_VER = '2026.13.223';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.223', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-19 R A さんの声）
+    ['予', 'ホームのカレンダーで月を変えたとき（左右にはらう・‹ ›・今日）や、奉仕時間を保存したときに、画面が上にもどってしまうことがあったのを直しました。'],
+  ] },
   { v: '2026.13.222', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-19）
     ['集', '区域を受け取った人の集合住宅の画面で、受け取る前の結果（会えた・留守）も部屋のボタンに出すようにしました。係の設定「最近会えた家」の日数の中の結果を、点線のわくに「会」「留」の字で出します。受け取ってから記録した部屋は、今までどおり色と緑のチェックです。'],
     ['集', '自分の区域の留守宅カードで回るときは、受け取る前の結果も、ふつうの色で出します。']
@@ -15588,6 +15591,21 @@ function openEventActions(id) {
 /* カレンダーの指の動き：日の長押し（0.5秒）で、その日に予定を入れる画面。左右にはらうと月を変える（左へ＝次の月）。
    指が動いたら長押しはやめる。たてに動いたときは、ふつうのスクロール */
 let calLpAt = 0;
+/* 月を変えるとき（はらう・‹ ›・今日）：画面の位置を動かさない。カレンダーの上のはしを、変える前と同じ高さに保つ。
+   描き直すあいだに中身が一瞬短くなり（かんたんモードは上の中身を入れ直す）、画面が上にもどってしまうのを防ぐ（R A さんの声・2026-12-19） */
+function calKeepPos(fn) {
+  const v = $('#view-home'), hc = $('#homeCal'), g0 = $('#homeCal .kc');
+  const top = g0 ? g0.getBoundingClientRect().top : null;
+  if (hc) hc.style.minHeight = hc.offsetHeight + 'px'; // 描き直すあいだ、高さを保つ
+  fn();
+  const fix = () => {
+    const g = $('#homeCal .kc'); if (top == null || !g) return;
+    const d = g.getBoundingClientRect().top - top; if (Math.abs(d) < 1) return;
+    if (v && v.scrollHeight > v.clientHeight) v.scrollTop += d; else window.scrollBy(0, d);
+  };
+  fix();
+  requestAnimationFrame(() => { if (hc) hc.style.minHeight = ''; fix(); });
+}
 function bindCalLongPress() {
   const home = $('#view-home'); if (!home) return;
   let t = 0, cell = null, x0 = 0, y0 = 0, grid = false, fired = false, eatT = 0;
@@ -15617,7 +15635,7 @@ function bindCalLongPress() {
     if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     calLpAt = Date.now(); // はらったあとの「押した」は、日をえらばない
     const b = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    calLeave(''); calMonth = new Date(b.getFullYear(), b.getMonth() + (dx < 0 ? 1 : -1), 1); renderHome();
+    calLeave(''); calMonth = new Date(b.getFullYear(), b.getMonth() + (dx < 0 ? 1 : -1), 1); calKeepPos(renderHome);
   });
   home.addEventListener('pointercancel', () => { stopLp(); grid = false; });
   home.addEventListener('contextmenu', e => { if (e.target.closest('.kc-d')) e.preventDefault(); });
@@ -16057,8 +16075,8 @@ function bindHome() {
     else if (q('#goalEdit')) openGoalPlan();
     else if (q('#goalReport')) openReportSheet(reportYmNow(), { pick: true });
     else if (q('#monthHist')) openMonthHist();
-    else if ((x = q('[data-cm]'))) { const b = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1); calLeave(''); calMonth = new Date(b.getFullYear(), b.getMonth() + Number(x.dataset.cm), 1); renderHome(); }
-    else if (q('[data-cmtoday]')) { calLeave(ymd(new Date())); calMonth = null; calSel = null; renderHome(); }
+    else if ((x = q('[data-cm]'))) { const b = calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1); calLeave(''); calMonth = new Date(b.getFullYear(), b.getMonth() + Number(x.dataset.cm), 1); calKeepPos(renderHome); }
+    else if (q('[data-cmtoday]')) { calLeave(ymd(new Date())); calMonth = null; calSel = null; calKeepPos(renderHome); }
     else if ((x = q('[data-day]'))) { if (Date.now() - calLpAt < 700) return; selectDay(x.dataset.day); } // 長押しのあとの「押した」は、えらび直さない
     else if ((x = q('[data-evopen]'))) openEventActions(x.dataset.evopen);
     else if ((x = q('#kcAdd'))) openAddFor(x.dataset.addday);
