@@ -197,4 +197,18 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "区域ごとに止めるときは、状況の「留守宅の状況」の「区域ごと」の表の「おすすめ」の欄で「止める」を押します（苦情のあった地域など）。止めた区域は、「出す」を押すまで、次の巡回でも止まったままです。": "Para detener un territorio, pulse «Detener» en la columna «Recomendadas» de la tabla «Por territorio» en «Situación de ausentes» (por ejemplo, zonas con quejas). Un territorio detenido sigue detenido en la siguiente vuelta hasta que pulse «Mostrar».",
 "おすすめの家を「地図で見る」とき、2つの区域にまたがっていても、両方の区域の家の印が出るようにしました（前は、番号の小さい区域の家しか出ず、もう1つの区域の家や仮の家が地図に見つかりませんでした）。": "Al usar «Ver en el mapa» en una recomendación que abarca dos territorios, ahora salen las marcas de las casas de los dos (antes solo salían las del territorio de número menor, y no se encontraban en el mapa las casas ni las casas provisionales del otro territorio).",
 "1つのおすすめには、近い家どうし（はじめは500m以内）だけをまとめるようにしました。離れた区域の家がいっしょに出なくなります。そのぶん、軒数の少ないおすすめが出ることがあります。": "Ahora una recomendación solo junta casas cercanas entre sí (al principio, a menos de 500 m). Ya no salen juntas casas de territorios alejados. Por eso, a veces una recomendación tiene menos casas.",
+/* 1日だけ貸す区域・並べ方「エレベーターありが先」（2026-12-19） */
+"1日だけ": "Solo 1 día",
+"受取可（1日だけ）": "Disponible (solo 1 día)",
+"貸出中（1日だけ）": "Asignado (solo 1 día)",
+"1日だけ貸し出す（翌朝に自動で返却）": "Prestar solo 1 día (se devuelve sola a la mañana siguiente)",
+"区域{0}を、1日だけ貸し出す区域にしました": "El territorio {0} ahora se presta solo por 1 día",
+"だれでも受け取れます。受け取った次の朝4時を過ぎると、自動で返却されます（回った割合に合わせて、途中の返却・留守宅カード・回り終えたのどれかになります）。": "Cualquiera puede recibirlo. Después de las 4 de la mañana siguiente se devuelve automáticamente (según lo trabajado: devolución parcial, tarjeta de ausentes o terminado).",
+"今持っている人のカードは、返されてから「1日だけ」になります。": "La tarjeta de quien lo tiene ahora pasa a «solo 1 día» cuando la devuelva.",
+"1日だけのカードです。{0}の朝に、自動で返却されます。回りきれなかった家は、次の人が続きから回れます。": "Es una tarjeta de solo 1 día. Se devolverá automáticamente la mañana del {0}. Las casas que no alcance a visitar las podrá continuar la siguiente persona.",
+"{0}の朝に、自動で返却されます": "Se devolverá automáticamente la mañana del {0}",
+"{0}の朝（自動で返却）": "{0} por la mañana (devolución automática)",
+"エレベーターありが先": "Primero con ascensor",
+"並べ方：エレベーターありが先": "Orden: primero con ascensor",
+"集合住宅が多く、エレベーターのある区域を先に、その次に集合住宅の多い区域を出します。階段がつらい方や、雨の日に。": "Muestra primero los territorios con muchos apartamentos y ascensor, y luego los que tienen muchos apartamentos. Útil si le cuestan las escaleras o cuando llueve.",
 });

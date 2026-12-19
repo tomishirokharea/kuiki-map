@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.222';
+var APP_JS_VER = '2026.13.223';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3188,6 +3188,11 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.223', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-19）
+    ['区', '区域係が区域ごとの「この区域の貸し出し」で「1日だけ貸し出す」をえらべるようにしました。だれでも受け取れて、受け取った次の朝4時を過ぎると自動で返却されます（回った割合に合わせて、途中の返却・留守宅カード・回り終えたのどれか）。回りきれなかった家は、次の人が続きから回れます。'],
+    ['区', '1日だけの区域は、受け取る前の確かめと、区域をもらう一覧・自分のカードに「1日だけ」と出ます。'],
+    ['並', '「区域をもらう」の並べ方に「エレベーターありが先」を足しました。集合住宅が多くエレベーターのある区域を先に出します。']
+  ] },
   { v: '2026.13.222', items: [ // 起動時のお知らせには出さない（不具合の直し・2026-12-19）
     ['集', '区域を受け取った人の集合住宅の画面で、受け取る前の結果（会えた・留守）も部屋のボタンに出すようにしました。係の設定「最近会えた家」の日数の中の結果を、点線のわくに「会」「留」の字で出します。受け取ってから記録した部屋は、今までどおり色と緑のチェックです。'],
     ['集', '自分の区域の留守宅カードで回るときは、受け取る前の結果も、ふつうの色で出します。']
@@ -9600,7 +9605,7 @@ function cardHtml(t, own, helper) {
   const hs = helpersOf(t), groupOk = D().settings.groupOn !== 0;
   const due = dueOf(t), over = due && Date.parse(due) < Date.now();
   const lead = !own && helper && isLead(t), ld = leadOf(t); // lead＝自分が今日の司会。ld＝今日の司会（だれか）
-  const who = own ? `受け取ってから ${daysSince(t.lentAt)}日・<span class="${over ? 'tag-warn' : ''}">返却の目安 ${due ? fmtDay(due) : 'なし'}${over ? '（過ぎています）' : ''}</span>${t.firstDoneAt ? '・留守宅を回る段階' : ''}${isSpecial(t) ? `<span class="spbadge">${esc(specialKindsText(t))}</span>${evTag(t)}` : ''}`
+  const who = own ? `${dayLent(t) ? `<span class="daytag">1日だけ</span>${dayBackTxt(t)}` : `受け取ってから ${daysSince(t.lentAt)}日・<span class="${over ? 'tag-warn' : ''}">返却の目安 ${due ? fmtDay(due) : 'なし'}${over ? '（過ぎています）' : ''}</span>`}${t.firstDoneAt ? '・留守宅を回る段階' : ''}${isSpecial(t) ? `<span class="spbadge">${esc(specialKindsText(t))}</span>${evTag(t)}` : ''}`
     : lead ? `<span class="leadtag">今日の司会</span>担当：${esc(uname(t.holder))}さん（今日まで）`
     : helper ? `${esc(uname(t.holder))}さんの区域を、一緒に回ります（今日まで）`
     : (holder ? `担当：${esc(holder.name)}さん` : '担当者なし');
@@ -9806,7 +9811,18 @@ const pendingOf = forGroup => myPendings().filter(r => !!r.forGroup === !!forGro
 const canAsk = forGroup => pendingOf(forGroup).length < reqLimit(forGroup);
 /* 自由に受け取ってよい区域：係のチェック、または「返却から○日たった区域」（日数は係が決める） */
 /* 区域ごとの貸し出し：auto＝きまりのとおり、open＝貸出可能（いつでも受け取れる）、stop＝貸出中止 */
-const lendMode = t => (t && (t.lend === 'open' || t.lend === 'stop' || t.lend === 'auto') ? t.lend : (t && t.free ? 'open' : 'auto'));
+const lendMode = t => (t && (t.lend === 'open' || t.lend === 'stop' || t.lend === 'auto' || t.lend === 'day') ? t.lend : (t && t.free ? 'open' : 'auto'));
+/* 1日だけ貸す区域（lend＝day・2026-12-19）：だれでも受け取れて、受け取った次の朝4時を過ぎるとサーバーが自動で返す（auto の gas/ichinichi.gs）。
+   t.dayFrom＝係が「1日だけ」にした日時。それより前から持っている人のカードは返さない（取り上げない） */
+const dayLent = t => !!(t && t.holder && t.lentAt && lendMode(t) === 'day' && t.dayFrom && String(t.lentAt) >= String(t.dayFrom) && !paperHandOf(t));
+/* 受け取った日時のあとの、最初の朝4時（日本時間）。サーバーの dayCutMs_ と同じ区切り */
+function dayBackAt(lentAt) {
+  const n = Date.parse(lentAt), j = new Date(n + 9 * 3600000);
+  let c = Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate(), 4, 0, 0) - 9 * 3600000;
+  if (c <= n) c += DAY;
+  return new Date(c).toISOString();
+}
+const dayBackTxt = t => `${fmtDay(dayBackAt(t.lentAt))}の朝に、自動で返却されます`; // 朝4時を過ぎると、サーバーが1時間以内に返す
 /* 自動で受け取り可：区域係が「自動受け取り」を使うとき、正式に返却されてから決めた日数がたった区域と、まだ一度も回ったことのない区域 */
 function autoFreeOf(t) {
   if (!t || Number(D().settings.autoFree) !== 1 || t.awayPoolAt || t.paperLentAt) return false;
@@ -9853,15 +9869,16 @@ function isFree(t) {
   if (!t || isLent(t)) return false;
   const m = lendMode(t);
   if (m === 'stop') return false;
-  if (m === 'open') return true;
+  if (m === 'open' || m === 'day') return true;
   return autoFreeOf(t);
 }
 const lendTag = t => {
-  if (t && t.holder) return '<span class="lendtag lent">貸出中</span>';
+  if (t && t.holder) return `<span class="lendtag lent">貸出中${dayLent(t) ? '（1日だけ）' : ''}</span>`;
   if (paperLent(t)) return '<span class="lendtag lent">貸出中（紙の記録）</span>';
   const m = lendMode(t);
   if (m === 'stop') return '<span class="lendtag stop">貸出中止</span>';
   if (m === 'open') return '<span class="lendtag open">受取可（係）</span>';
+  if (m === 'day') return '<span class="lendtag open">受取可（1日だけ）</span>';
   return autoFreeOf(t) ? '<span class="lendtag auto">受取可（自動）</span>' : '<span class="lendtag adm">係が貸し出す</span>';
 };
 /* 1人が持てる区域カードの枚数（区域係が決める）。グループ奉仕の区域と個人の区域を、別々に数える。申し込み中もふくむ */
@@ -10089,7 +10106,9 @@ async function takeTerr(id) {
   const t = terrById(id);
   if (!t || t.holder) { toast('この区域はすでに貸し出されています'); return false; }
   if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return false; }
-  if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`, { guard: true })) return 'cancel'; // 受け取ったか（true）・やめた（'cancel'）・受け取れない（false）を返す（地図で見る nozoku が使う）
+  // 1日だけの区域は、翌朝に自動で返ることを受け取る前に知らせる（2026-12-19）
+  const dayNote = lendMode(t) === 'day' ? `1日だけのカードです。${fmtDay(dayBackAt(new Date().toISOString()))}の朝に、自動で返却されます。回りきれなかった家は、次の人が続きから回れます。` : '';
+  if (!await ask(`区域${t.no}を受け取ります。${dayNote}よろしいですか？`, { guard: true })) return 'cancel'; // 受け取ったか（true）・やめた（'cancel'）・受け取れない（false）を返す（地図で見る nozoku が使う）
   closeSheet();
   commit(`区域${t.no}を受け取りました`, () => {
     const now = new Date().toISOString();
@@ -10272,7 +10291,7 @@ function renderInbox() {
 function returnFreeText(t) {
   const m = lendMode(t);
   if (m === 'stop') return 'この区域は貸出中止なので、区域係が次の人を決めます。';
-  if (m === 'open' || Number(D().settings.autoFree) === 1) return '区域はすぐに、ほかの人が受け取れるようになります。次の人は、続きから回れます。';
+  if (m === 'open' || m === 'day' || Number(D().settings.autoFree) === 1) return '区域はすぐに、ほかの人が受け取れるようになります。次の人は、続きから回れます。';
   return '区域係が、次に回る人に貸し出します。';
 }
 function openReturnSheet(tid) {
@@ -11413,8 +11432,8 @@ const lendDays = () => Number(D().settings.lendDays) || 120;
 const awayRetPct = () => (D().settings.awayRetPct == null ? 70 : Number(D().settings.awayRetPct));
 /* 返却の目安のない区域：全体の集まりで使う区域・紙の区域カード（S-13）で渡した区域。持ち続ける決まり・紙で割り当てた日から数えるため（M7・2026.13.105） */
 const dueExempt = t => isAllUse(t) || paperHandOf(t);
-const dueOf = t => (t && t.lentAt && !dueExempt(t) ? new Date(Date.parse(t.lentAt) + lendDays() * DAY).toISOString() : '');
-const dueTxt = t => (dueOf(t) ? fmtDay(dueOf(t)) : 'なし'); // 区域カードなどに出す「返却の目安」
+const dueOf = t => (t && t.lentAt && dayLent(t) ? dayBackAt(t.lentAt) : t && t.lentAt && !dueExempt(t) ? new Date(Date.parse(t.lentAt) + lendDays() * DAY).toISOString() : ''); // 1日だけの区域は、自動で返る朝
+const dueTxt = t => (dueOf(t) ? fmtDay(dueOf(t)) + (dayLent(t) ? 'の朝（自動で返却）' : '') : 'なし'); // 区域カードなどに出す「返却の目安」
 /* 返却の目安を過ぎた貸出か。係の画面の「状況」・内訳・「今日」・申し込みの一覧で、同じ数え方にそろえる（区域カードの「返却の目安」の日付と同じ） */
 /* 紙の記録（S-13）で貸出中の区域が、返却の目安（日数）を過ぎたか。カルテの帯と同じ */
 /* 紙の記録で渡した日（YYYY-MM-DD）から何日たったか。紙の貸出の日数は、ここ1か所で数える（日付だけの文字列は、その日の0時（端末の時刻）から） */

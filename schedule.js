@@ -198,6 +198,7 @@
   /* 貸出中の区域の進み具合（返却の目安に対して） */
   function paceOf(t) {
     if (!t.holder || !t.lentAt || !dueOf(t)) return null; // 返却の目安のない区域（全体の集まり・紙で渡した区域）は見ない（M7）
+    if (typeof dayLent === 'function' && dayLent(t)) return null; // 1日だけの区域は、翌朝に自動で返るので見ない（2026-12-19）
     const r = roundInfo(t.id, true);
     if (!r) return null;
     const el = daysSince(t.lentAt) / lendDays();
@@ -637,7 +638,7 @@
 
   /* ---------- 「区域をもらう」一覧：おすすめ順を加える ---------- */
   reqSort = 'reco';
-  const SORT_NAME = { reco: 'おすすめ順', near: '近い順', long: '返却から長い順', young: '若い世代が多い順', many: '家が多い順' };
+  const SORT_NAME = { reco: 'おすすめ順', ev: 'エレベーターありが先', near: '近い順', long: '返却から長い順', young: '若い世代が多い順', many: '家が多い順' };
   const KTYPE = { kids: '子育て世代が多い', work: '若い世代が多い' }; // 簡単モードの目印（地域のようすから。押すとくわしい説明）
   const cssK = document.createElement('style');
   cssK.textContent = `.pick.kpick{display:block;padding:14px 0 10px}
@@ -687,6 +688,7 @@ button.ktag{cursor:pointer}
   };
   function reqTags(x, rainHit, back) {
     const t = x.t, out = [];
+    if (lendMode(t) === 'day') out.push('<span class="ktag">1日だけ</span>'); // 翌朝に自動で返却される区域（2026-12-19）
     const ev = typeof evSummary === 'function' ? evSummary(t) : '';
     if (ev) out.push(`<span class="ktag">${esc(ev)}</span>`);
     else if (rainHit && aptCardRank(t) < 2) out.push(`<span class="ktag">${aptCardRank(t) === 0 ? '集合住宅・エレベーターあり' : '集合住宅が多い'}</span>`);
@@ -714,7 +716,8 @@ button.ktag{cursor:pointer}
     const near = (a, b) => (a.dist == null ? Infinity : a.dist) - (b.dist == null ? Infinity : b.dist);
     // グループの中心からの距離は、並べ方にだけ使い、数字は出さない（係の配慮で置いた点なので、監督・司会者の画面には見せない）
     const showDist = x => x.dist != null && !GRP;
-    const SORTS = { reco: (a, b) => a.sx.order - b.sx.order, near, long: byLongest, many: (a, b) => b.n - a.n,
+    // エレベーターありが先（2026-12-19）：集合住宅が多くエレベーターのある区域 → 集合住宅が多い区域 → そのほか。それぞれの中はおすすめ順
+    const SORTS = { reco: (a, b) => a.sx.order - b.sx.order, ev: (a, b) => (aptCardRank(a.t) - aptCardRank(b.t)) || (a.sx.order - b.sx.order), near, long: byLongest, many: (a, b) => b.n - a.n,
       young: (a, b) => ((b.yg.pct == null ? -1 : b.yg.pct) - (a.yg.pct == null ? -1 : a.yg.pct)) || byLongest(a, b) };
     list.sort(SORTS[reqSort] || SORTS.reco);
     // 雨の日は、おすすめ順のときだけ集合住宅のカードを先に（エレベーターありが先）。並びはそれぞれの中でおすすめ順のまま
@@ -736,7 +739,7 @@ button.ktag{cursor:pointer}
           ${window.nozoku ? `<button class="btn small" data-peek="${esc(t.id)}" aria-label="区域${esc(t.no)}の場所を地図で見る">地図</button>` : ''}</div>`; };
     const rowHtml = x => { const t = x.t; return SIMPLE ? kRow(x) : `<article class="pick">
         <span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
-        <div><b>${esc(t.name)}</b>${typeof evTag === 'function' ? evTag(t) : ''}
+        <div><b>${esc(t.name)}</b>${typeof evTag === 'function' ? evTag(t) : ''}${lendMode(t) === 'day' ? '<span class="daytag" style="margin-left:6px">1日だけ</span>' : ''}${reqSort === 'ev' && !(typeof evSummary === 'function' && evSummary(t)) && aptCardRank(t) < 2 ? `<span class="evtag">${aptCardRank(t) === 0 ? '集合住宅・エレベーターあり' : '集合住宅が多い'}</span>` : ''}
           ${infoHtml(x)}${askWhy(x)}</div>
         ${btnsHtml(x)}
       </article>`; };
@@ -744,7 +747,7 @@ button.ktag{cursor:pointer}
     const kRow = x => `<article class="pick kpick">
         <div class="kp-head"><b>${reqName(x.t)}</b><span class="kp-n">${x.n}軒</span></div>
         <p class="kp-st">${reqState(x)}${showDist(x) ? `<span class="kp-dist">ここから約${fmtDist(x.dist)}</span>` : ''}</p>
-        ${reqTags(x, rainHit, 'req')}${askWhy(x)}
+        ${reqTags(x, rainHit || reqSort === 'ev', 'req')}${askWhy(x)}
         ${btnsHtml(x)}
         <details class="kp-more"><summary>くわしく</summary>${infoHtml(x)}</details>
       </article>`;
@@ -763,6 +766,7 @@ button.ktag{cursor:pointer}
     // 並べ方の説明は、ボタンにカーソルを置いたときだけ、ふわっと出す（パソコン。スマホでは出さない。sortTip）
     const TIPS = {
       reco: `期限の近さ（いちばん重く見ます）・若い世代の多さ・前回会えなかった家の多さ${GRP ? `・${esc(GRP)}グループの中心からの近さ` : ''}から並べます。期限まで${PIN_DAYS}日を切った区域（急ぎ）をいちばん上に、その次に、今月中に回りはじめないと年1回の期限に間に合わない区域（今月中）を出します。雨の日は、集合住宅の多い区域を、急ぎ・今月中よりも上に出します。`,
+      ev: '集合住宅が多く、エレベーターのある区域を先に、その次に集合住宅の多い区域を出します。階段がつらい方や、雨の日に。',
       near: GRP ? `${esc(GRP)}グループの中心（区域係が地図に置いた、グループの人がだいたい住んでいるあたり）から近い順です。` : '今いる場所から近い順です。',
       long: '前回返却した日が古い区域から並べます。',
       young: AGE_ON && ageMap() ? '市の年齢データ（字ごとの20〜49歳の割合）から出しています。字が決まっていない区域は、並べる順の後ろになります。' : '市の年齢データが入っていないので、この並べ方は使えません（区域係が年齢データを取り込むと使えます）。',
@@ -771,6 +775,7 @@ button.ktag{cursor:pointer}
     const chipHtml = (k, label) => `<button type="button" class="chip" data-rsort="${k}" aria-pressed="${reqSort === k}">${label}<span class="ctip" hidden>${TIPS[k]}</span></button>`;
     const sortChips = `<div class="sortchips" role="group" aria-label="並べ方">
         ${chipHtml('reco', 'おすすめ順')}
+        ${chipHtml('ev', 'エレベーターありが先')}
         ${chipHtml('near', '近い順')}
         ${chipHtml('long', '返却から長い順')}
         ${chipHtml('young', '若い世代が多い順')}
@@ -2638,7 +2643,9 @@ body.duemode .terr-label:not(.duelab){display:none}
       <label>この区域の貸し出し <select data-klend aria-label="この区域の貸し出し">
         <option value="auto"${lm === 'auto' ? ' selected' : ''}>区域の決まりのとおり</option>
         <option value="open"${lm === 'open' ? ' selected' : ''}>貸出可能にする</option>
+        <option value="day"${lm === 'day' ? ' selected' : ''}>1日だけ貸し出す（翌朝に自動で返却）</option>
         <option value="stop"${lm === 'stop' ? ' selected' : ''}>貸出中止にする</option></select></label>
+      ${lm === 'day' ? `<p class="hint">だれでも受け取れます。受け取った次の朝4時を過ぎると、自動で返却されます（回った割合に合わせて、途中の返却・留守宅カード・回り終えたのどれかになります）。${t.holder && !dayLent(t) ? '<br>今持っている人のカードは、返されてから「1日だけ」になります。' : ''}</p>` : ''}
       <div class="krow"><button type="button" class="btn" data-kredraw>線を直す</button><button type="button" class="btn" data-krename>番号・名前</button>
         ${AGE_ON ? '<button type="button" class="btn" data-kaza>字を直す</button>' : ''}${isSpecial(t) ? '<button type="button" class="btn" data-kspec>条件を変える</button>' : ''}</div>
       <details><summary>区域を削除する</summary><p class="hint">家を残すか、まとめて消すかを、次の画面でえらびます。</p><button type="button" class="btn danger block" data-kdel>この区域を削除する</button></details>
@@ -2660,7 +2667,9 @@ body.duemode .terr-label:not(.duelab){display:none}
     on('[data-kgrp]', 'onchange', e => setTerrUse(t, e.target.value));
     on('[data-klend]', 'onchange', e => {
       const v = e.target.value;
-      commit(v === 'stop' ? `区域${t.no}を貸出中止にしました` : v === 'open' ? `区域${t.no}を貸出可能にしました` : `区域${t.no}は、区域の決まりのとおりに貸し出します`, () => { t.lend = v; delete t.free; });
+      // 1日だけ（2026-12-19）：dayFrom＝1日だけにした日時。これより前から持っている人のカードは、自動で返さない（取り上げない）
+      commit(v === 'stop' ? `区域${t.no}を貸出中止にしました` : v === 'open' ? `区域${t.no}を貸出可能にしました` : v === 'day' ? `区域${t.no}を、1日だけ貸し出す区域にしました` : `区域${t.no}は、区域の決まりのとおりに貸し出します`,
+        () => { t.lend = v; delete t.free; if (v === 'day') t.dayFrom = new Date().toISOString(); else delete t.dayFrom; });
       sheetKeep = true; openKarte(t.id);
     });
     on('[data-kpoolfin]', 'onclick', async () => {
