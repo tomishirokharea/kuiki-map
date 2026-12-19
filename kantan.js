@@ -191,7 +191,8 @@
     const due = dueOf(t), over = own && due && Date.parse(due) < Date.now();
     const lead = !own && typeof isLead === 'function' && isLead(t), ld = own && typeof leadOf === 'function' ? leadOf(t) : null; // 今日の司会（2026-10-24）
     const sub = (t.group ? `<span class="gbadge">${esc(useName(t))}の区域</span> ` : '') +
-      (own ? (over ? '<span class="tag-warn">返す日を過ぎています</span>' : (due ? `返す目安：${fmtDay(due)}` : ''))
+      (own ? (typeof dayLent === 'function' && dayLent(t) ? `<span class="daytag">1日だけ</span>${dayBackTxt(t)}` // 1日だけの区域（2026-12-19）
+          : over ? '<span class="tag-warn">返す日を過ぎています</span>' : (due ? `返す目安：${fmtDay(due)}` : ''))
         : lead ? `<span class="leadtag">今日の司会</span>担当：${esc(uname(t.holder))}さん`
         : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
@@ -420,7 +421,8 @@
       const left = leftOf(t), nm = nameOf(t);
       return `<article class="khcard"><div class="khrow"><span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}">${esc(t.no)}</span>
           <div><b>区域${esc(t.no)}</b>${nm ? `<span class="kp-nm">${esc(nm)}</span>` : ''}
-            ${left != null ? `<p class="kleft">あと <b>${left}</b> 軒</p>` : ''}</div></div>
+            ${left != null ? `<p class="kleft">あと <b>${left}</b> 軒</p>` : ''}
+            ${typeof dayLent === 'function' && dayLent(t) ? `<p class="muted"><span class="daytag">1日だけ</span>${dayBackTxt(t)}</p>` : ''}</div></div>
           <button type="button" class="btn primary block" data-openterr="${esc(t.id)}">地図をひらく</button></article>`;
     }).join('') + (mine.length > 3 ? `<p class="muted">ほかに区域カードが${mine.length - 3}枚あります。「区域カード」の画面で見られます。</p>` : '')
       : '<p class="muted">持っている区域カードはありません。</p>';
