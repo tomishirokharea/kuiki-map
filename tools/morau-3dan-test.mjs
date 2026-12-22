@@ -1,6 +1,7 @@
 // 使い方：サイトを http://localhost:8765 で開いた状態で  node tools/morau-3dan-test.mjs [ポート]
 // 2026.13.187：「区域をもらう」のおすすめ順を3段に（急ぎ→今月中→そのほか）。今月中は係の画面の「今月中に出したい区域」と同じ区域（R A さん・2026-12-04）。
 // 今日の対応の申し込みに貸し出す区域の候補も、同じ順に並べ、「急ぎ・」「今月中・」を書き添える。
+// 2026.13.229：受け取る人の札は「区域係のおすすめ」1つ（急ぎ・今月中は係の中の言葉・R A さん 2026-12-22）。並ぶ順番は同じ。係の画面の候補の「急ぎ・」「今月中・」はそのまま。
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
 const cfg = lang => `window.KUIKI_CONFIG={apiUrl:'',lang:'${lang}',homeView:[26.18,127.68],homeZoom:16,ageData:true};`;
@@ -73,26 +74,24 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   ok(o[0] === 'A' && o[1] === 'B2' && o[2] === 'B1', `${tag}：おすすめ順は 急ぎA → 今月中B2 → 今月中B1`, o);
   ok(['N', 'S', 'F', 'C'].every(k => o.indexOf(k) > o.indexOf('B1')), `${tag}：記録なし・特別区域・入力ミスの日付・期限に余裕のある区域は、今月中より下`, o);
   const tagOf = id => { const r = rs.find(x => x.id === id); return r ? r.txt : ''; };
-  ok(/急ぎ/.test(tagOf('A')) && !/今月中/.test(tagOf('A')), `${tag}：A に「急ぎ」`, tagOf('A'));
-  ok(/今月中/.test(tagOf('B1')) && /今月中/.test(tagOf('B2')), `${tag}：B1・B2 に「今月中」`, [tagOf('B1'), tagOf('B2')]);
-  // 札の場所：かんたんは見出しの下の札（.ktag.kmon）、くわしいは期限の行（.duepin.dmon）。かんたんの「くわしく」の中の行だけで OK にしない（監査 L-3）
-  const where = await pg.evaluate(simple => ['B1', 'B2'].map(id => { const a = [...document.querySelectorAll('#sheet article.pick')].find(x => x.querySelector(`[data-peek="${id}"]`)); return !!a && !!a.querySelector(simple ? '.ktags .ktag.kmon' : '.duepin.dmon'); }), simple);
-  ok(where.every(Boolean), `${tag}：今月中の札が${simple ? '見出しの下' : '期限の行'}に出る`, where);
-  // 今月中の区域は「余裕あり」と出さない・意味の1行（監査 L-1・L-2）
-  ok(!/余裕あり/.test(tagOf('B1')) && /今月中に回りはじめると、年1回の期限に間に合います/.test(tagOf('B1')), `${tag}：今月中の区域に「余裕あり」を出さず、意味の1行を出す`, tagOf('B1'));
-  ok(['C', 'N', 'S', 'F', 'P'].every(k => !/今月中|急ぎ/.test(tagOf(k))), `${tag}：ほかの区域に札なし（留守宅カード中の P・入力ミスの F も）`, ['C', 'N', 'S', 'F', 'P'].map(tagOf));
-  // 札は色だけでなく形でも見分ける（急ぎ＝塗り・今月中＝白地にふち）
-  const look = await pg.evaluate(() => {
-    const m = document.querySelector('#sheet .kmon, #sheet .dmon'), u = document.querySelector('#sheet .kurg, #sheet .duepin:not(.dmon)');
-    const st = e => e ? { bg: getComputedStyle(e).backgroundColor, sh: getComputedStyle(e).boxShadow } : null;
-    return { m: st(m), u: st(u) };
-  });
-  ok(look.m && look.u && look.m.bg === 'rgb(255, 255, 255)' && /inset/.test(look.m.sh) && look.u.bg !== 'rgb(255, 255, 255)', `${tag}：今月中は白地にふち・急ぎは塗り`, look);
+  ok(['A', 'B1', 'B2'].every(k => /区域係のおすすめ/.test(tagOf(k)) && !/急ぎ|今月中/.test(tagOf(k))), `${tag}：A・B1・B2 に「区域係のおすすめ」（急ぎ・今月中の言葉は出さない）`, ['A', 'B1', 'B2'].map(tagOf));
+  // 札の場所：かんたんは見出しの下の札（.ktag.kreco）、くわしいは期限の行（.focustag）。かんたんの「くわしく」の中の行だけで OK にしない（監査 L-3）
+  const where = await pg.evaluate(simple => ['A', 'B1', 'B2'].map(id => { const a = [...document.querySelectorAll('#sheet article.pick')].find(x => x.querySelector(`[data-peek="${id}"]`)); return !!a && !!a.querySelector(simple ? '.ktags .ktag.kreco' : 'p.muted .focustag'); }), simple);
+  ok(where.every(Boolean), `${tag}：区域係のおすすめの札が${simple ? '見出しの下' : '期限の行'}に出る`, where);
+  // 今月中の区域は「余裕あり」と出さない（監査 L-1）。意味の1行（今月中に回りはじめると…）は出さない（2026.13.229）
+  ok(!/余裕あり/.test(tagOf('B1')) && !/今月中に回りはじめると/.test(tagOf('B1')), `${tag}：今月中の区域に「余裕あり」も今月中の説明も出さない`, tagOf('B1'));
+  ok(['C', 'N', 'S', 'F', 'P'].every(k => !/今月中|急ぎ|区域係のおすすめ/.test(tagOf(k))), `${tag}：ほかの区域に札なし（留守宅カード中の P・入力ミスの F も）`, ['C', 'N', 'S', 'F', 'P'].map(tagOf));
+  // 札は色だけでなく文字で見分ける（区域係のおすすめ：青い地にふち）
+  const look = await pg.evaluate(simple => { const e = document.querySelector(simple ? '#sheet .ktag.kreco' : '#sheet .focustag'); return e ? { bg: getComputedStyle(e).backgroundColor, txt: e.textContent } : null; }, simple);
+  ok(look && look.txt === '区域係のおすすめ' && look.bg !== 'rgb(255, 255, 255)', `${tag}：区域係のおすすめの札の見た目`, look);
+  // 並べ方：「返却から長い順」はない・「EV付集合住宅」（2026.13.229）
+  const chips = await pg.evaluate(() => [...document.querySelectorAll('#sheet [data-rsort]')].map(b => b.dataset.rsort + ':' + b.childNodes[0].textContent.trim()));
+  ok(!chips.some(c => c.startsWith('long:')) && chips.includes('ev:EV付集合住宅') && chips.length === 5, `${tag}：並べ方は5つ（返却から長い順なし・EV付集合住宅）`, chips);
   // 係の画面の「今月中に出したい区域」と、今月中の札の区域が同じ
   // （期限まで60日以内の区域も係の一覧には入るが、区域をもらうでは「急ぎ」の札になる。急ぎと今月中の両方に当たる区域は急ぎ）
   const need = await pg.evaluate(() => { const f = new Set(freeTerrs().map(t => t.id)); return KM.monthStats().need.map(d => d.t.id).filter(id => f.has(id)).sort(); });
-  const tagged = rs.filter(r => /今月中|急ぎ/.test(r.txt)).map(r => r.id).sort();
-  ok(JSON.stringify(need) === JSON.stringify(tagged) && need.join() === 'A,B1,B2', `${tag}：急ぎ・今月中の札の区域＝係の画面の今月中に出したい区域`, { need, tagged });
+  const tagged = rs.filter(r => /区域係のおすすめ/.test(r.txt)).map(r => r.id).sort();
+  ok(JSON.stringify(need) === JSON.stringify(tagged) && need.join() === 'A,B1,B2', `${tag}：区域係のおすすめの札の区域＝係の画面の今月中に出したい区域`, { need, tagged });
   // 以前の「今月中に出したい区域」の式（2026.13.186）と同じ区域・同じ順か
   const same = await pg.evaluate(() => {
     const n = new Date(), endM = ymd(new Date(n.getFullYear(), n.getMonth() + 1, 0));
@@ -114,7 +113,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   ok(/雨のため、集合住宅/.test(rn), `${tag}：雨の案内が出る（集合住宅が実際に上にある）`, rn.match(/雨.{0,30}/));
   ok(!/期限が近い区域は、雨の日も/.test(rn), `${tag}：雨の案内に「期限が近い区域はいちばん上」が出ない`, rn.match(/期限が近い.{0,20}/));
   const rowA = rrRows.find(r => r.id === 'A');
-  ok(!!rowA && /急ぎ/.test(rowA.txt), `${tag}：雨の日も A の行に急ぎの札が付く`, rowA);
+  ok(!!rowA && /区域係のおすすめ/.test(rowA.txt), `${tag}：雨の日も A の行に区域係のおすすめの札が付く`, rowA);
   // 急ぎの区域も集合住宅なら、集合住宅どうしの中では急ぎが先
   await pg.evaluate(() => { const _apt = window.__aptBak; window.aptCardRank = t => (t && (t.id === 'C' || t.id === 'A') ? 0 : _apt(t)); });
   const rr2 = ids(await openReq(pg, false));
@@ -129,7 +128,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   // 並べ方の説明（くわしい表示のチップの中）
   if (!simple) {
     const tip = await pg.evaluate(() => { const e = document.querySelector('#sheet [data-rsort="reco"] .ctip'); return e ? e.textContent : ''; });
-    ok(/今月中に回りはじめないと/.test(tip), `${tag}：おすすめ順の説明に今月中`, tip);
+    ok(/区域係のおすすめ/.test(tip) && !/急ぎ|今月中/.test(tip), `${tag}：おすすめ順の説明は区域係のおすすめ（急ぎ・今月中の言葉なし）`, tip);
   }
   // 入力ミスの日付だけの区域は今月中にしない
   const f = await pg.evaluate(() => KM.monthNeed(KM.dueInfo(terrById('F'))));
@@ -157,6 +156,11 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   // 係の画面の数字（今月中に出したい区域）は今まで通り出る
   const td = await pg.evaluate(() => document.getElementById('adToday') ? document.getElementById('adToday').textContent : '');
   ok(/今月中に出したい区域/.test(td) && /B1/.test(td) && /B2/.test(td), '今日の対応：今月中に出したい区域の行に B1・B2', td.slice(0, 200));
+  // 2026.13.229：急ぎの A も今月中の1行にまとめ、期限の近い順に残りの日数。「期限まで60日以内」の行はない
+  ok(/今月中に出したい区域　3区域/.test(td) && /区域A（あと30日）、区域B1（あと90日）、区域B2（あと100日）/.test(td) && !/日以内の区域/.test(td), '今日の対応：今月中の1行に急ぎもまとめ、期限の近い順にあと○日・60日以内の行なし', td.slice(0, 300));
+  // 返却の目安が短い（10日）と、急ぎの A（あと30日）は monthNeed に入らないことがあるが、今月中の行には必ず出す（監査 M-2）
+  const td30 = await pg.evaluate(async () => { D().settings.lendDays = 10; Store.save(); KM.memoClear(); renderAdmin(); paintToday(); await new Promise(r => setTimeout(r, 300)); const e = document.getElementById('adToday'); const t = e ? e.textContent : ''; D().settings.lendDays = 120; Store.save(); KM.memoClear(); return t; });
+  ok(/区域A（あと30日）/.test(td30), '今日の対応：返却の目安が短くても、急ぎの区域は今月中の行に出る', td30.slice(0, 300));
   ok(!errs.length, '今日の対応：エラーなし', errs);
   await ctx.close();
 }
@@ -183,7 +187,7 @@ for (const simple of [false, true]) {
   await openReq(pg, false);
   await pg.waitForTimeout(400);
   const t = await pg.evaluate(() => document.getElementById('sheet').textContent);
-  ok(!/今月中/.test(t) && /Este mes/.test(t), `スペイン語・${simple ? 'かんたん' : 'くわしい'}：今月中が訳される`, t.slice(0, 300));
+  ok(!/区域係のおすすめ|今月中/.test(t) && /Recomendada por el encargado/.test(t), `スペイン語・${simple ? 'かんたん' : 'くわしい'}：区域係のおすすめが訳される`, t.slice(0, 300));
   if (!simple) {
     const tip = await pg.evaluate(() => { const e = document.querySelector('#sheet [data-rsort="reco"] .ctip'); return e ? e.textContent : ''; });
     ok(!/[ぁ-んァ-ヶ]/.test(tip), 'スペイン語・くわしい：おすすめ順の説明が訳される', tip);

@@ -638,7 +638,7 @@
 
   /* ---------- 「区域をもらう」一覧：おすすめ順を加える ---------- */
   reqSort = 'reco';
-  const SORT_NAME = { reco: 'おすすめ順', ev: 'エレベーターありが先', near: '近い順', long: '返却から長い順', young: '若い世代が多い順', many: '家が多い順' };
+  const SORT_NAME = { reco: 'おすすめ順', ev: 'EV付集合住宅', near: '近い順', young: '若い世代が多い順', many: '家が多い順' }; // 「返却から長い順」はなくした・「エレベーターありが先」は「EV付集合住宅」に（R A さん 2026-12-22）
   const KTYPE = { kids: '子育て世代が多い', work: '若い世代が多い' }; // 簡単モードの目印（地域のようすから。押すとくわしい説明）
   const cssK = document.createElement('style');
   cssK.textContent = `.pick.kpick{display:block;padding:14px 0 10px}
@@ -653,6 +653,7 @@
 button.ktag{cursor:pointer}
 .ktag.kurg{background:#B71C1C;color:#fff}
 .ktag.kmon{background:#fff;color:#7A2E00;box-shadow:inset 0 0 0 2px #7A2E00}
+.ktag.kreco{background:#E8F0FE;color:#0D47A1;box-shadow:inset 0 0 0 2px #1565C0}
 .pick.kpick .pickbtns{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px;grid-column:auto;width:100%}
 .pick.kpick .pickbtns .btn{width:100%;min-width:0;grid-column:auto;justify-self:stretch}
 .kp-more>summary{min-height:44px;display:flex;align-items:center;justify-content:flex-end;color:var(--ink2);font-size:16px;cursor:pointer;list-style:none}
@@ -696,8 +697,8 @@ button.ktag{cursor:pointer}
     const p = prof(t);
     if (p && KTYPE[p.type]) out.push(`<button type="button" class="ktag" data-prof="${esc(t.id)}" data-back="${esc(back)}">${KTYPE[p.type]} ›</button>`);
     const tags = out.slice(0, 2);
-    if (x.sx && x.sx.pin) tags.unshift('<span class="ktag kurg">急ぎ</span>');
-    else if (x.sx && x.sx.month) tags.unshift('<span class="ktag kmon">今月中</span>'); // 今月中に回りはじめないと、年1回の期限に間に合わない区域（2026.13.187）
+    // 急ぎ・今月中（年1回の期限に間に合わせたい区域）は、受け取る人には「区域係のおすすめ」の札1つで出す（急ぎ・今月中は係の中の言葉・R A さん 2026-12-22）
+    if (x.sx && (x.sx.pin || x.sx.month)) tags.unshift('<span class="ktag kreco">区域係のおすすめ</span>');
     return tags.length ? `<p class="ktags">${tags.join('')}</p>` : '';
   }
   window.openRequestSheet = function (g) {
@@ -710,6 +711,7 @@ button.ktag{cursor:pointer}
     // グループ奉仕の区域をもらうとき、そのグループの中心（係が地図に置いた点。guruchu.js）があれば、近さはそこから計る
     const GRP = G && reqUse !== 'all' && window.GC && GC.has(myGroup()) ? myGroup() : null;
     if (reqSort === 'near' && !myPos && !GRP) reqSort = 'reco';
+    if (!SORT_NAME[reqSort]) reqSort = 'reco'; // なくした並べ方（返却から長い順）のままのときは、おすすめ順に
     const sx = new Map(scoreList(free, GRP).map((x, i) => [x.t.id, Object.assign(x, { order: i })]));
     const list = free.map(t => ({ t, last: lastBackOf(t), n: unitN(t),
       dist: GRP ? GC.dist(GRP, t) : myPos ? distM(myPos, center(t.polygon)) : null, yg: reqSort === 'young' ? youngShare(t) : null, sx: sx.get(t.id) }));
@@ -717,7 +719,7 @@ button.ktag{cursor:pointer}
     // グループの中心からの距離は、並べ方にだけ使い、数字は出さない（係の配慮で置いた点なので、監督・司会者の画面には見せない）
     const showDist = x => x.dist != null && !GRP;
     // エレベーターありが先（2026-12-19）：集合住宅が多くエレベーターのある区域 → 集合住宅が多い区域 → そのほか。それぞれの中はおすすめ順
-    const SORTS = { reco: (a, b) => a.sx.order - b.sx.order, ev: (a, b) => (aptCardRank(a.t) - aptCardRank(b.t)) || (a.sx.order - b.sx.order), near, long: byLongest, many: (a, b) => b.n - a.n,
+    const SORTS = { reco: (a, b) => a.sx.order - b.sx.order, ev: (a, b) => (aptCardRank(a.t) - aptCardRank(b.t)) || (a.sx.order - b.sx.order), near, many: (a, b) => b.n - a.n,
       young: (a, b) => ((b.yg.pct == null ? -1 : b.yg.pct) - (a.yg.pct == null ? -1 : a.yg.pct)) || byLongest(a, b) };
     list.sort(SORTS[reqSort] || SORTS.reco);
     // 雨の日は、おすすめ順のときだけ集合住宅のカードを先に（エレベーターありが先）。並びはそれぞれの中でおすすめ順のまま
@@ -727,7 +729,8 @@ button.ktag{cursor:pointer}
     // 集合住宅どうし・そのほかどうしでは、急ぎ・今月中が先（監査 M-2）
     if (rainHit) list.sort((a, b) => (aptCardRank(a.t) - aptCardRank(b.t)) || (b.sx.tier - a.sx.tier) || (a.sx.order - b.sx.order));
     // 今月中の区域は、期限まで120日ほどあっても「余裕あり」とは出さず「そろそろ」に（札と言っていることが逆に見えないように・監査 L-1）。意味も1行そえる（L-2）
-    const recoLine = x => `<p class="muted">${x.sx.pin ? '<span class="duepin">急ぎ</span>' : x.sx.month ? '<span class="duepin dmon">今月中</span>' : ''}${chip(x.sx.month && x.sx.d.st === 'ok' ? 'soon' : x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>${x.sx.month ? '<p class="muted">今月中に回りはじめると、年1回の期限に間に合います</p>' : ''}`;
+    // 急ぎ・今月中の区域は「区域係のおすすめ」の札1つ（R A さん 2026-12-22）。期限の残り日数は、くわしい表示のこの行にだけ残す
+    const recoLine = x => `<p class="muted">${x.sx.pin || x.sx.month ? '<span class="focustag">区域係のおすすめ</span> ' : ''}${chip(x.sx.month && x.sx.d.st === 'ok' ? 'soon' : x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>`;
     // 今すぐ受け取れる区域と、係に頼む区域を分ける（並びは、それぞれの中で選んだ並べ方のまま）
     const canGet = x => isFree(x.t) && canTake;
     const askWhy = x => canGet(x) ? '' : `<p class="muted">${isFree(x.t) ? '持てる枚数に届いています' : '係が貸し出す区域です'}</p>`;
@@ -765,19 +768,17 @@ button.ktag{cursor:pointer}
       : `持てるのは${holdMax(G)}枚まで（今 ${heldOf(G)}枚・申し込み中 ${pend}件）`;
     // 並べ方の説明は、ボタンにカーソルを置いたときだけ、ふわっと出す（パソコン。スマホでは出さない。sortTip）
     const TIPS = {
-      reco: `期限の近さ（いちばん重く見ます）・若い世代の多さ・前回会えなかった家の多さ${GRP ? `・${esc(GRP)}グループの中心からの近さ` : ''}から並べます。期限まで${PIN_DAYS}日を切った区域（急ぎ）をいちばん上に、その次に、今月中に回りはじめないと年1回の期限に間に合わない区域（今月中）を出します。雨の日は、集合住宅の多い区域を、急ぎ・今月中よりも上に出します。`,
-      ev: '集合住宅が多く、エレベーターのある区域を先に、その次に集合住宅の多い区域を出します。階段がつらい方や、雨の日に。',
+      reco: `区域係のおすすめ（年1回の期限に間に合わせたい区域）をいちばん上に出します。そのあとは、期限の近さ・若い世代の多さ・前回会えなかった家の多さ${GRP ? `・${esc(GRP)}グループの中心からの近さ` : ''}から並べます。雨の日は、集合住宅の多い区域を先に出します。`,
+      ev: 'エレベーターのある集合住宅が多い区域を先に、その次に集合住宅の多い区域を出します。階段がつらい方や、雨の日に。',
       near: GRP ? `${esc(GRP)}グループの中心（区域係が地図に置いた、グループの人がだいたい住んでいるあたり）から近い順です。` : '今いる場所から近い順です。',
-      long: '前回返却した日が古い区域から並べます。',
       young: AGE_ON && ageMap() ? '市の年齢データ（字ごとの20〜49歳の割合）から出しています。字が決まっていない区域は、並べる順の後ろになります。' : '市の年齢データが入っていないので、この並べ方は使えません（区域係が年齢データを取り込むと使えます）。',
       many: '家・部屋が多い区域から並べます。'
     };
     const chipHtml = (k, label) => `<button type="button" class="chip" data-rsort="${k}" aria-pressed="${reqSort === k}">${label}<span class="ctip" hidden>${TIPS[k]}</span></button>`;
     const sortChips = `<div class="sortchips" role="group" aria-label="並べ方">
         ${chipHtml('reco', 'おすすめ順')}
-        ${chipHtml('ev', 'エレベーターありが先')}
+        ${chipHtml('ev', 'EV付集合住宅')}
         ${chipHtml('near', '近い順')}
-        ${chipHtml('long', '返却から長い順')}
         ${chipHtml('young', '若い世代が多い順')}
         ${chipHtml('many', '家が多い順')}</div>`;
     // 簡単モード：並べ方は1つのボタンにたたむ（押すと5つ出る）
@@ -1091,7 +1092,7 @@ button.ktag{cursor:pointer}
      2026.13.190 から区域ごとに1行：カードには区域のまだ会えていない家が全部入る（x.keys）。時間帯（x.slot）は、えらんだ時間帯のうち、まだ訪ねていない家（x.fresh）がいちばん多い時間帯（行く時間の目安） */
   // peek：留守宅カードをえらぶ画面では、受け取るの下に「地図」（data-apeek＝一覧の何番目か。おすすめタブの一覧には出さない）
   const awayItem = (x, cur, full, attr, peek) => `<article class="ritem k-away"><div>
-      <p class="rt"><span class="stamp xs${noCls(x.t.no)}">${esc(x.t.no)}</span> ${esc(x.t.name || '')}${x.freshNow ? ' <span class="nowtag">今</span>' : ''}${x.focus ? ' <span class="focustag">区域係のおすすめ</span>' : ''}${dayOnlyN(x.keys.length) ? ' <span class="daytag">今日だけ</span>' : ''}</p>
+      <p class="rt"><span class="stamp xs${noCls(x.t.no)}">${esc(x.t.no)}</span> ${esc(x.t.name || '')}${x.freshNow ? ' <span class="nowtag">今</span>' : ''}${x.focus || x.reco ? ' <span class="focustag">区域係のおすすめ</span>' : ''}${dayOnlyN(x.keys.length) ? ' <span class="daytag">今日だけ</span>' : ''}</p>
       ${x.chance != null ? `<p class="metline">${slotShort(x.slot)}に会える見込み 約${pctTxt(x.chance)}<small class="muted">（目安）</small></p>` : ''}
       ${profLine(x.t, 'away')}
       <p class="muted"><b>会えていない家 ${x.keys.length}軒</b>が、このカードに入ります<span>（${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒）</span>${x.freshNow && (x.slot !== cur || x.freshNow !== x.fresh) ? `<span>（今まだ訪ねていない家 ${x.freshNow}軒）</span>` : ''}${x.longDays ? `<span>。いちばん長い家は${x.longDays}日会えていません</span>` : ''}</p>
@@ -1138,7 +1139,13 @@ button.ktag{cursor:pointer}
         let sort = SIMPLE ? 'easy' : lsGet(key) || 'long';
         if (sort === 'young' && !ageOn) sort = 'long';
         if (sort === 'near' && !myPos) { locate(paint); }
-        const list = withAway(awaySuggestions(u.id, slots), unmetIndex()).map(x => Object.assign(x, { chance: meetChance(x.t, x.slot).p }));
+        // 区域係のおすすめ（期限が近い・受け取られていない）は、行ける時間（集まりの時間帯）に合わなくても出す（R A さん 2026-12-22）
+        const idx = unmetIndex(), RM = awayRecoMap(), UA = new Map(unclaimedAll().map(x => [x.t.id, x.days]));
+        let list = withAway(awaySuggestions(u.id, slots), idx);
+        const have = new Set(list.map(x => x.t.id)), miss = new Set([...RM.keys()].filter(id => !have.has(id)));
+        if (miss.size) list = list.concat(withAway(nobodyAll().filter(x => miss.has(x.t.id)).map(x => Object.assign({}, x, { dist: myPos ? distM(myPos, center(x.t.polygon)) : null })), idx));
+        // rd：待っている日数（重点の時間帯のカードも、受け取られていないカードといっしょに日数の長い順・監査 L-3）
+        list.forEach(x => { const r = RM.get(x.t.id); Object.assign(x, { chance: meetChance(x.t, x.slot).p, reco: !!r || !!x.focus, rk: r && r.due ? 0 : r || x.focus ? 1 : 2, rl: r ? r.left : 0, rd: r ? r.days : UA.get(x.t.id) || 0 }); });
         const yv = x => { const p = prof(x.t); return p ? p.tv : -1; };
         const by = {
           near: (a, b) => (a.dist == null ? 1e12 : a.dist) - (b.dist == null ? 1e12 : b.dist),
@@ -1149,14 +1156,15 @@ button.ktag{cursor:pointer}
           young: (a, b) => yv(b) - yv(a) || b.keys.length - a.keys.length
         };
         list.sort(by[sort] || by.long);
-        list.sort((a, b) => (b.focus ? 1 : 0) - (a.focus ? 1 : 0)); // 区域係のおすすめ（重点の時間帯）を先に。ほかの並びはそのまま
+        // 区域係のおすすめを先に：期限が近いカード（期限の近い順）→ 受け取られていないカード・重点の時間帯（待っている日数の長い順）→ そのほか。ほかの並びはそのまま
+        list.sort((a, b) => a.rk - b.rk || (a.rk === 0 ? a.rl - b.rl : a.rk === 1 ? b.rd - a.rd : 0));
         const full = myAwayCount(G) >= D().settings.awayMax;
         const sorts = [['easy', '会いやすい順'], ['near', '近い順'], ['long', '長く会えていない順'], ['many', '家が多い順']]
           .concat(ageOn ? [['young', '若い世代が多い順']] : []).concat(G ? [] : [['now', '今の時間帯']]);
         const ALL = G && reqUse === 'all'; // 全体の集まりで回る留守宅カード（2026-10-24）
         // 簡単モードの1行：区域番号・時間帯・○軒・受け取る（区域をもらうの簡単な形と同じ見た目）
         const kAway = (x, i) => `<article class="pick kpick"><div class="kp-head"><b>区域${esc(x.t.no)}</b><span class="kp-n">${x.keys.length}軒</span></div>
-            <p class="kp-st">${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒</p>
+            <p class="kp-st">${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒</p>${x.reco ? '<p class="ktags"><span class="ktag kreco">区域係のおすすめ</span></p>' : ''}
             <div class="pickbtns"><button class="btn small primary" data-awaytake2="${esc(x.t.id)}" data-slot="${esc(x.slot)}"${full ? ' disabled' : ''}>受け取る</button>${window.nozoku
               ? `<button type="button" class="btn small" data-apeek="${i}" aria-label="区域${esc(x.t.no)}の留守宅カードの家を地図で見る">地図</button>` : ''}</div></article>`;
         const shown = awayMore ? AWAY_MAX : REQ_FIRST;
@@ -1469,10 +1477,14 @@ button.ktag{cursor:pointer}
     const ik = window.IkenR && IkenR.todayInfo ? IkenR.todayInfo() : null;
     if (ik) row('#6A1B9A', `こまったこと・提案が ${ik.n}件、まだ対応していません`, ik.sub, go('set', 'adIken', '見る').replace('<button ', '<button data-ikgo '));
     // 5 今月中に出したい区域
-    if (m.need.length) row('#C2410C', `今月中に出したい区域　${m.need.length}区域`, `出さないと年1回の期限に間に合いません：区域${listNos(m.need.map(d => d.t))}`, go('status', 'adDue') + karteBtns(m.need.map(d => d.t), 2));
+    // 急ぎ（期限まで60日以内）もこの1行にまとめる（前は「期限まで60日以内」の行にも重ねて出ていた・R A さん 2026-12-22）。期限を過ぎた区域は下の行だけ。期限の近い順に残りの日数
+    // 返却の目安（lendDays）が60日より短いと、急ぎでも monthNeed に入らないことがあるので、空いている急ぎの区域（warn）も足す（監査 M-2。区域をもらうの急ぎと同じ区域）
+    const need = m.ds.filter(d => d.left != null && d.left >= 0 && (monthNeed(d) || (d.st === 'warn' && !isLent(d.t) && !d.t.awayPoolAt))).sort((a, b) => a.left - b.left);
+    if (need.length) row('#C2410C', `今月中に出したい区域　${need.length}区域`,
+      `出さないと年1回の期限に間に合いません（期限の近い順）：${need.slice(0, 8).map(d => `区域${esc(d.t.no)}（あと${d.left}日）`).join('、')}${need.length > 8 ? `　ほか${need.length - 8}区域` : ''}`,
+      go('status', 'adDue') + karteBtns(need.map(d => d.t), 2));
     // 6 年1回の期限
     if (m.over.length) row('#B71C1C', `年1回の期限を過ぎた区域　${m.over.length}区域`, `区域${listNos(m.over.map(d => d.t))}`, go('status', 'adDue') + karteBtns(m.over.map(d => d.t), 2));
-    if (m.warn.length) row('#C2410C', `年1回の期限まで${PIN_DAYS}日以内の区域　${m.warn.length}区域`, `区域${listNos(m.warn.map(d => d.t))}`, go('status', 'adDue'));
     // 7 返却の目安を過ぎた貸出
     const late = ts.filter(t => overDue(t)); // 状況の数・区域の「返却の目安を過ぎた」・一覧のバッジと同じ判定（紙で貸し出した区域も含む）
     const lateTxt = t => { if (t.holder) return `区域${esc(t.no)}（${esc(uname(t.holder))}さん・${daysSince(dueOf(t) || t.lentAt)}日超過）`; const ph = paperHoldOf(t); return `区域${esc(t.no)}（紙の記録：${esc((ph && ph.name) || '名前なし')}さん・${ph ? paperDaysFrom(ph.a) : 0}日目）`; };
@@ -1485,11 +1497,13 @@ button.ktag{cursor:pointer}
       slow.slice(0, 4).map(t => { const p = poolInfo(t); return `区域${esc(t.no)}（訪ね直し ${p.done}/${p.n}・${p.pct}%）`; }).join('、') + (slow.length > 4 ? `　ほか${slow.length - 4}区域` : '') + '。必要なら、区域のカルテから「正式に返却したことにする」を使ってください。',
       karteBtns(slow, 3));
     // 8 留守宅カードが長く受け取られていない区域（第6弾：日数を出す。集まりで紹介する紙を印刷できる。2026.13.190 から区域ごとに1枚なので時間帯は出さない）
-    const stuck = unclaimedCards();
+    // 2026-12-22：期限が近い留守宅カード（待っている日数によらず）も入れ、期限の近いものを先頭に。ここに出るカードは、だれでも見る一覧のいちばん上に「区域係のおすすめ」で出る（外したものを除く）
+    const stuck = awayRecoRows();
+    const stuckTxt = r => { const rest = r.due ? poolRest(r.t) : null; return `区域${esc(r.t.no)}（${r.due ? recoWhyTxt(r) + (rest ? `・あと${rest}軒で完了` : '') : `${r.days}日`}${r.off ? '・おすすめから外しています' : ''}）`; };
     if (stuck.length) row('#8A6D00', `受け取られていない留守宅カード　${stuck.length}区域`,
-      stuck.slice(0, 4).map(x => `区域${esc(x.t.no)}（${x.days}日）`).join('、') + (stuck.length > 4 ? `　ほか${stuck.length - 4}区域` : '') +
-        '。集まりで紹介すると、受け取ってもらいやすくなります。',
-      `<button type="button" class="btn small primary" data-tcardprint>紹介の紙を印刷</button>` + go('status', 'adAwaySet', '留守宅の状況'));
+      stuck.slice(0, 4).map(stuckTxt).join('、') + (stuck.length > 4 ? `　ほか${stuck.length - 4}区域` : '') +
+        `。${stuck.some(r => !r.off) ? `「区域係のおすすめ」として、留守宅カードの一覧のいちばん上に出しています${stuck.some(r => !r.off && r.t.awayPoolAt) ? '（外すときは区域のカルテから）' : ''}。` : ''}集まりで紹介すると、受け取ってもらいやすくなります。`,
+      `<button type="button" class="btn small primary" data-tcardprint>紹介の紙を印刷</button>` + go('status', 'adAwaySet', '留守宅の状況') + karteBtns(stuck.map(r => r.t), 2));
     // 9 字（年齢データの古さ・ないことは、下の「点検で要確認」の行に1回だけ出す）
     if (typeof AGE_ON !== 'undefined' && AGE_ON) {
       const bad = ts.filter(t => t.azaErr && !(t.azaManual && t.azaManual.length));
@@ -1727,7 +1741,7 @@ button.ktag{cursor:pointer}
       <p>前回回り終えた日：<b>${di.last ? showDay(di.last) : '記録なし'}</b>　／　<b>${yearTxt}</b></p>
       <p class="kq">次の一手</p>
       <div class="kadv">${karteAdvice(t, homes).map(x => `<p>${esc(x)}</p>`).join('')}</div>
-      ${focusLineHtml(t)}
+      ${focusLineHtml(t)}${awayRecoLineHtml(t)}
       <p class="kq">曜日と時間帯ごとの「会えた」割合</p>
       ${table}
       <p class="kq">数字</p>
@@ -2684,6 +2698,8 @@ body.duemode .terr-label:not(.duelab){display:none}
     on('[data-kspec]', 'onclick', () => openSpecialSheet(t.id));
     on('[data-kdel]', 'onclick', () => openDeleteTerr(t.id));
     $$('[data-focusoff]', S).forEach(b => b.onclick = () => focusOff(t.id, b.dataset.focusoff, () => openKarte(t.id)));
+    on('[data-recooff]', 'onclick', () => setAwayReco(t.id, false, () => openKarte(t.id)));
+    on('[data-recoon]', 'onclick', () => setAwayReco(t.id, true, () => openKarte(t.id)));
   }
 
   /* ---------- （7）時間帯の重点（留守宅カードを出す） ---------- */
@@ -2743,11 +2759,15 @@ body.duemode .terr-label:not(.duelab){display:none}
 
   /* ---------- （8）受け取られていない留守宅カード ---------- */
   const STUCK_DAYS = 14;
-  function unclaimedCards() {
-    return memo('uncl', () => {
+  // だれも受け取っていない留守宅カードと、待っている日数（日数で切らない。下の unclaimedCards・区域係のおすすめ awayRecoRows が使う）
+  // だれでも受け取れる留守宅カード（全部の時間帯）。まだだれも持っていない区域は、だれから見ても同じ（awayEligibleBase は持っている人がいるときだけ人を見る）。
+  // 区域係のおすすめで、行ける時間に合わないカードを足すときにも使う（一覧を描くたびに全区域を数え直さない・監査 M-1）。使う側で写してから書きかえる
+  const nobodyAll = () => memo('nobodyAll', () => awaySuggestions('__nobody__', SLOTS));
+  function unclaimedAll() {
+    return memo('uncl0', () => {
       if (offToday()) return [];
       const by = new Map();
-      awaySuggestions('__nobody__', SLOTS).forEach(x => { if (!by.has(x.t.id)) by.set(x.t.id, []); by.get(x.t.id).push(x.slot); });
+      nobodyAll().forEach(x => { if (!by.has(x.t.id)) by.set(x.t.id, []); by.get(x.t.id).push(x.slot); });
       const act = activeCards(), out = [];
       by.forEach((slots, tid) => {
         const t = TID.get(tid);
@@ -2758,11 +2778,49 @@ body.duemode .terr-label:not(.duelab){display:none}
         let since = t.awayPoolAt || '';
         fl.forEach(f => { if (f.at && f.at > since) since = f.at; });
         D().awayCards.forEach(c => { if (c.terrId === tid && c.at > since) since = c.at; });
-        const days = since ? daysSince(since) : 0;
-        if (days >= STUCK_DAYS) out.push({ t, days, slots: slots.sort(bySlot) });
+        out.push({ t, days: since ? daysSince(since) : 0, slots: slots.sort(bySlot) });
       });
       return out.sort((a, b) => b.days - a.days);
     });
+  }
+  function unclaimedCards() {
+    return memo('uncl', () => unclaimedAll().filter(x => x.days >= STUCK_DAYS));
+  }
+  /* ---------- 区域係のおすすめの留守宅カード（2026-12-22 R A さん） ----------
+     だれも受け取っていない留守宅カードのうち、次のものを、留守宅カードをえらぶ一覧のいちばん上に「区域係のおすすめ」で出す（行ける時間に合わなくても）
+     ・期限が近い（due）：留守宅カードで回っている区域（awayPoolAt）で、年1回の期限まで awayPinDays 日以内（過ぎたも）。この留守宅カードが終わると区域が完了する。0＝使わない
+     ・受け取られていない（wait）：STUCK_DAYS 日以上（係の画面の「受け取られていない留守宅カード」と同じ）
+     係が区域のカルテで「おすすめから外す」と、その留守宅カードの間（awayPoolAt が同じ間）は出さない（awayRecoOff）。係の重点の時間帯（focus）は今までどおり別に出す */
+  const recoOffNow = t => !!t.awayRecoOff && t.awayRecoOff === String(t.awayPoolAt || '');
+  function awayRecoRows() {
+    const pin = typeof awayPinDays === 'function' ? awayPinDays() : 60;
+    const out = [];
+    unclaimedAll().forEach(x => {
+      const t = x.t, d = dueInfo(t);
+      const due = !!t.awayPoolAt && pin > 0 && d.left != null && d.left <= pin;
+      const wait = x.days >= STUCK_DAYS;
+      if (due || wait) out.push({ t, days: x.days, due, wait, left: d.left, off: recoOffNow(t) });
+    });
+    // 期限が近いものを先に（期限の近い順）、そのあとは待っている日数の長い順
+    return out.sort((a, b) => (a.due ? 0 : 1) - (b.due ? 0 : 1) || (a.due ? a.left - b.left : 0) || b.days - a.days || cmpNo(a.t.no, b.t.no));
+  }
+  const awayRecoMap = () => new Map(awayRecoRows().filter(r => !r.off).map(r => [r.t.id, r]));
+  const recoWhyTxt = r => r.due ? (r.left < 0 ? `期限を${-r.left}日過ぎています` : `期限まであと${r.left}日`) : `${r.days}日 受け取られていません`;
+  // 留守宅カードを終えると区域が完了するまで、あと何軒（訪ね直しの目安に届くまで）
+  const poolRest = t => { const p = poolInfo(t); return p && p.n ? Math.max(0, Math.ceil(p.n * awayRetPct() / 100) - p.done) : null; };
+  // 区域のカルテ：自動のおすすめになっているか・外しているか（区域係だけ）
+  function awayRecoLineHtml(t) {
+    if (!isAdmin() || !t || !t.awayPoolAt || t.holder) return '';
+    const r = awayRecoRows().find(x => x.t.id === t.id);
+    if (!r) return '';
+    return `<div class="kfocus"><p><b>${r.off ? '留守宅カードを「区域係のおすすめ」から外しています' : '留守宅カードを「区域係のおすすめ」として、一覧のいちばん上に出しています'}</b>（${r.off ? '' : '自動・'}${recoWhyTxt(r)}）</p>
+      <p><button type="button" class="btn small" ${r.off ? 'data-recoon>おすすめにもどす' : 'data-recooff>おすすめから外す'}</button></p></div>`;
+  }
+  function setAwayReco(tid, on, back) {
+    const t = terrById(tid); if (!t || !isAdmin()) return;
+    closeSheet();
+    commit(`区域${t.no}の留守宅カードを${on ? 'おすすめにもどしました' : 'おすすめから外しました'}`, () => { if (on) delete t.awayRecoOff; else t.awayRecoOff = String(t.awayPoolAt || ''); });
+    if (back) back();
   }
   function printCardIntro() {
     const list = awaySuggestions('__nobody__', SLOTS);

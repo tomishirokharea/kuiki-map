@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.228';
+var APP_JS_VER = '2026.13.229';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -694,7 +694,7 @@ const Store = {
     d.dnc = d.dnc || {}; d.follows = d.follows || {}; d.released = d.released || {}; d.caution = d.caution || {}; d.langs = d.langs || {};
     d.requests = d.requests || []; d.awayCards = d.awayCards || []; d.returns = d.returns || []; d.schedules = d.schedules || [];
     d.territories = d.territories || []; d.houses = d.houses || []; d.visits = d.visits || []; d.users = d.users || [];
-    d.settings = Object.assign({ remindDays: 21, escalateDays: 42, selfTakeMax: 2, holdMaxPersonal: 2, holdMaxGroup: 2, freeAfterDays: 0, awayDays: 7, awayMax: 2, donePct: 90, lowOn: 1, lowWait: 7, wxOn: 1, keepMonths: 12, cacheDays: 30, recAge: 1, recInterest: 1, skipDays: 30, skipDone: 1, lockOthers: 1, groupOn: 1, groupMax: 4, memoShare: 1, memoSync: 1, awayRecentDays: 3, awayCardMax: 15, awayAllTerr: 0, syncGroupSec: 7, syncNormalSec: 20, reqMaxPersonal: 1, reqMaxGroup: 1, followSkipDays: 60, lendDays: 120, awayRetPct: 70, autoFree: 0, awayExp: 0, ageShow: 10, ageShowMode: 0, recoOn: 1, recoKinds: 15, recoCount: 3, recoDist: 500, recoLongDays: 180, recoSkipDays: 14, recoOthers: 1, recoCardOut: 1, recoCardBtn: 1, extOn: 1, extRest: 7, extCap: 2, extDays: 60, extStopBefore: 14, awayDayOnly: 3, awayAgainSlot: 1, recoLock: 0, osaeMax: 2, osaeDays: 7, recoLeft: 1, obiOn: 1, bizOut: 0 }, d.settings || {});
+    d.settings = Object.assign({ remindDays: 21, escalateDays: 42, selfTakeMax: 2, holdMaxPersonal: 2, holdMaxGroup: 2, freeAfterDays: 0, awayDays: 7, awayMax: 2, donePct: 90, lowOn: 1, lowWait: 7, wxOn: 1, keepMonths: 12, cacheDays: 30, recAge: 1, recInterest: 1, skipDays: 30, skipDone: 1, lockOthers: 1, groupOn: 1, groupMax: 4, memoShare: 1, memoSync: 1, awayRecentDays: 3, awayCardMax: 15, awayAllTerr: 0, syncGroupSec: 7, syncNormalSec: 20, reqMaxPersonal: 1, reqMaxGroup: 1, followSkipDays: 60, lendDays: 120, awayRetPct: 70, autoFree: 0, awayExp: 0, ageShow: 10, ageShowMode: 0, recoOn: 1, recoKinds: 15, recoCount: 3, recoDist: 500, recoLongDays: 180, recoSkipDays: 14, recoOthers: 1, recoCardOut: 1, recoCardBtn: 1, extOn: 1, extRest: 7, extCap: 2, extDays: 60, extStopBefore: 14, awayDayOnly: 3, awayAgainSlot: 1, recoLock: 0, osaeMax: 2, osaeDays: 7, recoLeft: 1, obiOn: 1, bizOut: 0, awayPinDays: 60 }, d.settings || {});
     d.s13 = d.s13 || [];
     d.agedata = d.agedata || [];
     d.holds = d.holds || [];
@@ -3221,6 +3221,12 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.229', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-22）
+    ['区', '「区域をもらう」の札を「区域係のおすすめ」1つにしました（前の「急ぎ」「今月中」）。並ぶ順番は今までどおりです。'],
+    ['並', '「区域をもらう」の並べ方の「返却から長い順」をなくし、「エレベーターありが先」の名前を「EV付集合住宅」にしました。'],
+    ['留', '「留守宅カードをえらぶ」で、区域係のおすすめのカードをいちばん上に出すようにしました。年1回の期限が近い区域のカード（期限の近い順）と、14日以上だれも受け取っていないカードです。行ける時間に合わなくても出します。'],
+    ['係', '係の画面の「今月中に出したい区域」に期限が近い区域もまとめ、残りの日数を出すようにしました（「期限まで60日以内」の行はなくしました）。「受け取られていない留守宅カード」には期限が近いカードも入り、区域のカルテでおすすめから外せます。期限が近いと見なす日数は、区域の決まりで変えられます。']
+  ] },
   { v: '2026.13.228', items: [ // 起動時のお知らせには出さない（小さな直し・2026-12-19 R A さんの声）
     ['集', '集合住宅の編集で、部屋の名前を店や会社の名前（例：101 を「コンビニ」）に直しても、その部屋は同じ階のままにしました。前は「そのほか」に移っていました。']
   ] },
@@ -4490,7 +4496,7 @@ function aptCardRank(t) {
   APTR.set(t.id, r);
   return r;
 }
-const rainNote = hit => `<p class="notice rainnote"><b>雨のため、${hit ? '集合住宅の多い区域を先に出しています' : '集合住宅の多い区域をさがしましたが、空いている区域にはありませんでした'}</b>${hit ? '（エレベーターありが先）' : ''}。<small>天気：Open-Meteo</small></p>`;
+const rainNote = hit => `<p class="notice rainnote"><b>雨のため、${hit ? '集合住宅の多い区域を先に出しています' : '集合住宅の多い区域をさがしましたが、空いている区域にはありませんでした'}</b>${hit ? '（EV付集合住宅が先）' : ''}。<small>天気：Open-Meteo</small></p>`;
 const evTag = t => { const x = evSummary(t); return x ? `<span class="evtag">${esc(x)}</span>` : ''; };
 function bldMemoHtml(h) {
   if (!h || h.type !== 'apt' || (!h.bn && !h.ac)) return '';
@@ -10258,6 +10264,11 @@ function renderInbox() {
     awayRetPct: `<div class="setrow">
       <span>留守宅を回り終えたとみなす割合<br><small class="hint">1回目に会えなかった家のうち、この割合を訪ね直すと、伝道者が返却できます</small></span>
       <div class="rng"><input type="range" min="0" max="100" step="5" value="${awayRetPct()}" data-range="awayRetPct" data-unit="%" aria-label="割合"><output>${awayRetPct()}%</output></div></div>`,
+    awayPinDays: `<div class="setrow" data-hk="awayPinDays">
+      <span>期限が近い留守宅カードを「区域係のおすすめ」にする<br><small class="hint">年1回の期限までこの日数を切った区域の留守宅カードを、だれも受け取っていなければ、留守宅カードの一覧のいちばん上に出します（0＝使わない）</small></span>
+      <div class="stepper"><button type="button" data-kset="awayPinDays" data-d="-10" aria-label="日数を減らす">−</button>
+        <output class="wide">${awayPinDays() ? `期限まで${awayPinDays()}日` : '使わない'}</output>
+        <button type="button" data-kset="awayPinDays" data-d="10" aria-label="日数を増やす">＋</button></div></div>`,
     awayAgainSlot: `<div class="setrow" data-hk="awayAgainSlot">
       <span>留守宅を「訪ね直した」と数える条件<br><small class="hint">上の割合を数えるときに、どう訪ねたら「訪ね直した」とするかです。会えた・拒否は、時間帯にかかわらず数えます</small></span>
       <div class="seg" role="group" aria-label="訪ね直したと数える条件"><button type="button" data-sset="awayAgainSlot" data-v="0" aria-pressed="${!againSlot()}">別の日</button>
@@ -10350,7 +10361,7 @@ function renderInbox() {
   };
   // 区域の決まり（設定タブ）の箱。よく調整する行（返却の目安など）は、kimari.js が「よく調整する」に移す
   const lendBox = $('#krLend'), takeBox = $('#krTake'), etcBox = $('#krTipsEtc');
-  if (lendBox) lendBox.innerHTML = ['lendDays', 'donePct', 'awayRetPct', 'awayAgainSlot', 'lowOn', 'lowWait', 'autoFree', 'freeAfterDays', 'skipDays', 'followSkipDays', 'skipDone', 'bizOut'].map(k => R[k]).join('');
+  if (lendBox) lendBox.innerHTML = ['lendDays', 'donePct', 'awayRetPct', 'awayAgainSlot', 'awayPinDays', 'lowOn', 'lowWait', 'autoFree', 'freeAfterDays', 'skipDays', 'followSkipDays', 'skipDone', 'bizOut'].map(k => R[k]).join('');
   if (takeBox) takeBox.innerHTML = ['selfTakeMax', 'holdMaxPersonal', 'holdMaxGroup', 'reqMaxPersonal', 'reqMaxGroup'].map(k => R[k]).join('');
   if (etcBox) etcBox.innerHTML = ['groupOn', 'groupMax', 'lockOthers', 'obiOn', 'memoSync'].map(k => R[k]).join('');
 }
@@ -11501,6 +11512,8 @@ function returnPlan(r) {
   return { kind: !a.n || a.pct >= awayRetPct() ? 'done' : 'pool', a };
 }
 const lendDays = () => Number(D().settings.lendDays) || 120;
+/* 期限が近い留守宅カードを、自動で「区域係のおすすめ」にする日数（年1回の期限まで。0＝使わない・2026-12-22 R A さん。schedule.js awayRecoRows） */
+const awayPinDays = () => { const v = D().settings.awayPinDays, n = Number(v); return v == null || v === '' || !isFinite(n) ? 60 : Math.max(0, Math.min(180, Math.round(n))); };
 const awayRetPct = () => (D().settings.awayRetPct == null ? 70 : Number(D().settings.awayRetPct));
 /* 返却の目安のない区域：全体の集まりで使う区域・紙の区域カード（S-13）で渡した区域。持ち続ける決まり・紙で割り当てた日から数えるため（M7・2026.13.105） */
 const dueExempt = t => isAllUse(t) || paperHandOf(t);
@@ -18898,9 +18911,10 @@ function bindStatic() {
         : key === 'reqMaxPersonal' || key === 'reqMaxGroup' ? [1, 5]
         : key === 'holdMaxPersonal' ? [1, 10] : key === 'holdMaxGroup' ? [1, 40] // グループ：フェーズ1の過渡期は枝番ごとに数えるので40まで
         : key === 'lowWait' ? [3, 30]
+        : key === 'awayPinDays' ? [0, 180]
         : key === 'freeAfterDays' ? [0, 365] : [5, 60]);
       const cv = st[key] == null || st[key] === '' ? NaN : Number(st[key]);
-      st[key] = Math.min(lim[1], Math.max(lim[0], (isFinite(cv) ? cv : 2) + Number(x.dataset.d)));
+      st[key] = Math.min(lim[1], Math.max(lim[0], (isFinite(cv) ? cv : key === 'awayPinDays' ? 60 : 2) + Number(x.dataset.d)));
       Store.save(); renderAll(); toast('設定を変えました');
     }
     else if ((x = q('[data-donepct]'))) {
