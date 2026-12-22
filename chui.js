@@ -65,8 +65,6 @@
   .notice.chui li.cur b{text-decoration:underline;text-underline-offset:3px}
   .chedit{width:100%;min-height:48px;display:flex;align-items:center;gap:8px;text-align:left;background:#fff;border:1.5px solid #F1B48A;border-radius:10px;padding:6px 10px;font:inherit;font-size:17px;color:inherit}
   .chedit .cht{flex:1;min-width:0;word-break:break-all}
-  .chedit .chgo{flex:none;font-size:15px;font-weight:700;color:#B4470A;white-space:nowrap}
-  .chedit .chgo span{margin-left:2px;font-size:18px}
   .notice.chui li.cur .chedit{border-width:2.5px;border-color:#E8590C}
   .notice.chui li.chmore{list-style:none}
   .notice.chui .chmore summary{min-height:44px;display:list-item;padding-top:10px;font-weight:700;cursor:pointer;color:#B4470A}
@@ -142,7 +140,7 @@
   const labHtml = l => (l === '建物' ? '建物' : /号室$/.test(l) ? `<span data-notr>${esc(l.slice(0, -2))}</span>号室` : `<span data-notr>${esc(l)}</span>`);
   /* 注意の行を押したときにもどる画面（記録の画面が notice を描くたびに入れかわる） */
   let editBack = null;
-  /* 記録の画面に出す注意
+  /* 記録の画面に出す注意（見出しは「注意」だけ。行の「直す」の字も出さない＝枠の行を押せば直せる・R A さん 2026-12-22）
      opt.all：集合住宅の続けて入力の画面。建物と、すべての部屋の注意を部屋の順に出す（opt.cur の部屋は「いまの部屋」）
      opt.back：あれば、注意の行を押すと、その注意を直す・外す画面を開く。閉じると opt.back() でもとの画面にもどる */
   function notice(h, unit, opt) {
@@ -159,14 +157,14 @@
     if (!ns.length) return '';
     const body = x => `${x.lab ? `<b>${labHtml(x.lab)}</b>：` : ''}<span data-notr>${esc(x.v.n || '注意してください')}</span>${x.cur ? ' <small class="chcur">いまの部屋</small>' : ''}`;
     const row = x => (editBack
-      ? `<li${x.cur ? ' class="cur"' : ''}><button type="button" class="chedit" data-chedit="${esc(x.k)}"><span class="cht">${body(x)}</span><span class="chgo">直す<span aria-hidden="true">›</span></span></button></li>`
+      ? `<li${x.cur ? ' class="cur"' : ''}><button type="button" class="chedit" data-chedit="${esc(x.k)}"><span class="cht">${body(x)}</span></button></li>`
       : `<li${x.cur ? ' class="cur"' : ''}>${body(x)}</li>`);
     // ほかの部屋の注意がとても多い建物（7件から）は、たたんでおく（会えた・留守のボタンが下に押し出されないように・監査 1）。部屋の！はそのまま出る
     const top = ns.filter(x => x.cur || x.top), rest = ns.filter(x => !x.cur && !x.top);
     const li = o.all && rest.length > 6
       ? top.map(row).join('') + `<li class="chmore"><details><summary>ほかの部屋の注意（${rest.length}件）</summary><ul>${rest.map(row).join('')}</ul></details></li>`
       : ns.map(row).join('');
-    return `<div class="notice chui${editBack ? ' edit' : ''}"><b><span class="ci">！</span>注意</b>（訪問の前に読んでください）<ul>${li}</ul></div>`;
+    return `<div class="notice chui${editBack ? ' edit' : ''}"><b><span class="ci">！</span>注意</b><ul>${li}</ul></div>`;
   }
   window.chuiNotice = notice;
   window.chuiAptNotes = aptNotes;

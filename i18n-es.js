@@ -3670,4 +3670,5 @@ window.KUIKI_I18N.es = {
 "場所だけの注意": "Aviso solo de ubicación",
 "変更はありません": "No hay cambios",
 "ほかの部屋の注意（{0}件）": "Avisos de otros departamentos ({0})",
+"注意の枠の見出しを「注意」だけにし、行の「直す」の字をなくしました。注意の行を押すと、今までどおり直せます。": "El título del recuadro de avisos ahora dice solo «Aviso» y quitamos la palabra «Corregir» de cada fila. Al tocar un aviso, se puede corregir como antes.",
 };
