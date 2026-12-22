@@ -34,7 +34,7 @@ async function run(vp, tag, lang) {
 
   // 建物：部屋[1] に「家id|部屋」の注意、部屋[3] に場所だけの印（room）の注意、建物ぜんたいの注意。部屋[0] をえらんで開く
   const setup = () => pg.evaluate(async () => {
-    const h = D().houses.find(x => x.type === 'apt' && x.units.length >= 6 && x.terrId && !hasSkip(x) && x.units.every(u => /^\d{3,4}$/.test(u)));
+    const h = D().houses.find(x => x.type === 'apt' && x.units.length >= 10 && x.terrId && !hasSkip(x) && x.units.every(u => /^\d{3,4}$/.test(u)));
     D().caution = {};
     h.units.forEach(u => { delete D().dnc[K(h.id, u)]; });
     delete D().dnc[K(h.id, '')];
@@ -110,14 +110,18 @@ async function run(vp, tag, lang) {
     // HC-14 ほかの部屋の注意が7件からは、たたむ（いまの部屋の注意は外に出る）
     const r14 = await pg.evaluate(async () => {
       const h = houseById(window.__h);
-      for (let i = 0; i < 6; i++) D().caution['pin:hcx' + i] = { n: 'テスト' + i, s: 'pub', p: 1, room: 'X' + i, h: h.id }; // 部屋の名前に合わない注意（建物の行に出る）
+      const us = h.units.filter((u, i) => i !== 1 && i !== 3).slice(0, 7);
+      us.forEach((u, i) => { D().caution[K(h.id, u)] = { n: 'テスト' + i, s: 'pub' }; });
       openAptSeq(h.id, h.units[1]); await new Promise(r => setTimeout(r, 200));
       const n = document.querySelector('#sheet .notice.chui');
-      const out = { more: !!n.querySelector('.chmore details:not([open])'), top: n.querySelector(':scope > ul > li').innerText, sum: (n.querySelector('.chmore summary') || {}).textContent };
-      for (let i = 0; i < 6; i++) delete D().caution['pin:hcx' + i];
+      const outer = [...n.querySelectorAll(':scope > ul > li:not(.chmore)')].map(x => x.innerText);
+      const out = { more: !!n.querySelector('.chmore details:not([open])'), top: outer[0], bldOut: outer.some(t => /^建物/.test(t)), sum: (n.querySelector('.chmore summary') || {}).textContent };
+      const enough = us.length === 7;
+      us.forEach(u => { delete D().caution[K(h.id, u)]; });
+      out.enough = enough;
       return out;
     });
-    ok(r14.more && /犬/.test(r14.top) && /ほかの部屋の注意（\d+件）/.test(r14.sum), `HC-14 [${tag}] 多いときはほかの部屋をたたむ`, r14);
+    ok(r14.enough && r14.more && r14.bldOut && /犬/.test(r14.top) && /ほかの部屋の注意（\d+件）/.test(r14.sum), `HC-14 [${tag}] 多いときはほかの部屋をたたむ`, r14);
     // HC-9 店の名前にした部屋
     await pg.evaluate(u => { const h = houseById(window.__h); h.ul = { [u]: 'コンビニ' }; openAptSeq(h.id, h.units[0]); }, H.units[1]); await pg.waitForTimeout(200);
     r = await look();

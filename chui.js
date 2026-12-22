@@ -68,7 +68,8 @@
   .chedit .chgo{flex:none;font-size:15px;font-weight:700;color:#B4470A;white-space:nowrap}
   .chedit .chgo span{margin-left:2px;font-size:18px}
   .notice.chui li.cur .chedit{border-width:2.5px;border-color:#E8590C}
-  .notice.chui .chmore summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+  .notice.chui li.chmore{list-style:none}
+  .notice.chui .chmore summary{min-height:44px;display:list-item;padding-top:10px;font-weight:700;cursor:pointer;color:#B4470A}
   .notice.chui .chmore ul{list-style:none;padding-left:0;margin:0}
   .chcur{display:inline-block;font-size:13px;font-weight:700;background:#E8590C;color:#fff;border-radius:99px;padding:0 7px;margin-left:4px;vertical-align:1px}
   .chrow .note{display:block;color:#3F2D00;background:#FEF9C3;border-radius:6px;padding:1px 6px;margin:2px 0;font-size:14px;word-break:break-all}
@@ -151,7 +152,7 @@
       const an = aptNotes(h);
       // いまの部屋の注意をいちばん上に（ほかの部屋の注意が多くても、いまの部屋の注意が埋もれないように・監査 1）。そのあと建物、ほかの部屋を部屋の順に
       const cur = (o.cur && an.rooms.get(o.cur)) || [];
-      ns = cur.map(x => Object.assign({ cur: true }, x)).concat(an.bld);
+      ns = cur.map(x => Object.assign({ cur: true }, x)).concat(an.bld.map(x => Object.assign({ top: true }, x))); // top：たたまない（いまの部屋・建物）
       h.units.forEach(u => { if (u !== o.cur) (an.rooms.get(u) || []).forEach(x => ns.push(x)); });
     } else ns = notesFor(h, unit);
     editBack = ns.length && typeof o.back === 'function' ? o.back : null;
@@ -161,9 +162,9 @@
       ? `<li${x.cur ? ' class="cur"' : ''}><button type="button" class="chedit" data-chedit="${esc(x.k)}"><span class="cht">${body(x)}</span><span class="chgo">直す<span aria-hidden="true">›</span></span></button></li>`
       : `<li${x.cur ? ' class="cur"' : ''}>${body(x)}</li>`);
     // ほかの部屋の注意がとても多い建物（7件から）は、たたんでおく（会えた・留守のボタンが下に押し出されないように・監査 1）。部屋の！はそのまま出る
-    const nCur = ns.filter(x => x.cur).length, rest = ns.slice(nCur);
+    const top = ns.filter(x => x.cur || x.top), rest = ns.filter(x => !x.cur && !x.top);
     const li = o.all && rest.length > 6
-      ? ns.slice(0, nCur).map(row).join('') + `<li class="chmore"><details><summary>ほかの部屋の注意（${rest.length}件）</summary><ul>${rest.map(row).join('')}</ul></details></li>`
+      ? top.map(row).join('') + `<li class="chmore"><details><summary>ほかの部屋の注意（${rest.length}件）</summary><ul>${rest.map(row).join('')}</ul></details></li>`
       : ns.map(row).join('');
     return `<div class="notice chui${editBack ? ' edit' : ''}"><b><span class="ci">！</span>注意</b>（訪問の前に読んでください）<ul>${li}</ul></div>`;
   }
