@@ -71,7 +71,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   const row = await pg.evaluate(tid => { openAwayPick(false); const m = document.querySelector('#sheet #apMore'); if (m) m.click();
     const b = [...document.querySelectorAll('#sheet [data-awaytake2]')].filter(x => x.dataset.awaytake2 === tid); const art = b[0] && b[0].closest('article'); return { n: b.length, txt: art ? art.textContent.replace(/\s+/g, ' ') : '' }; }, tid);
   ok(row.n === 1, `${tag}：「留守宅カードをえらぶ」に区域${no}は1行`, row);
-  ok(simple ? /にまだ訪ねていない家 \d+軒/.test(row.txt) && /6軒/.test(row.txt) : /このカード\s*会えていない家 6軒/.test(row.txt) && /にまだ訪ねていない家 \d+軒/.test(row.txt), `${tag}：行の文（カードに入る家6軒・その時間帯にまだ訪ねていない家）`, row.txt);
+  ok(simple ? /にまだ訪ねていない家 \d+軒/.test(row.txt) && /6軒/.test(row.txt) : /6 軒/.test(row.txt) && /にまだ訪ねていない家 \d+軒/.test(row.txt), `${tag}：行の文（カードに入る家6軒・その時間帯にまだ訪ねていない家）`, row.txt);
   await pg.evaluate(() => closeSheet());
   // 受け取る
   const slot0 = all[0].slot;

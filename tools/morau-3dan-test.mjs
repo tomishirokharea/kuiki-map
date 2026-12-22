@@ -83,8 +83,8 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   ok(cards.length >= 8 && cards.every(c => c.rqc && c.stamp && c.n && c.btns && c.more && c.list), `${tag}：どの区域も1区域＝1枚のカード（番号の枠・軒数・区切りの下にボタン・くわしく）`, cards);
   ok(cards.every(c => !c.leftOut), `${tag}：期限の残り日数はカードの表に出さない（くわしくの中だけ）`, cards);
   const leftIn = await pg.evaluate(() => { const a = [...document.querySelectorAll('#sheet article.pick')].find(x => x.querySelector('[data-peek="A"]')); const m = a && a.querySelector('details.kp-more'); // 2026.13.234：いちばん上の「選ぶときのめやす」の表に「期限　あと○日」
-    const pk = m && m.querySelector('.kmpick'); return !!pk && /期限\s*あと\d+日/.test(pk.textContent) && /会いやすい/.test(pk.textContent); });
-  ok(leftIn, `${tag}：A の「くわしく」のいちばん上（選ぶときのめやす）に期限までの日数と会いやすい時間`, leftIn);
+    const pk = m && m.querySelector('.kmpick'); return !!pk && /期限\s*あと\d+日/.test(pk.textContent) && /前回の返却/.test(pk.textContent) && (/会いやすい/.test(pk.textContent) || /まだ記録が少なく/.test(m.textContent) || /会える見込み（高い順）/.test(m.textContent)); });
+  ok(leftIn, `${tag}：A の「くわしく」のいちばん上（選ぶときのめやす）に期限までの日数・前回の返却。会いやすい時間は、めやすか下の見込み（データがなければ「まだ記録が少なく」）`, leftIn);
   // 並べ方：「返却から長い順」はない・「EV付集合住宅」（2026.13.229）
   const chips = await pg.evaluate(() => [...document.querySelectorAll('#sheet [data-rsort]')].map(b => b.dataset.rsort + ':' + b.childNodes[0].textContent.trim()));
   ok(!chips.some(c => c.startsWith('long:')) && chips.includes('ev:EV付集合住宅') && chips.length === 5, `${tag}：並べ方は5つ（返却から長い順なし・EV付集合住宅）`, chips);
