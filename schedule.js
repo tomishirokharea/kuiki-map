@@ -691,6 +691,20 @@ button.ktag{cursor:pointer}
 .rqf .pickbtns .btn:only-child{grid-column:1/-1}
 .rqf .kp-more[open]{background:#fff;margin:0 -2px 8px}
 .pick.rqaway{border-left:5px solid var(--away)}
+/* くわしくの中（2026-12-22）：はじめに見出しと中身の表、そのあとに見出しつきのまとまり */
+.kp-more .kmkv{margin:4px 0 6px}
+.kp-more .kmrow{display:grid;grid-template-columns:6.8em minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.kp-more .kmrow:last-child{border-bottom:0}
+.kp-more .kmk{color:var(--ink2);font-size:15px}
+.kp-more .kmv{font-size:16px;font-weight:700;overflow-wrap:anywhere}
+.kp-more .kmv small{font-size:14px}.kp-more .kmpick{background:var(--terr-soft);border-radius:10px;padding:8px 10px;margin:4px 0 8px}.kp-more .kmpick .kmrow{border-color:rgba(0,0,0,.08)}.kp-more .kmpick .kmh{margin:0 0 2px}.kp-more .kmpick .agetype{margin:0}.kp-more .kmsec{margin:10px 0 4px;padding-top:10px;border-top:2px solid var(--line)}
+.kp-more .kmh{margin:0 0 6px;font-size:16px;font-weight:700;color:var(--terr)}
+.kp-more .kmsec p{margin:4px 0}
+.kp-more .pbar{grid-template-columns:7.2em minmax(0,1fr) auto;gap:6px}
+.kp-more .pbar span{font-size:14px}
+.kp-more .pbar em small{display:block;font-size:12px;line-height:1.2}
+.kp-more .ptag{margin-left:0}
+.kp-more .hint{font-size:14px}
 .rqkey{margin:6px 0 0;font-size:16px;font-weight:700;color:var(--ink)}
 #awayList .rqlist{margin:8px 0 10px;border-radius:var(--r)}`;
   document.head.appendChild(cssK);
@@ -765,14 +779,17 @@ button.ktag{cursor:pointer}
     // 集合住宅どうし・そのほかどうしでは、急ぎ・今月中が先（監査 M-2）
     if (rainHit) list.sort((a, b) => (aptCardRank(a.t) - aptCardRank(b.t)) || (b.sx.tier - a.sx.tier) || (a.sx.order - b.sx.order));
     // 期限の残り日数は「くわしく」の中にだけ（「そろそろ」などの札・「区域係のおすすめ」は出さない・R A さん 2026-12-22）。会いやすい時間はカードの目印にあるので、ここには書かない
-    const recoLine = x => x.sx && x.sx.d ? `<p class="muted">${leftTxt(x.sx.d)}${x.meetCut ? meetTag(x.t) : ''}</p>` : (x.meetCut ? `<p class="muted">${meetTag(x.t)}</p>` : '');
+    const dueTxt = d => (d.left == null ? '前回の記録なし' : d.left < 0 ? `${-d.left}日 過ぎています` : `あと${d.left}日`);
     // 今すぐ受け取れる区域と、係に頼む区域を分ける（並びは、それぞれの中で選んだ並べ方のまま）
     const canGet = x => isFree(x.t) && canTake;
     const askWhy = x => canGet(x) ? '' : `<p class="muted">${isFree(x.t) ? '持てる枚数に届いています' : '係が貸し出す区域です'}</p>`;
-    // 「くわしく」の中身：期限の残り・軒数と前回の返却・途中で返却・ここからの距離・若い世代・地域のようす
-    // 若い世代の割合をカードに出したときは、くわしくの中に同じ行をくり返さない
-    const infoHtml = x => { const yl = ygLine(x), p = yl ? prof(x.t) : null;
-      return `${recoLine(x)}${reqInfoCore(yl ? Object.assign({}, x, { yg: null }) : x, showDist(x), 'req', !!(p && p.est))}`; };
+    // 「くわしく」の中身：選ぶときのめやす（会いやすい・地域・期限・前回の返却と途中で返却）と、会いやすい時間・地域のようす・準備のヒント（moreBody）
+    // 軒数・距離はカードの上に出ているので、くり返さない。推計の人数をカードに出したときも、くわしくの中でくり返さない
+    const infoHtml = x => { const t = x.t, yl = ygLine(x), p = yl ? prof(t) : null, pt = partialTag(t);
+      return moreBody(t, [
+        ['期限', x.sx && x.sx.d ? dueTxt(x.sx.d) : '', 1],
+        ['前回の返却', `${x.last ? fmtDay(x.last) : 'まだ回ったことがない区域'}${pt ? '<br>' + pt : ''}`, 1]
+      ], { noEst: !!(p && p.est) }); };
     const btnsHtml = x => { const t = x.t; return `<div class="pickbtns">${canGet(x)
           ? `<button class="btn small primary" data-take="${esc(t.id)}">受け取る</button>`
           : askOk ? `<button class="btn small" data-ask="${esc(t.id)}">係に頼む</button>` : ''}
@@ -959,6 +976,60 @@ button.ktag{cursor:pointer}
     mix: { name: 'いろいろな世代型', good: 'いろいろな世代が住んでいる地域です。', time: '曜日や時間帯を変えて',
       prep: ['いくつかの話題を用意する', '留守の家は、曜日や時間帯を変えて訪ねる'] }
   };
+  /* 地域のようすの中身（「地域のようす」の画面と、カードの「くわしく」の中で同じものを使う・2026-12-22） */
+  const profBar = (label, v, c) => `<div class="pbar"><span>${label}</span><div class="pbt"><i style="width:${Math.min(100, v / 0.6)}%"></i>` +
+    `${c != null ? `<b style="left:${Math.min(100, c / 0.6)}%" title="市の平均"></b>` : ''}</div><em>${Math.round(v)}%${c != null ? `<small>（市 ${Math.round(c)}%）</small>` : ''}</em></div>`;
+  function profFacts(p, noEst, inMore) { // noEst：推計の人数をカードの表に出したときは、くり返さない。inMore：くわしくの中（型と順位は「選ぶときのめやす」に出すので、くり返さない）
+    const T = TYPES[p.type], cv = p.cv || {}, r = v => Math.round(v * 10) / 10;
+    return `<p>${inMore ? '' : `<span class="agetype at-${p.type}">${T.name}</span> `}${T.good}</p>
+      <p class="muted"><span data-notr>${esc(p.aza)}</span>${p.naza > 1 ? ` ほか${p.naza - 1}地域` : ''}の年代の割合（赤い線は市の平均）</p>
+      ${profBar('子ども（0〜14歳）', p.c, cv.c)}${profBar(p.tl, p.tv, cv[p.tk])}${profBar('65歳以上', p.o, cv.o)}
+      ${p.c0 != null ? `<p class="muted">子どもの内訳：未就学（0〜4歳）${r(p.c0)}%・小学生ごろ（5〜9歳）${r(p.c1)}%・中学生ごろ（10〜14歳）${r(p.c2)}%</p>` : ''}
+      ${p.hi ? `<p class="muted">1世帯の人数：市の平均の${p.hi.toFixed(2)}倍</p>` : ''}
+      ${p.rank && p.rank.top && !inMore ? `<p><b>${p.tl}の割合は、市内${p.rank.n}地域で${p.rank.i}番目に多い地域です。</b></p>` : ''}
+      ${p.est && !noEst ? `<p>この区域には、${p.tl}がおよそ<b>${p.est}人</b>${p.estKids ? `、子どもがおよそ<b>${p.estKids}人</b>` : ''}住んでいる計算です。</p>` : ''}`;
+  }
+  const bestSlots = t => SLOTS.filter(s => nightOn() || !s.endsWith('・夜')).map(s => [s, meetChance(t, s).p]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const bestTxt = t => `これまでの記録もふくめた会える見込み：${bestSlots(t).map(([s, v]) => `${slotShort(s)} 約${pctTxt(v)}`).join('・')}`;
+  const PROF_NOTE = '字ごとの統計からの一般的な予想です。玄関の向こうの方は、一人ひとり違います。人数は、登録した家の数から割り出した目安です。';
+  /* カードの「くわしく」（2026-12-22 R A さん：1回押すだけで、細かいことまで分かりやすく。前は「〜世代型 ›」をもう1回押して「地域のようす」を開いていた）
+     ・はじめに見出しと中身の表（rows：[見出し, 中身]。中身のない行は出さない）で、この区域・このカードのこと
+     ・そのあと見出しつきで「会いやすい時間（予想）」「この地域のようす」「訪問の準備のヒント」。地域のようすの画面と同じ中身（年代の割合の棒・順位・人数・ヒント・出典）
+     ・年齢データのない区域は、会いやすい時間（記録からの見込み）と、係が決めた年代の1行（ageLine）だけ */
+  function moreBody(t, rows, o) {
+    o = o || {};
+    const p = prof(t), T = p && TYPES[p.type];
+    const sec = (h, body) => `<div class="kmsec"><p class="kmh">${h}</p>${body}</div>`;
+    const row = ([k, v]) => `<div class="kmrow"><span class="kmk">${k}</span><span class="kmv">${v}</span></div>`;
+    const bs = bestSlots(t);
+    // 会える見込みの根拠：年代のデータか、この区域の記録があるときだけ。どの時間帯も同じ値（データなし）なら、時間帯を決めつけない（監査 H-1）
+    const nRec = SLOTS.reduce((a, s) => a + (meetChance(t, s).n || 0), 0), basis = !!terrMix(t) || nRec > 0;
+    const spread = bs.length > 1 && basis && bs[0][1] - bs[bs.length - 1][1] >= 0.01;
+    const lead = spread && bs[0][1] - bs[1][1] >= 0.03;
+    // 選ぶときのめやす（2026-12-22 R A さん：区域を選ぶ判断材料を分かりやすく）：いちばん上の色つきの枠に、
+    //   いつ行くと会いやすいか（はっきり高い時間帯。なければカードの目印と同じ「夕方・土日向き」など。どちらもなければ出さない）・どんな地域か（統計からの予想）・
+    //   行の3つめが true の行（期限・前回の返却など）を集める。カードの上に出ている軒数・距離はくり返さない（監査 M-2）
+    const pick = [], ml = typeof meetLabel === 'function' ? meetLabel(t) : '';
+    if (lead) pick.push(['会いやすい', `${slotShort(bs[0][0])}<small>（見込み 約${pctTxt(bs[0][1])}）</small>`]);
+    else if (ml) pick.push(['会いやすい', `${esc(ml)}<small>（見込み）</small>`]);
+    if (p) pick.push(['地域', `<span class="agetype at-${p.type}">${T.name}</span>${p.rank && p.rank.top ? `<br><small>${p.tl}の割合 市内${p.rank.n}地域で${p.rank.i}番目</small>` : ''}<br><small class="muted">統計からの予想</small>`]);
+    rows.filter(r => r && r[1] && r[2]).forEach(r => pick.push(r));
+    let h = pick.length ? `<div class="kmpick"><p class="kmh">選ぶときのめやす</p><div class="kmkv">${pick.map(row).join('')}</div></div>` : '';
+    const kv = rows.filter(r => r && r[1] && !r[2]).map(row).join('');
+    if (kv) h += `<div class="kmkv">${kv}</div>`;
+    // 会える見込みは、高い順に3つを表の形で（1行の長い文にしない）。どれも同じ値のときは出さない
+    const best = spread ? `<p class="muted">${nRec > 0 ? 'これまでの記録もふくめた会える見込み（高い順）' : '年代からの会える見込み（高い順）'}</p><div class="kmkv">${bs.map(([sl, v]) => row([slotShort(sl), `約${pctTxt(v)}`])).join('')}</div>` : '';
+    const tm = `${o.slotLine || ''}${p ? `<p>${T.time}<small class="muted">（年代からの目安）</small></p>` : ''}${best}`;
+    h += sec('会いやすい時間（予想）', tm || '<p class="muted">まだ記録が少なく、分かりません</p>');
+    if (p) {
+      h += sec('この地域のようす', profFacts(p, o.noEst, true)) + sec('訪問の準備のヒント', `<ul class="plist">${T.prep.map(x => `<li>${x}</li>`).join('')}</ul>`) +
+        `<p class="hint hint-must">${PROF_NOTE}</p><p class="hint hint-must">${srcText(p.muni)}</p>`;
+    } else {
+      const al = typeof ageLine === 'function' ? ageLine(t) : '';
+      if (al) h += sec('この地域のようす', al);
+    }
+    return h;
+  }
   const AGE_F = ['c', 'y', 'm', 'o', 't', 'c0', 'c1', 'c2'];
   /* 市町村ごとの平均（人口で重みをつける） */
   function cityAvg(muni) {
@@ -1030,24 +1101,15 @@ button.ktag{cursor:pointer}
   function openProfile(tid, back) {
     const t = TID.get(tid), p = t && prof(t);
     if (!p) return;
-    const T = TYPES[p.type], cv = p.cv || {}, r = v => Math.round(v * 10) / 10;
-    const bar = (label, v, c) => `<div class="pbar"><span>${label}</span><div class="pbt"><i style="width:${Math.min(100, v / 0.6)}%"></i>` +
-      `${c != null ? `<b style="left:${Math.min(100, c / 0.6)}%" title="市の平均"></b>` : ''}</div><em>${Math.round(v)}%${c != null ? `<small>（市 ${Math.round(c)}%）</small>` : ''}</em></div>`;
-    const best = SLOTS.filter(s => nightOn() || !s.endsWith('・夜')).map(s => [s, meetChance(t, s).p]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const T = TYPES[p.type];
     setSheet(headHtml(t, 'この地域のようす', '統計からの予想') + `
-      <p><span class="agetype at-${p.type}">${T.name}</span> ${T.good}</p>
-      <p class="muted">${esc(p.aza)}${p.naza > 1 ? ` ほか${p.naza - 1}地域` : ''}の年代の割合（赤い線は市の平均）</p>
-      ${bar('子ども（0〜14歳）', p.c, cv.c)}${bar(p.tl, p.tv, cv[p.tk])}${bar('65歳以上', p.o, cv.o)}
-      ${p.c0 != null ? `<p class="muted">子どもの内訳：未就学（0〜4歳）${r(p.c0)}%・小学生ごろ（5〜9歳）${r(p.c1)}%・中学生ごろ（10〜14歳）${r(p.c2)}%</p>` : ''}
-      ${p.hi ? `<p class="muted">1世帯の人数：市の平均の${p.hi.toFixed(2)}倍</p>` : ''}
-      ${p.rank && p.rank.top ? `<p>${p.tl}の割合は、市内${p.rank.n}地域で<b>${p.rank.i}番目</b>に多い地域です。</p>` : ''}
-      ${p.est ? `<p>この区域には、${p.tl}がおよそ<b>${p.est}人</b>${p.estKids ? `、子どもがおよそ<b>${p.estKids}人</b>` : ''}住んでいる計算です。</p>` : ''}
+      ${profFacts(p)}
       <p class="q">会いやすい時間（予想）</p>
       <p>${T.time}<small class="muted">（年代からの目安）</small></p>
-      <p class="muted">これまでの記録もふくめた会える見込み：${best.map(([s, v]) => `${slotShort(s)} 約${pctTxt(v)}`).join('・')}</p>
+      <p class="muted">${bestTxt(t)}</p>
       <p class="q">訪問の準備のヒント</p>
       <ul class="plist">${T.prep.map(x => `<li>${x}</li>`).join('')}</ul>
-      <p class="hint hint-must">字ごとの統計からの一般的な予想です。玄関の向こうの方は、一人ひとり違います。人数は、登録した家の数から割り出した目安です。</p>
+      <p class="hint hint-must">${PROF_NOTE}</p>
       <p class="hint hint-must">${srcText(p.muni)}</p>
       <button class="btn block" id="profBack">${back ? 'もどる' : '閉じる'}</button>`);
     $('#profBack').onclick = () => {
@@ -1151,12 +1213,12 @@ button.ktag{cursor:pointer}
     const tags = [];
     if (dayOnlyN(x.keys.length)) tags.push('<span class="ktag">今日だけ</span>');
     if (p && KTYPE[p.type]) tags.push(`<button type="button" class="ktag" data-prof="${esc(t.id)}" data-back="away">${KTYPE[p.type]} ›</button>`);
-    const more = `${chanceTxt && sort !== 'easy' ? `<p class="metline">${chanceTxt}<small class="muted">（目安）</small></p>` : ''}
-      ${profLine(t, 'away')}
-      <p class="muted"><b>会えていない家 ${x.keys.length}軒</b>が、このカードに入ります${x.longDays && sort !== 'long' ? `<span>。いちばん長い家は${x.longDays}日会えていません</span>` : ''}</p>
-      ${(dist && sort !== 'near') || t.holder ? `<p class="muted">${[sort !== 'near' ? dist : '', t.holder ? 'あなたの区域' : ''].filter(Boolean).join('　')}</p>` : ''}
-      ${x.tc != null ? `<p class="muted">試した時間帯 ${x.tc}/${SLOTS.length}</p>` : ''}
-      ${x.ext ? '<p class="muted">区域は回り終えています（残りの留守宅）</p>' : ''}`;
+    const more = moreBody(t, [
+      ['いちばん長い家', x.longDays && sort !== 'long' ? `${x.longDays}日会えていません` : '', 1],
+      ['ここから', x.dist != null && sort !== 'near' ? `約${fmtDist(x.dist)}` : '', 1],
+      ['試した時間帯', x.tc != null ? `${x.tc}/${SLOTS.length}` : '', 1],
+      ['区域', [t.holder ? 'あなたの区域' : '', x.ext ? '区域は回り終えています（残りの留守宅）' : ''].filter(Boolean).join('<br>')]
+    ], { slotLine: chanceTxt && sort !== 'easy' ? `<p class="metline">${chanceTxt}<small class="muted">（目安）</small></p>` : '' });
     return `<article class="pick rqc rqaway">
         ${cardHead(t, x.keys.length)}
         <p class="kp-st">${x.freshNow ? '<span class="nowtag">今</span> ' : ''}${slotShort(x.slot)}にまだ訪ねていない家 ${fresh}軒${x.freshNow && (x.slot !== cur || x.freshNow !== x.fresh) ? `<span>（今まだ訪ねていない家 ${x.freshNow}軒）</span>` : ''}</p>
