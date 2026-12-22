@@ -3667,4 +3667,7 @@ window.KUIKI_I18N.es = {
 "{0}の注意「{1}」を外します。地図の！の印も、ほかに注意がなければ消えます。まちがえたときは、お知らせの「取り消す」でもどせます。": "Se quitará el aviso «{1}» de {0}. Si no hay otros avisos, también desaparece la marca ! del mapa. Si se equivoca, puede deshacerlo con «Deshacer» en el mensaje.",
 "注意の内容": "Contenido del aviso",
 "その家を訪ねる人みんなが見ます。名前・病気・家庭の事情など、個人のことは書かないでください。": "Lo verán todos los que visiten esta casa. No escriba datos personales como nombres, enfermedades o asuntos familiares.",
+"場所だけの注意": "Aviso solo de ubicación",
+"変更はありません": "No hay cambios",
+"ほかの部屋の注意（{0}件）": "Avisos de otros departamentos ({0})",
 };

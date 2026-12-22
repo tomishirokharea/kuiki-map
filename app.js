@@ -5688,7 +5688,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     else if (dnc) b += `<div class="notice refnote"><b>拒否の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">拒否マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
     if (h.ban) b += banNotice(h);
     if (unit) b += bldMemoHtml(h);
-    if (window.chuiNotice) b += window.chuiNotice(h, unit, { back: () => openTarget(hid, unit, fromBuilding, review) }); // 注意（！）。行を押すと直す・外す（2026-12-22）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
+    if (window.chuiNotice) b += window.chuiNotice(h, unit, { back: st.step !== 'result' && st.step !== 'review' ? null : () => openTarget(hid, unit, fromBuilding, review) }); // 注意（！）。行を押すと直す・外す（2026-12-22）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
 
 
     // 会えた・留守の画面では、拒否のボタンを置かず「会えた」の長押しの枠に出す（2026-12-15 R A さん）。これまでの記録などは、はじめから見せる（2026.13.210）
@@ -7888,7 +7888,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       ? `<div class="ustrips">${groups.map(([g, us]) => `<p class="ugrp">${esc(g || 'そのほか')}</p>${us.length ? `<div class="unitstrip">${us.map(chip).join('')}</div>` : '<p class="muted ufnone">部屋なし</p>'}`).join('')}</div>`
       : `<div class="unitstrip">${h.units.map(chip).join('')}</div>`;
     b += banNotice(h) + bldMemoHtml(h);
-    if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx], { all: true, cur: st.finished ? '' : h.units[idx], back: () => openAptSeq(hid, (houseById(hid) || h).units[idx], st.finished) }); // 注意（！）。行を押すと直す・外す
+    if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx], { all: true, cur: st.finished ? '' : h.units[idx], back: st.step !== 'result' ? null : () => openAptSeq(hid, (houseById(hid) || h).units[idx], st.finished) }); // 注意（！）。行を押すと直す・外す
     if (st.finished) {
       b += `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
         <button class="btn primary block" data-close>閉じる</button>

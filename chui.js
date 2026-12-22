@@ -68,6 +68,8 @@
   .chedit .chgo{flex:none;font-size:15px;font-weight:700;color:#B4470A;white-space:nowrap}
   .chedit .chgo span{margin-left:2px;font-size:18px}
   .notice.chui li.cur .chedit{border-width:2.5px;border-color:#E8590C}
+  .notice.chui .chmore summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+  .notice.chui .chmore ul{list-style:none;padding-left:0;margin:0}
   .chcur{display:inline-block;font-size:13px;font-weight:700;background:#E8590C;color:#fff;border-radius:99px;padding:0 7px;margin-left:4px;vertical-align:1px}
   .chrow .note{display:block;color:#3F2D00;background:#FEF9C3;border-radius:6px;padding:1px 6px;margin:2px 0;font-size:14px;word-break:break-all}
   `;
@@ -147,15 +149,22 @@
     let ns;
     if (o.all && h && h.type === 'apt') {
       const an = aptNotes(h);
-      ns = an.bld.slice();
-      h.units.forEach(u => (an.rooms.get(u) || []).forEach(x => ns.push(Object.assign({ cur: u === o.cur }, x))));
+      // いまの部屋の注意をいちばん上に（ほかの部屋の注意が多くても、いまの部屋の注意が埋もれないように・監査 1）。そのあと建物、ほかの部屋を部屋の順に
+      const cur = (o.cur && an.rooms.get(o.cur)) || [];
+      ns = cur.map(x => Object.assign({ cur: true }, x)).concat(an.bld);
+      h.units.forEach(u => { if (u !== o.cur) (an.rooms.get(u) || []).forEach(x => ns.push(x)); });
     } else ns = notesFor(h, unit);
+    editBack = ns.length && typeof o.back === 'function' ? o.back : null;
     if (!ns.length) return '';
-    editBack = typeof o.back === 'function' ? o.back : null;
     const body = x => `${x.lab ? `<b>${labHtml(x.lab)}</b>：` : ''}<span data-notr>${esc(x.v.n || '注意してください')}</span>${x.cur ? ' <small class="chcur">いまの部屋</small>' : ''}`;
-    const li = ns.map(x => editBack
+    const row = x => (editBack
       ? `<li${x.cur ? ' class="cur"' : ''}><button type="button" class="chedit" data-chedit="${esc(x.k)}"><span class="cht">${body(x)}</span><span class="chgo">直す<span aria-hidden="true">›</span></span></button></li>`
-      : `<li${x.cur ? ' class="cur"' : ''}>${body(x)}</li>`).join('');
+      : `<li${x.cur ? ' class="cur"' : ''}>${body(x)}</li>`);
+    // ほかの部屋の注意がとても多い建物（7件から）は、たたんでおく（会えた・留守のボタンが下に押し出されないように・監査 1）。部屋の！はそのまま出る
+    const nCur = ns.filter(x => x.cur).length, rest = ns.slice(nCur);
+    const li = o.all && rest.length > 6
+      ? ns.slice(0, nCur).map(row).join('') + `<li class="chmore"><details><summary>ほかの部屋の注意（${rest.length}件）</summary><ul>${rest.map(row).join('')}</ul></details></li>`
+      : ns.map(row).join('');
     return `<div class="notice chui${editBack ? ' edit' : ''}"><b><span class="ci">！</span>注意</b>（訪問の前に読んでください）<ul>${li}</ul></div>`;
   }
   window.chuiNotice = notice;
@@ -250,6 +259,8 @@
   function openEdit(k, back) {
     const v = C()[k];
     const ret = () => { if (typeof back === 'function') back(); else closeSheet(); };
+    // 「取り消す」を押したとき：もとにもどしたあと（同じ流れの中で）、もとの画面をもう一度開く（監査 3）
+    const reopen = () => { if (typeof back === 'function') setTimeout(back, 0); };
     if (!v || typeof v !== 'object') { toast('この注意は、もうありません'); ret(); return; }
     const hid = isPinK(k) ? v.h : parseKey(k)[0], h = hid ? houseById(hid) : null;
     const t = h && h.terrId ? terrById(h.terrId) : v.t ? terrById(v.t) : null;
@@ -263,13 +274,13 @@
     $('#ceBack').onclick = ret;
     $('#ceSave').onclick = () => {
       const n = $('#ceN').value.replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
-      if (n === (v.n || '')) { ret(); return; } // 変えていない
-      (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('注意を保存しました', () => { const cur = C()[k]; if (!cur) return; const o = Object.assign({}, cur, { at: now() }); if (n) o.n = n; else delete o.n; C()[k] = o; });
+      if (n === (v.n || '')) { toast('変更はありません'); ret(); return; } // 変えていない
+      (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('注意を保存しました', () => { const cur = C()[k]; if (!cur) return; const o = Object.assign({}, cur, { at: now() }); if (n) o.n = n; else delete o.n; C()[k] = o; }, reopen);
       ret();
     };
     $('#ceDel').onclick = async () => {
       if (!await ask('この注意を外しますか？', { title: '注意を外しますか？', body: `${where}の注意「${v.n || '注意してください'}」を外します。地図の！の印も、ほかに注意がなければ消えます。まちがえたときは、お知らせの「取り消す」でもどせます。`, ok: '外す' })) return;
-      (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('注意を外しました', () => { delete C()[k]; });
+      (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('注意を外しました', () => { delete C()[k]; }, reopen);
       ret();
     };
   }

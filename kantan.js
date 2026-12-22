@@ -292,7 +292,7 @@
         b += `<div class="notice refnote"><b>拒否の${what}です。訪問しないでください。</b>${isAdmin() ? '<span class="actions"><button class="btn small" id="unDnc">拒否マークを外す</button></span>' : ''}</div>`;
       }
       if (!dnc && typeof dncAskNote === 'function') b += dncAskNote(k); // 拒否の申し出（2026-12-15）
-      if (window.chuiNotice) b += window.chuiNotice(h, unit, { back: () => simpleTarget(hid, unit, fromBuilding) }); // 注意（！）。押すと直す・外す（2026-12-22）
+      if (window.chuiNotice) b += window.chuiNotice(h, unit, { back: st.step !== 'result' ? null : () => simpleTarget(hid, unit, fromBuilding) }); // 注意（！）。押すと直す・外す（2026-12-22）
       if (!blocked && st.step === 'result') b += recentOtherHtml(k);
       if (!dnc && recentMet(k)) {
         const m = sum(k).met;
