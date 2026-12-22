@@ -1143,7 +1143,7 @@ button.ktag{cursor:pointer}
         const idx = unmetIndex(), RM = awayRecoMap(), UA = new Map(unclaimedAll().map(x => [x.t.id, x.days]));
         let list = withAway(awaySuggestions(u.id, slots), idx);
         const have = new Set(list.map(x => x.t.id)), miss = new Set([...RM.keys()].filter(id => !have.has(id)));
-        if (miss.size) list = list.concat(withAway(nobodyAll().filter(x => miss.has(x.t.id)).map(x => Object.assign({}, x)), idx));
+        if (miss.size) list = list.concat(withAway(nobodyAll().filter(x => miss.has(x.t.id)).map(x => Object.assign({}, x, { dist: myPos ? distM(myPos, center(x.t.polygon)) : null })), idx));
         // rd：待っている日数（重点の時間帯のカードも、受け取られていないカードといっしょに日数の長い順・監査 L-3）
         list.forEach(x => { const r = RM.get(x.t.id); Object.assign(x, { chance: meetChance(x.t, x.slot).p, reco: !!r || !!x.focus, rk: r && r.due ? 0 : r || x.focus ? 1 : 2, rl: r ? r.left : 0, rd: r ? r.days : UA.get(x.t.id) || 0 }); });
         const yv = x => { const p = prof(x.t); return p ? p.tv : -1; };

@@ -158,8 +158,8 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   ok(/今月中に出したい区域/.test(td) && /B1/.test(td) && /B2/.test(td), '今日の対応：今月中に出したい区域の行に B1・B2', td.slice(0, 200));
   // 2026.13.229：急ぎの A も今月中の1行にまとめ、期限の近い順に残りの日数。「期限まで60日以内」の行はない
   ok(/今月中に出したい区域　3区域/.test(td) && /区域A（あと30日）、区域B1（あと90日）、区域B2（あと100日）/.test(td) && !/日以内の区域/.test(td), '今日の対応：今月中の1行に急ぎもまとめ、期限の近い順にあと○日・60日以内の行なし', td.slice(0, 300));
-  // 返却の目安が短い（30日）と、急ぎの A（あと30日）は monthNeed に入らないことがあるが、今月中の行には必ず出す（監査 M-2）
-  const td30 = await pg.evaluate(async () => { D().settings.lendDays = 30; Store.save(); KM.memoClear(); renderAdmin(); paintToday(); await new Promise(r => setTimeout(r, 300)); const e = document.getElementById('adToday'); const t = e ? e.textContent : ''; D().settings.lendDays = 120; Store.save(); KM.memoClear(); return t; });
+  // 返却の目安が短い（10日）と、急ぎの A（あと30日）は monthNeed に入らないことがあるが、今月中の行には必ず出す（監査 M-2）
+  const td30 = await pg.evaluate(async () => { D().settings.lendDays = 10; Store.save(); KM.memoClear(); renderAdmin(); paintToday(); await new Promise(r => setTimeout(r, 300)); const e = document.getElementById('adToday'); const t = e ? e.textContent : ''; D().settings.lendDays = 120; Store.save(); KM.memoClear(); return t; });
   ok(/区域A（あと30日）/.test(td30), '今日の対応：返却の目安が短くても、急ぎの区域は今月中の行に出る', td30.slice(0, 300));
   ok(!errs.length, '今日の対応：エラーなし', errs);
   await ctx.close();
