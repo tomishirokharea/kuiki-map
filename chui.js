@@ -57,6 +57,21 @@
   .ch-seg button .pin{width:26px;height:26px;font-size:14px;border-width:2px}
   .ch-seg button[aria-pressed="true"]{border-color:var(--brand-ink);background:var(--terr-soft);box-shadow:inset 0 0 0 1px var(--brand-ink)}
   .chrow .tx b{white-space:normal}
+  /* 集合住宅の部屋の一覧：注意のある部屋に「！」（右下。左上は種別・右上は緑のチェック・2026-12-22） */
+  .uchip .ucau{position:absolute;right:-7px;bottom:-9px;width:20px;height:20px;border-radius:99px;background:#E8590C;color:#fff;font-size:12px;font-weight:900;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 3px #0005;line-height:1}
+  /* 記録の画面の注意：行を押すと直す・外す画面（2026-12-22） */
+  .notice.chui.edit ul{list-style:none;padding-left:0}
+  .notice.chui.edit li{margin:6px 0 0}
+  .notice.chui li.cur b{text-decoration:underline;text-underline-offset:3px}
+  .chedit{width:100%;min-height:48px;display:flex;align-items:center;gap:8px;text-align:left;background:#fff;border:1.5px solid #F1B48A;border-radius:10px;padding:6px 10px;font:inherit;font-size:17px;color:inherit}
+  .chedit .cht{flex:1;min-width:0;word-break:break-all}
+  .chedit .chgo{flex:none;font-size:15px;font-weight:700;color:#B4470A;white-space:nowrap}
+  .chedit .chgo span{margin-left:2px;font-size:18px}
+  .notice.chui li.cur .chedit{border-width:2.5px;border-color:#E8590C}
+  .notice.chui li.chmore{list-style:none}
+  .notice.chui .chmore summary{min-height:44px;display:list-item;padding-top:10px;font-weight:700;cursor:pointer;color:#B4470A}
+  .notice.chui .chmore ul{list-style:none;padding-left:0;margin:0}
+  .chcur{display:inline-block;font-size:13px;font-weight:700;background:#E8590C;color:#fff;border-radius:99px;padding:0 7px;margin-left:4px;vertical-align:1px}
   .chrow .note{display:block;color:#3F2D00;background:#FEF9C3;border-radius:6px;padding:1px 6px;margin:2px 0;font-size:14px;word-break:break-all}
   `;
   document.head.appendChild(css);
@@ -104,14 +119,57 @@
     for (const k in m) { const v = m[k]; if (v && v.room && v.h === h.id) return true; }
     return false;
   }
-  /* 記録の画面に出す注意 */
-  function notice(h, unit) {
-    const ns = notesFor(h, unit);
+  /* 集合住宅の部屋ごとの注意（2026-12-22）：部屋の一覧で、どの部屋に注意があるかをひと目で出すため。
+     部屋（h.units の名前）ごとに、その部屋の注意（「家id|部屋」のキーと、場所だけの印の room）をまとめる。
+     返すもの：{ bld: 建物ぜんたいの注意の配列, rooms: Map(部屋 → 注意の配列) } */
+  function aptNotes(h) {
+    const m = C(), rooms = new Map(), bld = [];
+    if (!h || h.type !== 'apt') return { bld, rooms };
+    const put = (u, k, v) => { if (!v || typeof v !== 'object') return; const a = rooms.get(u) || rooms.set(u, []).get(u); if (!a.some(x => x.k === k)) a.push({ k, v, lab: roomLabU(h, u, v) }); };
+    const kb = K(h.id, '');
+    if (m[kb] && typeof m[kb] === 'object') bld.push({ k: kb, v: m[kb], lab: '建物' });
+    h.units.forEach(u => put(u, K(h.id, u), m[K(h.id, u)]));
+    for (const k in m) {
+      const v = m[k];
+      if (!v || !v.room || !((v.h && v.h === h.id) || (v.cid && h.cid && v.cid === h.cid))) continue;
+      const u = h.units.find(x => roomInUnit(v.room, String(uName(h, x))));
+      if (u != null) put(u, k, v); else bld.push({ k, v, lab: roomLab(v.room) }); // 今の部屋の名前に合わない部屋の注意も、消さずに出す
+    }
+    return { bld, rooms };
+  }
+  function roomLabU(h, u, v) { return v && v.room ? roomLab(v.room) : roomLab(String(uName(h, u))); }
+  /* 見出し（建物・○○号室）：部屋の名前だけを訳さない（スペイン語で「号室」「建物」は訳す・2026-12-22） */
+  const labHtml = l => (l === '建物' ? '建物' : /号室$/.test(l) ? `<span data-notr>${esc(l.slice(0, -2))}</span>号室` : `<span data-notr>${esc(l)}</span>`);
+  /* 注意の行を押したときにもどる画面（記録の画面が notice を描くたびに入れかわる） */
+  let editBack = null;
+  /* 記録の画面に出す注意
+     opt.all：集合住宅の続けて入力の画面。建物と、すべての部屋の注意を部屋の順に出す（opt.cur の部屋は「いまの部屋」）
+     opt.back：あれば、注意の行を押すと、その注意を直す・外す画面を開く。閉じると opt.back() でもとの画面にもどる */
+  function notice(h, unit, opt) {
+    const o = opt || {};
+    let ns;
+    if (o.all && h && h.type === 'apt') {
+      const an = aptNotes(h);
+      // いまの部屋の注意をいちばん上に（ほかの部屋の注意が多くても、いまの部屋の注意が埋もれないように・監査 1）。そのあと建物、ほかの部屋を部屋の順に
+      const cur = (o.cur && an.rooms.get(o.cur)) || [];
+      ns = cur.map(x => Object.assign({ cur: true }, x)).concat(an.bld.map(x => Object.assign({ top: true }, x))); // top：たたまない（いまの部屋・建物）
+      h.units.forEach(u => { if (u !== o.cur) (an.rooms.get(u) || []).forEach(x => ns.push(x)); });
+    } else ns = notesFor(h, unit);
+    editBack = ns.length && typeof o.back === 'function' ? o.back : null;
     if (!ns.length) return '';
-    const li = ns.map(x => `<li>${x.lab ? `<b data-notr>${esc(x.lab)}</b>：` : ''}<span data-notr>${esc(x.v.n || '注意してください')}</span></li>`).join('');
-    return `<div class="notice chui"><b><span class="ci">！</span>注意</b>（訪問の前に読んでください）<ul>${li}</ul></div>`;
+    const body = x => `${x.lab ? `<b>${labHtml(x.lab)}</b>：` : ''}<span data-notr>${esc(x.v.n || '注意してください')}</span>${x.cur ? ' <small class="chcur">いまの部屋</small>' : ''}`;
+    const row = x => (editBack
+      ? `<li${x.cur ? ' class="cur"' : ''}><button type="button" class="chedit" data-chedit="${esc(x.k)}"><span class="cht">${body(x)}</span><span class="chgo">直す<span aria-hidden="true">›</span></span></button></li>`
+      : `<li${x.cur ? ' class="cur"' : ''}>${body(x)}</li>`);
+    // ほかの部屋の注意がとても多い建物（7件から）は、たたんでおく（会えた・留守のボタンが下に押し出されないように・監査 1）。部屋の！はそのまま出る
+    const top = ns.filter(x => x.cur || x.top), rest = ns.filter(x => !x.cur && !x.top);
+    const li = o.all && rest.length > 6
+      ? top.map(row).join('') + `<li class="chmore"><details><summary>ほかの部屋の注意（${rest.length}件）</summary><ul>${rest.map(row).join('')}</ul></details></li>`
+      : ns.map(row).join('');
+    return `<div class="notice chui${editBack ? ' edit' : ''}"><b><span class="ci">！</span>注意</b>（訪問の前に読んでください）<ul>${li}</ul></div>`;
   }
   window.chuiNotice = notice;
+  window.chuiAptNotes = aptNotes;
   window.chuiHas = hasMark;
   window.chuiNotes = notesFor;
 
@@ -189,6 +247,51 @@
   }
   const markMsg = (st, k) => (st.kind === 'warn' ? '注意（！）の印を保存しました' : st.kind === 'dnc' ? (typeof dncAskOn === 'function' && dncAskOn() ? (k && typeof dncAskMine === 'function' && dncAskMine(k) ? '拒否の申し出は、もう区域係に届いています' : '拒否の申し出を区域係に知らせました') : '拒否の印にしました') : st.kind === 'skip' ? '訪問しない印にしました' : '印を外しました');
   window.chuiMark = { html: markHtml, keep: markKeep, bind: markBind, changed: markChanged, apply: markApply, msg: markMsg };
+
+  /* ---------- 記録の画面の注意を押したとき：直す・外す（2026-12-22） ----------
+     だれでも直せる・外せる（家の編集の「この家の印」と同じ）。外すときは確かめてから（お知らせの「取り消す」でももどせる） */
+  function placeShort(k, v) {
+    if (isPinK(k)) return v.room ? roomLab(v.room) : '場所だけの注意';
+    const [hid, unit] = parseKey(k), h = houseById(hid);
+    if (!h) return '';
+    if (h.type === 'apt') return unit ? roomLab(String(uName(h, unit))) : '建物ぜんたい';
+    return h.label || 'この家';
+  }
+  function openEdit(k, back) {
+    const v = C()[k];
+    const ret = () => { if (typeof back === 'function') back(); else closeSheet(); };
+    // 「取り消す」を押したとき：もとにもどしたあと（同じ流れの中で）、もとの画面をもう一度開く（監査 3）
+    const reopen = () => { if (typeof back === 'function') setTimeout(back, 0); };
+    if (!v || typeof v !== 'object') { toast('この注意は、もうありません'); ret(); return; }
+    const hid = isPinK(k) ? v.h : parseKey(k)[0], h = hid ? houseById(hid) : null;
+    const t = h && h.terrId ? terrById(h.terrId) : v.t ? terrById(v.t) : null;
+    const where = placeShort(k, v);
+    setSheet(headHtml(t, '注意を直す', `${h && h.type === 'apt' && h.label ? `<span data-notr>${esc(h.label)}</span>　` : ''}${where === '建物ぜんたい' || where === '場所だけの注意' ? where : labHtml(where)}`) + `
+      <label class="field"><span>注意の内容</span><textarea id="ceN" maxlength="80" placeholder="${NOTE_HINT}" style="width:100%;min-height:80px;font-size:17px;border:2px solid var(--line);border-radius:12px;padding:8px 10px;font-family:inherit">${esc(v.n || '')}</textarea>
+        <small class="hint">${NOTE_RULE}</small></label>
+      <button type="button" class="btn primary block" id="ceSave">保存する</button>
+      <button type="button" class="btn block danger" id="ceDel">注意を外す</button>
+      <button type="button" class="btn block" id="ceBack">もどる</button>`);
+    $('#ceBack').onclick = ret;
+    $('#ceSave').onclick = () => {
+      const n = $('#ceN').value.replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+      if (n === (v.n || '')) { toast('変更はありません'); ret(); return; } // 変えていない
+      (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('注意を保存しました', () => { const cur = C()[k]; if (!cur) return; const o = Object.assign({}, cur, { at: now() }); if (n) o.n = n; else delete o.n; C()[k] = o; }, reopen);
+      ret();
+    };
+    $('#ceDel').onclick = async () => {
+      if (!await ask('この注意を外しますか？', { title: '注意を外しますか？', body: `${where}の注意「${v.n || '注意してください'}」を外します。地図の！の印も、ほかに注意がなければ消えます。まちがえたときは、お知らせの「取り消す」でもどせます。`, ok: '外す' })) return;
+      (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('注意を外しました', () => { delete C()[k]; }, reopen);
+      ret();
+    };
+  }
+  window.openChuiEdit = openEdit;
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest('#sheet [data-chedit]');
+    if (!b) return;
+    e.preventDefault();
+    openEdit(b.dataset.chedit, editBack);
+  });
 
   /* ---------- 地図：場所だけの注意（家とつながっていない） ---------- */
   let layer = null;

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.229';
+var APP_JS_VER = '2026.13.230';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3221,6 +3221,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.230', items: [ // 起動時のお知らせには出さない（小さな見た目の足し・2026-12-22 R A さんの声）
+    ['！', '集合住宅の部屋の一覧で、注意（！）のある部屋の番号に「！」を付けました。開いたときから、下の注意の枠に建物とすべての部屋の注意が出ます。注意を押すと、その場で直したり外したりできます。']
+  ] },
   { v: '2026.13.229', items: [ // 起動時のお知らせには出さない（R A さんの決め・2026-12-22）
     ['区', '「区域をもらう」の札を「区域係のおすすめ」1つにしました（前の「急ぎ」「今月中」）。並ぶ順番は今までどおりです。'],
     ['並', '「区域をもらう」の並べ方の「返却から長い順」をなくし、「エレベーターありが先」の名前を「EV付集合住宅」にしました。'],
@@ -5685,7 +5688,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     else if (dnc) b += `<div class="notice refnote"><b>拒否の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">拒否マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
     if (h.ban) b += banNotice(h);
     if (unit) b += bldMemoHtml(h);
-    if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
+    if (window.chuiNotice) b += window.chuiNotice(h, unit, { back: st.step !== 'result' && st.step !== 'review' ? null : () => openTarget(hid, unit, fromBuilding, review) }); // 注意（！）。行を押すと直す・外す（2026-12-22）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
 
 
     // 会えた・留守の画面では、拒否のボタンを置かず「会えた」の長押しの枠に出す（2026-12-15 R A さん）。これまでの記録などは、はじめから見せる（2026.13.210）
@@ -7873,9 +7876,11 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       // 今回の巡回で会えた部屋は、あとから留守の記録が付いても「会」（地図の印 pinState と同じ「いつから」で決める。
       // 受け取っていない区域・留守宅カードの段階は periodStart（返却・回り終えた日から）・2026.13.150）。自分の区域の留守宅カードで回るときも periodStart（roundOnly）
       const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !roundOnly || visitedSince(K(hid, u), since) ? (s0 === 'away' && metFrom(K(hid, u), roundOnly ? since : periodStart(h)) ? 'met' : s0) : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u),
-        pv = s === 'new' ? prevRes(K(hid, u), s0) : '', g = UST_GLYPH[s] || UST_GLYPH[pv];
-      return `<button class="uchip st-${s}${pv ? ' pv pv-' + pv : ''}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : pv ? '（受け取る前 ' + UST_NAME[pv] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}</button>`;
+        pv = s === 'new' ? prevRes(K(hid, u), s0) : '', g = UST_GLYPH[s] || UST_GLYPH[pv], cau = cauRooms.has(u);
+      return `<button class="uchip st-${s}${pv ? ' pv pv-' + pv : ''}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : pv ? '（受け取る前 ' + UST_NAME[pv] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}${cau ? '（注意あり）' : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}${cau ? '<b class="ucau" aria-hidden="true">！</b>' : ''}</button>`;
     };
+    // 注意（！）のある部屋：部屋の一覧に「！」を付け、下の注意の枠に建物と全部の部屋の注意を出す（開いたときから、どの部屋に何の注意があるか分かるように・2026-12-22）
+    const cauRooms = window.chuiAptNotes ? window.chuiAptNotes(h).rooms : new Map();
     // 部屋のない階（1階が駐車場など）も「部屋なし」として出す。建物の編集と同じく、部屋が3階までにあれば1階から（2026.13.202）
     const groups = seqFloorGroups(h);
     if (mine) b += `<div class="notice minepart"><b>あなたの範囲：${esc(roomsText(h, h.units.filter(isMine)))}</b><br><span class="mk"></span>緑のわくの部屋を回ります。うすい部屋は、ほかの人の範囲です。</div>`;
@@ -7883,7 +7888,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       ? `<div class="ustrips">${groups.map(([g, us]) => `<p class="ugrp">${esc(g || 'そのほか')}</p>${us.length ? `<div class="unitstrip">${us.map(chip).join('')}</div>` : '<p class="muted ufnone">部屋なし</p>'}`).join('')}</div>`
       : `<div class="unitstrip">${h.units.map(chip).join('')}</div>`;
     b += banNotice(h) + bldMemoHtml(h);
-    if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx]); // 注意（！）
+    if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx], { all: true, cur: st.finished ? '' : h.units[idx], back: st.step !== 'result' ? null : () => openAptSeq(hid, (houseById(hid) || h).units[idx], st.finished) }); // 注意（！）。行を押すと直す・外す
     if (st.finished) {
       b += `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
         <button class="btn primary block" data-close>閉じる</button>
