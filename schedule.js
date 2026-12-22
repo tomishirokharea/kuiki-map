@@ -668,7 +668,27 @@ button.ktag{cursor:pointer}
 .ksort[open]>summary::after{content:'▴'}
 .ksort .sortchips{margin-top:10px}
 .krain{margin:6px 0 4px;font-size:17px;color:#1E3A8A}
-.krain small{margin-left:8px;font-size:14px;color:var(--ink2);white-space:nowrap}`;
+.krain small{margin-left:8px;font-size:14px;color:var(--ink2);white-space:nowrap}
+/* 区域をもらうの1区域＝1枚のカード（2026-12-22 R A さん）：うすい灰色の地に白いカード。番号の枠・名前・軒数・目印・ボタン。ほかはくわしくの中 */
+.rqlist{background:var(--bg);margin:8px -16px 10px;padding:12px 12px 2px}
+.rqlist>.q{margin:2px 4px 8px}
+.pick.rqc{display:block;background:var(--paper);border:2px solid var(--line);border-radius:var(--r);padding:12px 12px 0;margin:0 0 14px;box-shadow:0 2px 6px #17324D1A}
+.rqh{display:flex;align-items:center;gap:12px}
+.rqh .stamp{flex:none}
+.rqh .stamp.sm.long{font-size:17px;letter-spacing:-.03em}
+.rqnm{flex:1;min-width:0;line-height:1.35}
+.rqnm>b{display:block;font-size:21px;overflow-wrap:anywhere}
+.rqnm>span{display:block;color:var(--ink2);font-size:16px;overflow-wrap:anywhere}
+.rqn{flex:none;align-self:flex-start;color:var(--ink2);font-size:16px;white-space:nowrap}
+.rqn b{font-size:24px;color:var(--ink);margin-right:.15em}
+.rqc .kp-st{font-size:17px;margin:8px 0 0}
+.rqyg{margin:8px 0 0;color:var(--young);font-weight:700;font-size:16px}
+.rqc>.muted{margin:8px 0 0}
+.rqf{border-top:1px solid var(--line);margin:12px -12px 0;padding:12px 12px 2px;background:#FAFBFA;border-radius:0 0 calc(var(--r) - 2px) calc(var(--r) - 2px)}
+.rqf .pickbtns{display:grid;grid-template-columns:2fr 1fr;gap:10px;width:100%}
+.rqf .pickbtns .btn{width:100%;min-width:0;justify-self:stretch}
+.rqf .pickbtns .btn:only-child{grid-column:1/-1}
+.rqf .kp-more[open]{background:#fff;margin:0 -2px 8px}`;
   document.head.appendChild(cssK);
   // はじめは5件と「もっと見る」（10/09 の指示書3.4・改善案A2。2026.13.156 からは、くわしい表示も同じ・留守宅カードも同じ件数）。
   // 並べ方を変えたとき・地図で見てもどったとき・集まりを切りかえたときは、開いたまま。開き直したとき・区域カード⇔留守宅カードを切りかえたときは5件から
@@ -696,9 +716,8 @@ button.ktag{cursor:pointer}
     const ml = meetLabel(t); if (ml) out.push(`<span class="ktag">${esc(ml)}</span>`);
     const p = prof(t);
     if (p && KTYPE[p.type]) out.push(`<button type="button" class="ktag" data-prof="${esc(t.id)}" data-back="${esc(back)}">${KTYPE[p.type]} ›</button>`);
+    // 「区域係のおすすめ」の札は出さない（おすすめ順でいちばん上に並ぶので足りる・R A さん 2026-12-22 午後。前は急ぎ・今月中にこの札を1つ）
     const tags = out.slice(0, 2);
-    // 急ぎ・今月中（年1回の期限に間に合わせたい区域）は、受け取る人には「区域係のおすすめ」の札1つで出す（急ぎ・今月中は係の中の言葉・R A さん 2026-12-22）
-    if (x.sx && (x.sx.pin || x.sx.month)) tags.unshift('<span class="ktag kreco">区域係のおすすめ</span>');
     return tags.length ? `<p class="ktags">${tags.join('')}</p>` : '';
   }
   window.openRequestSheet = function (g) {
@@ -728,32 +747,47 @@ button.ktag{cursor:pointer}
     // 期限が近い区域（急ぎ）・今月中の区域も、雨の日は集合住宅のカードの下（雨の日は集合住宅をいちばん上に・2026-12-18 R A さんの声。前は急ぎだけいちばん上）。
     // 集合住宅どうし・そのほかどうしでは、急ぎ・今月中が先（監査 M-2）
     if (rainHit) list.sort((a, b) => (aptCardRank(a.t) - aptCardRank(b.t)) || (b.sx.tier - a.sx.tier) || (a.sx.order - b.sx.order));
-    // 今月中の区域は、期限まで120日ほどあっても「余裕あり」とは出さず「そろそろ」に（札と言っていることが逆に見えないように・監査 L-1）。意味も1行そえる（L-2）
-    // 急ぎ・今月中の区域は「区域係のおすすめ」の札1つ（R A さん 2026-12-22）。期限の残り日数は、くわしい表示のこの行にだけ残す
-    const recoLine = x => `<p class="muted">${x.sx.pin || x.sx.month ? '<span class="focustag">区域係のおすすめ</span> ' : ''}${chip(x.sx.month && x.sx.d.st === 'ok' ? 'soon' : x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>`;
+    // 期限の残り日数は「くわしく」の中にだけ（「そろそろ」などの札・「区域係のおすすめ」は出さない・R A さん 2026-12-22）。会いやすい時間はカードの目印にあるので、ここには書かない
+    const recoLine = x => x.sx && x.sx.d ? `<p class="muted">${leftTxt(x.sx.d)}</p>` : '';
     // 今すぐ受け取れる区域と、係に頼む区域を分ける（並びは、それぞれの中で選んだ並べ方のまま）
     const canGet = x => isFree(x.t) && canTake;
     const askWhy = x => canGet(x) ? '' : `<p class="muted">${isFree(x.t) ? '持てる枚数に届いています' : '係が貸し出す区域です'}</p>`;
-    // くわしい表示の各行（簡単モードでは「くわしく」の中に入れる）
-    const infoHtml = x => `${reqSort === 'reco' ? recoLine(x) : ''}${reqInfoCore(x, showDist(x), 'req')}`;
+    // 「くわしく」の中身：期限の残り・軒数と前回の返却・途中で返却・ここからの距離・若い世代・地域のようす
+    // 若い世代の割合をカードに出したときは、くわしくの中に同じ行をくり返さない
+    const infoHtml = x => `${recoLine(x)}${reqInfoCore(ygLine(x) ? Object.assign({}, x, { yg: null }) : x, showDist(x), 'req')}`;
     const btnsHtml = x => { const t = x.t; return `<div class="pickbtns">${canGet(x)
           ? `<button class="btn small primary" data-take="${esc(t.id)}">受け取る</button>`
           : askOk ? `<button class="btn small" data-ask="${esc(t.id)}">係に頼む</button>` : ''}
           ${window.nozoku ? `<button class="btn small" data-peek="${esc(t.id)}" aria-label="区域${esc(t.no)}の場所を地図で見る">地図</button>` : ''}</div>`; };
-    const rowHtml = x => { const t = x.t; return SIMPLE ? kRow(x) : `<article class="pick">
-        <span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
-        <div><b>${esc(t.name)}</b>${typeof evTag === 'function' ? evTag(t) : ''}${lendMode(t) === 'day' ? '<span class="daytag" style="margin-left:6px">1日だけ</span>' : ''}${reqSort === 'ev' && !(typeof evSummary === 'function' && evSummary(t)) && aptCardRank(t) < 2 ? `<span class="evtag">${aptCardRank(t) === 0 ? '集合住宅・エレベーターあり' : '集合住宅が多い'}</span>` : ''}
-          ${infoHtml(x)}${askWhy(x)}</div>
-        ${btnsHtml(x)}
+    /* 1区域＝1枚のカード（2026-12-22 R A さん。かんたん・くわしいとも同じ形）
+       ・番号の枠（ホームの区域カードと同じ）・名前（空白の前を太く、後ろを下の行に。名前はデータなので訳さない）・軒数を右上に大きく
+       ・続きからのときだけ、あと何軒かを1行。近い順なら、ここからの距離
+       ・若い世代が多い順のときだけ、区域のおよその人数（推計）を1行（紫＝アプリの「若い世代」の色）
+       ・目印は2つまで（1日だけ・エレベーター・会いやすい時間・地域のタイプ）。ボタンは区切り線の下。ほかは「くわしく」の中 */
+    const nmParts = t => {
+      const nm = String(t.name || '').trim();
+      if (!nm || nm === '区域' + t.no || nm === String(t.no)) return [`区域${esc(t.no)}`, '', true];
+      const m = nm.match(/^(\S+)\s+(.+)$/);
+      return m ? [esc(m[1]), esc(m[2]), false] : [esc(nm), '', false];
+    };
+    const ygLine = x => {
+      if (reqSort !== 'young') return '';
+      const p = prof(x.t);
+      if (p && p.est) return `<p class="rqyg">${p.tl} およそ${p.est}人（推計）</p>`;
+      const y = x.yg;
+      return y && y.pct != null ? `<p class="rqyg">若い世代 ${y.pct}%${y.manual ? '（区域係が手直し）' : ''}</p>` : '';
+    };
+    const rowHtml = x => { const t = x.t, [nm, sub, noOnly] = nmParts(t), c = typeof window.tsuzukiFree === 'function' ? window.tsuzukiFree(t) : null;
+      const st = c && c.done > 0 ? `続きから　あと${c.todo}軒` : '';
+      return `<article class="pick rqc">
+        <div class="rqh"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
+          <div class="rqnm"${noOnly ? '' : ' data-notr'}><b>${nm}</b>${sub ? `<span>${sub}</span>` : ''}</div>
+          <span class="rqn"><b>${x.n}</b>軒</span></div>
+        ${st || showDist(x) ? `<p class="kp-st">${st}${showDist(x) ? `<span class="kp-dist">ここから約${fmtDist(x.dist)}</span>` : ''}</p>` : ''}
+        ${ygLine(x)}${reqTags(x, rainHit || reqSort === 'ev', 'req')}${askWhy(x)}
+        <div class="rqf">${btnsHtml(x)}
+          <details class="kp-more"><summary>くわしく</summary>${infoHtml(x)}</details></div>
       </article>`; };
-    /* 簡単モード（2026-10-22）：1区域＝見出しと軒数・状態1行・目印2つまで・ボタン。数字や統計は「くわしく」の中 */
-    const kRow = x => `<article class="pick kpick">
-        <div class="kp-head"><b>${reqName(x.t)}</b><span class="kp-n">${x.n}軒</span></div>
-        <p class="kp-st">${reqState(x)}${showDist(x) ? `<span class="kp-dist">ここから約${fmtDist(x.dist)}</span>` : ''}</p>
-        ${reqTags(x, rainHit || reqSort === 'ev', 'req')}${askWhy(x)}
-        ${btnsHtml(x)}
-        <details class="kp-more"><summary>くわしく</summary>${infoHtml(x)}</details>
-      </article>`;
     // 受け取れる区域から順に5件だけ作る（残りは「もっと見る」を押したときに作る。会いやすさなどの計算も、見せる分だけ）。かんたん・くわしいとも同じ（2026.13.156）
     const canL = list.filter(canGet), askL = list.filter(x => !canGet(x));
     const cut = !reqMore && canL.length + askL.length > REQ_FIRST;
@@ -761,7 +795,8 @@ button.ktag{cursor:pointer}
     const restN = canL.length + askL.length - canV.length - askV.length;
     const rowsCan = canV.map(rowHtml).join(''), rowsAsk = askV.map(rowHtml).join('');
     const both = !!rowsCan && !!rowsAsk;   // 両方あるときだけ、見出しで分ける
-    const rows = (both ? '<p class="q">今すぐ受け取れる区域</p>' : '') + rowsCan + (both ? '<p class="q">係に頼む区域（係が決めて届けます）</p>' : '') + rowsAsk;
+    const rows0 = (both ? '<p class="q">今すぐ受け取れる区域</p>' : '') + rowsCan + (both ? '<p class="q">係に頼む区域（係が決めて届けます）</p>' : '') + rowsAsk;
+    const rows = rows0 ? `<div class="rqlist">${rows0}</div>` : '';
     // 簡単モードの上の1行：「あと○枚もらえます」（申し込み中があるときだけ、その件数も）
     const room = Math.max(0, holdMax(G) - heldOf(G) - pendingOf(G).length), pend = pendingOf(G).length;
     const headSub = SIMPLE ? `${room ? `あと${room}枚もらえます` : `持てるのは${holdMax(G)}枚までです`}${pend ? `（申し込み中 ${pend}件）` : ''}`
