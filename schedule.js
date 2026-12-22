@@ -672,6 +672,7 @@ button.ktag{cursor:pointer}
 /* 区域をもらうの1区域＝1枚のカード（2026-12-22 R A さん）：うすい灰色の地に白いカード。番号の枠・名前・軒数・目印・ボタン。ほかはくわしくの中 */
 .rqlist{background:var(--bg);margin:8px -16px 10px;padding:12px 12px 2px}
 .rqlist>.q{margin:2px 4px 8px}
+@media (max-width:374px){.rqlist{margin-left:-12px;margin-right:-12px}} /* 小さいスマホはシートの左右の余白が12px（横にはみ出さない） */
 .pick.rqc{display:block;background:var(--paper);border:2px solid var(--line);border-radius:var(--r);padding:12px 12px 0;margin:0 0 14px;box-shadow:0 2px 6px #17324D1A}
 .rqh{display:flex;align-items:center;gap:12px}
 .rqh .stamp{flex:none}
@@ -691,7 +692,6 @@ button.ktag{cursor:pointer}
 .rqf .kp-more[open]{background:#fff;margin:0 -2px 8px}
 .pick.rqaway{border-left:5px solid var(--away)}
 .rqkey{margin:6px 0 0;font-size:16px;font-weight:700;color:var(--ink)}
-.rqkey.rqyg{color:var(--young)}
 #awayList .rqlist{margin:8px 0 10px;border-radius:var(--r)}`;
   document.head.appendChild(cssK);
   // はじめは5件と「もっと見る」（10/09 の指示書3.4・改善案A2。2026.13.156 からは、くわしい表示も同じ・留守宅カードも同じ件数）。
@@ -1138,7 +1138,7 @@ button.ktag{cursor:pointer}
      2026.13.190 から区域ごとに1行：カードには区域のまだ会えていない家が全部入る（x.keys）。時間帯（x.slot）は、えらんだ時間帯のうち、まだ訪ねていない家（x.fresh）がいちばん多い時間帯（行く時間の目安） */
   /* 留守宅カードの一覧も、区域をもらうと同じ1区域＝1枚のカード（2026-12-22 R A さん。かんたん・くわしい・グループ・全体の集まりとも同じ形）
      ・見出し：番号の枠・名前・会えていない家の数（このカードに入る家）を右上に大きく。左のふちは留守の黄色（留守宅カードのしるし）
-     ・表に出すのは「○○にまだ訪ねていない家 ○軒」（今の時間帯にまだ訪ねていない家があれば「今」の印と、その軒数）と、えらんだ並べ方の目安を1行（会いやすい順＝会える見込み・近い順＝距離・長く会えていない順＝いちばん長い家の日数・若い世代＝割合）
+     ・表に出すのは「○○にまだ訪ねていない家 ○軒」（今の時間帯にまだ訪ねていない家があれば「今」の印と、その軒数）と、えらんだ並べ方の目安を1行（会いやすい順＝会える見込み・近い順＝距離・長く会えていない順＝いちばん長い家の日数）。かんたんモードは並べ方を出さないので、この1行もなし
      ・目印は2つまで（今日だけ・地域のタイプ）。「区域係のおすすめ」の札は出さない（並びでいちばん上に来る・区域をもらうと同じ）
      ・ボタンは区切り線の下。ほかの数字（会える見込み・地域のようす・会えていない家の説明・距離・試した時間帯など）は「くわしく」の中
      peek：留守宅カードをえらぶ画面では、受け取るの横に「地図」（data-apeek＝一覧の何番目か。おすすめタブの一覧には出さない） */
@@ -1147,7 +1147,7 @@ button.ktag{cursor:pointer}
     const chanceTxt = x.chance != null ? `${slotShort(x.slot)}に会える見込み 約${pctTxt(x.chance)}` : '';
     const dist = x.dist != null ? `ここから約${fmtDist(x.dist)}` : '';
     const key = sort === 'easy' ? chanceTxt : sort === 'near' ? dist : sort === 'long' && x.longDays ? `いちばん長い家は${x.longDays}日会えていません`
-      : sort === 'young' && p ? `${p.tl} ${Math.round(p.tv)}%` : '';
+      : ''; // 若い世代が多い順の割合は、くわしくの「地域のようす」の行にあるので、表にはくり返さない
     const tags = [];
     if (dayOnlyN(x.keys.length)) tags.push('<span class="ktag">今日だけ</span>');
     if (p && KTYPE[p.type]) tags.push(`<button type="button" class="ktag" data-prof="${esc(t.id)}" data-back="away">${KTYPE[p.type]} ›</button>`);
@@ -1160,7 +1160,7 @@ button.ktag{cursor:pointer}
     return `<article class="pick rqc rqaway">
         ${cardHead(t, x.keys.length)}
         <p class="kp-st">${x.freshNow ? '<span class="nowtag">今</span> ' : ''}${slotShort(x.slot)}にまだ訪ねていない家 ${fresh}軒${x.freshNow && (x.slot !== cur || x.freshNow !== x.fresh) ? `<span>（今まだ訪ねていない家 ${x.freshNow}軒）</span>` : ''}</p>
-        ${key ? `<p class="rqkey${sort === 'young' ? ' rqyg' : ''}">${key}${sort === 'easy' ? '<small class="muted">（目安）</small>' : ''}</p>` : ''}
+        ${key ? `<p class="rqkey">${key}${sort === 'easy' ? '<small class="muted">（目安）</small>' : ''}</p>` : ''}
         ${tags.length ? `<p class="ktags">${tags.join('')}</p>` : ''}
         <div class="rqf"><div class="pickbtns"><button class="btn small primary" ${attr}="${esc(t.id)}" data-slot="${esc(x.slot)}"${full ? ' disabled' : ''}>受け取る</button>${peek != null && window.nozoku
           ? `<button type="button" class="btn small" data-apeek="${peek}" aria-label="区域${esc(t.no)}の留守宅カードの家を地図で見る">地図</button>` : ''}</div>
@@ -1197,7 +1197,7 @@ button.ktag{cursor:pointer}
       const u = me(), reg = !!(u.slots && u.slots.length), cur = slotOf(new Date());
       if (G && !awayGroupSlot) awayGroupSlot = nextGroupSlot(reqUse === 'all');
       const key = 'kuiki_awaysort_' + u.id, ageOn = !!(AGE_ON && ageMap());
-      // 簡単モード（指示書3.5）：並び順のボタン・会える見込みの％・地域のようす・説明文は出さない。並びは「会いやすい順」で固定（はじめの件数は、くわしい表示と同じ5件）
+      // 簡単モード（指示書3.5）：並び順のボタンと下の説明文は出さない。並びは「会いやすい順」で固定（はじめの件数は、くわしい表示と同じ5件）。会える見込みの％・地域のようすは、区域をもらうと同じく「くわしく」の中（2026-12-22 から）
       const SIMPLE = typeof isSimple === 'function' && isSimple();
       if (!keep) awayMore = false; // はじめは5件（かんたん・くわしいとも。2026.13.156）
       const paint = () => {
