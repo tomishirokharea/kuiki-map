@@ -441,6 +441,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "{0}の割合 市内{1}地域で{2}番目": "{0}: n.º {2} de {1} zonas de la ciudad",
 "訪問の準備のヒント": "Ideas para preparar la visita",
 "jw.org で読む：": "Leer en jw.org (en japonés): ",
+"季節の行事やニュースの話題に使えるよう、jw.org のおすすめの記事を見ておく": "Ver los artículos recomendados de jw.org para usarlos como tema sobre las fiestas de la temporada o las noticias",
 "字ごとの統計からの一般的な予想です。玄関の向こうの方は、一人ひとり違います。人数は、登録した家の数から割り出した目安です。": "Es una estimación general a partir de estadísticas por barrio. Cada persona detrás de la puerta es diferente. Las cantidades de personas son aproximadas, calculadas a partir de las casas registradas.",
 "出典：総務省統計局「国勢調査 小地域集計」（e-Stat）を加工して作成（2020年）": "Fuente: elaborado a partir del «Censo de población, datos por áreas pequeñas» (e-Stat) de la Oficina de Estadística, Ministerio del Interior y Comunicaciones (2020)",
 "子育て世代型": "Zona de familias con niños",
