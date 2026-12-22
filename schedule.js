@@ -1140,11 +1140,12 @@ button.ktag{cursor:pointer}
         if (sort === 'young' && !ageOn) sort = 'long';
         if (sort === 'near' && !myPos) { locate(paint); }
         // 区域係のおすすめ（期限が近い・受け取られていない）は、行ける時間（集まりの時間帯）に合わなくても出す（R A さん 2026-12-22）
-        const idx = unmetIndex(), RM = awayRecoMap();
+        const idx = unmetIndex(), RM = awayRecoMap(), UA = new Map(unclaimedAll().map(x => [x.t.id, x.days]));
         let list = withAway(awaySuggestions(u.id, slots), idx);
         const have = new Set(list.map(x => x.t.id)), miss = new Set([...RM.keys()].filter(id => !have.has(id)));
-        if (miss.size) list = list.concat(withAway(awaySuggestions(u.id, SLOTS).filter(x => miss.has(x.t.id)), idx));
-        list.forEach(x => { const r = RM.get(x.t.id); Object.assign(x, { chance: meetChance(x.t, x.slot).p, reco: !!r || !!x.focus, rk: r && r.due ? 0 : r || x.focus ? 1 : 2, rl: r ? r.left : 0, rd: r ? r.days : 0 }); });
+        if (miss.size) list = list.concat(withAway(nobodyAll().filter(x => miss.has(x.t.id)).map(x => Object.assign({}, x)), idx));
+        // rd：待っている日数（重点の時間帯のカードも、受け取られていないカードといっしょに日数の長い順・監査 L-3）
+        list.forEach(x => { const r = RM.get(x.t.id); Object.assign(x, { chance: meetChance(x.t, x.slot).p, reco: !!r || !!x.focus, rk: r && r.due ? 0 : r || x.focus ? 1 : 2, rl: r ? r.left : 0, rd: r ? r.days : UA.get(x.t.id) || 0 }); });
         const yv = x => { const p = prof(x.t); return p ? p.tv : -1; };
         const by = {
           near: (a, b) => (a.dist == null ? 1e12 : a.dist) - (b.dist == null ? 1e12 : b.dist),
@@ -1477,7 +1478,8 @@ button.ktag{cursor:pointer}
     if (ik) row('#6A1B9A', `こまったこと・提案が ${ik.n}件、まだ対応していません`, ik.sub, go('set', 'adIken', '見る').replace('<button ', '<button data-ikgo '));
     // 5 今月中に出したい区域
     // 急ぎ（期限まで60日以内）もこの1行にまとめる（前は「期限まで60日以内」の行にも重ねて出ていた・R A さん 2026-12-22）。期限を過ぎた区域は下の行だけ。期限の近い順に残りの日数
-    const need = m.need.filter(d => d.left == null || d.left >= 0);
+    // 返却の目安（lendDays）が60日より短いと、急ぎでも monthNeed に入らないことがあるので、空いている急ぎの区域（warn）も足す（監査 M-2。区域をもらうの急ぎと同じ区域）
+    const need = m.ds.filter(d => d.left != null && d.left >= 0 && (monthNeed(d) || (d.st === 'warn' && !isLent(d.t) && !d.t.awayPoolAt))).sort((a, b) => a.left - b.left);
     if (need.length) row('#C2410C', `今月中に出したい区域　${need.length}区域`,
       `出さないと年1回の期限に間に合いません（期限の近い順）：${need.slice(0, 8).map(d => `区域${esc(d.t.no)}（あと${d.left}日）`).join('、')}${need.length > 8 ? `　ほか${need.length - 8}区域` : ''}`,
       go('status', 'adDue') + karteBtns(need.map(d => d.t), 2));
@@ -1500,7 +1502,7 @@ button.ktag{cursor:pointer}
     const stuckTxt = r => { const rest = r.due ? poolRest(r.t) : null; return `区域${esc(r.t.no)}（${r.due ? recoWhyTxt(r) + (rest ? `・あと${rest}軒で完了` : '') : `${r.days}日`}${r.off ? '・おすすめから外しています' : ''}）`; };
     if (stuck.length) row('#8A6D00', `受け取られていない留守宅カード　${stuck.length}区域`,
       stuck.slice(0, 4).map(stuckTxt).join('、') + (stuck.length > 4 ? `　ほか${stuck.length - 4}区域` : '') +
-        `。${stuck.some(r => !r.off) ? '「区域係のおすすめ」として、留守宅カードの一覧のいちばん上に出しています（外すときは区域のカルテから）。' : ''}集まりで紹介すると、受け取ってもらいやすくなります。`,
+        `。${stuck.some(r => !r.off) ? `「区域係のおすすめ」として、留守宅カードの一覧のいちばん上に出しています${stuck.some(r => !r.off && r.t.awayPoolAt) ? '（外すときは区域のカルテから）' : ''}。` : ''}集まりで紹介すると、受け取ってもらいやすくなります。`,
       `<button type="button" class="btn small primary" data-tcardprint>紹介の紙を印刷</button>` + go('status', 'adAwaySet', '留守宅の状況') + karteBtns(stuck.map(r => r.t), 2));
     // 9 字（年齢データの古さ・ないことは、下の「点検で要確認」の行に1回だけ出す）
     if (typeof AGE_ON !== 'undefined' && AGE_ON) {
@@ -2758,11 +2760,14 @@ body.duemode .terr-label:not(.duelab){display:none}
   /* ---------- （8）受け取られていない留守宅カード ---------- */
   const STUCK_DAYS = 14;
   // だれも受け取っていない留守宅カードと、待っている日数（日数で切らない。下の unclaimedCards・区域係のおすすめ awayRecoRows が使う）
+  // だれでも受け取れる留守宅カード（全部の時間帯）。まだだれも持っていない区域は、だれから見ても同じ（awayEligibleBase は持っている人がいるときだけ人を見る）。
+  // 区域係のおすすめで、行ける時間に合わないカードを足すときにも使う（一覧を描くたびに全区域を数え直さない・監査 M-1）。使う側で写してから書きかえる
+  const nobodyAll = () => memo('nobodyAll', () => awaySuggestions('__nobody__', SLOTS));
   function unclaimedAll() {
     return memo('uncl0', () => {
       if (offToday()) return [];
       const by = new Map();
-      awaySuggestions('__nobody__', SLOTS).forEach(x => { if (!by.has(x.t.id)) by.set(x.t.id, []); by.get(x.t.id).push(x.slot); });
+      nobodyAll().forEach(x => { if (!by.has(x.t.id)) by.set(x.t.id, []); by.get(x.t.id).push(x.slot); });
       const act = activeCards(), out = [];
       by.forEach((slots, tid) => {
         const t = TID.get(tid);

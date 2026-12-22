@@ -4496,7 +4496,7 @@ function aptCardRank(t) {
   APTR.set(t.id, r);
   return r;
 }
-const rainNote = hit => `<p class="notice rainnote"><b>雨のため、${hit ? '集合住宅の多い区域を先に出しています' : '集合住宅の多い区域をさがしましたが、空いている区域にはありませんでした'}</b>${hit ? '（エレベーターありが先）' : ''}。<small>天気：Open-Meteo</small></p>`;
+const rainNote = hit => `<p class="notice rainnote"><b>雨のため、${hit ? '集合住宅の多い区域を先に出しています' : '集合住宅の多い区域をさがしましたが、空いている区域にはありませんでした'}</b>${hit ? '（EV付集合住宅が先）' : ''}。<small>天気：Open-Meteo</small></p>`;
 const evTag = t => { const x = evSummary(t); return x ? `<span class="evtag">${esc(x)}</span>` : ''; };
 function bldMemoHtml(h) {
   if (!h || h.type !== 'apt' || (!h.bn && !h.ac)) return '';
