@@ -407,5 +407,10 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "若い世代が多い ›": "Mucha gente joven ›",
 "雨のため、集合住宅を先に出しています": "Por la lluvia, primero los apartamentos",
 "雨ですが、空いている区域に集合住宅の区域はありません": "Llueve, pero no hay territorios libres de apartamentos",
-"かんたんな表示の「区域をもらう」を見やすくしました（1つの区域は3行ほど。くわしい内容は「くわしく」の中、並べ方は1つのボタンに）": "En el modo sencillo, «Pedir territorio» es más fácil de leer (unas 3 líneas por territorio; los detalles, en «Detallado»; el orden, en un solo botón)"
+"かんたんな表示の「区域をもらう」を見やすくしました（1つの区域は3行ほど。くわしい内容は「くわしく」の中、並べ方は1つのボタンに）": "En el modo sencillo, «Pedir territorio» es más fácil de leer (unas 3 líneas por territorio; los detalles, en «Detallado»; el orden, en un solo botón)",
+"若い世代 {0}%": "Jóvenes: {0} %",
+"若い世代 {0}%（区域係が手直し）": "Jóvenes: {0} % (ajustado por el encargado)",
+"{0} およそ{1}人（推計）": "{0}: unas {1} personas (estimado)",
+"20〜49歳": "20–49 años",
+"「区域をもらう」の一覧を、1つの区域ごとに1枚のカードにしました（番号の枠・軒数を大きく・ボタンは区切り線の下）。「区域係のおすすめ」「そろそろ」などの札はやめ、期限までの日数・前回の返却などは「くわしく」の中にまとめました。おすすめ順では、今までどおり期限に間に合わせたい区域がいちばん上に並びます": "La lista de «Pedir territorio» ahora muestra cada territorio en su propia tarjeta (número enmarcado, cantidad de casas grande y botones debajo de una línea). Se quitaron etiquetas como «Recomendada por el encargado» o «Pronto»; los días hasta el plazo, la última devolución, etc. están en «Detallado». En el orden recomendado, los territorios que deben cumplir el plazo siguen saliendo primero.",
 });
