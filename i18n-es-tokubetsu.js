@@ -413,4 +413,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "{0} およそ{1}人（推計）": "{0}: unas {1} personas (estimado)",
 "20〜49歳": "20–49 años",
 "「区域をもらう」の一覧を、1つの区域ごとに1枚のカードにしました（番号の枠・軒数を大きく・ボタンは区切り線の下）。「区域係のおすすめ」「そろそろ」などの札はやめ、期限までの日数・前回の返却などは「くわしく」の中にまとめました。おすすめ順では、今までどおり期限に間に合わせたい区域がいちばん上に並びます": "La lista de «Pedir territorio» ahora muestra cada territorio en su propia tarjeta (número enmarcado, cantidad de casas grande y botones debajo de una línea). Se quitaron etiquetas como «Recomendada por el encargado» o «Pronto»; los días hasta el plazo, la última devolución, etc. están en «Detallado». En el orden recomendado, los territorios que deben cumplir el plazo siguen saliendo primero.",
+"いちばん長い家は{0}日会えていません": "La que lleva más tiempo: {0} días sin encontrar a nadie",
+"「留守宅カードをえらぶ」（グループ・全体の集まりの留守宅カードも）の一覧も、「区域をもらう」と同じ1枚ずつのカードにしました。並べ方はボタンの形にそろえ、「区域係のおすすめ」の札はやめました（おすすめのカードは今までどおりいちばん上に並びます）。会える見込み・地域のようすなどは「くわしく」の中です": "La lista de «Elegir tarjeta de ausentes» (también las de grupo y reunión general) ahora usa las mismas tarjetas que «Pedir territorio». El orden se elige con botones y se quitó la etiqueta «Recomendada por el encargado» (las recomendadas siguen saliendo primero). La probabilidad de encontrar a alguien y el perfil de la zona están en «Detallado».",
 });

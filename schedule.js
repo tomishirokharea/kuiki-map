@@ -672,6 +672,7 @@ button.ktag{cursor:pointer}
 /* 区域をもらうの1区域＝1枚のカード（2026-12-22 R A さん）：うすい灰色の地に白いカード。番号の枠・名前・軒数・目印・ボタン。ほかはくわしくの中 */
 .rqlist{background:var(--bg);margin:8px -16px 10px;padding:12px 12px 2px}
 .rqlist>.q{margin:2px 4px 8px}
+@media (max-width:374px){.rqlist{margin-left:-12px;margin-right:-12px}} /* 小さいスマホはシートの左右の余白が12px（横にはみ出さない） */
 .pick.rqc{display:block;background:var(--paper);border:2px solid var(--line);border-radius:var(--r);padding:12px 12px 0;margin:0 0 14px;box-shadow:0 2px 6px #17324D1A}
 .rqh{display:flex;align-items:center;gap:12px}
 .rqh .stamp{flex:none}
@@ -688,7 +689,10 @@ button.ktag{cursor:pointer}
 .rqf .pickbtns{display:grid;grid-template-columns:2fr 1fr;gap:10px;width:100%}
 .rqf .pickbtns .btn{width:100%;min-width:0;justify-self:stretch}
 .rqf .pickbtns .btn:only-child{grid-column:1/-1}
-.rqf .kp-more[open]{background:#fff;margin:0 -2px 8px}`;
+.rqf .kp-more[open]{background:#fff;margin:0 -2px 8px}
+.pick.rqaway{border-left:5px solid var(--away)}
+.rqkey{margin:6px 0 0;font-size:16px;font-weight:700;color:var(--ink)}
+#awayList .rqlist{margin:8px 0 10px;border-radius:var(--r)}`;
   document.head.appendChild(cssK);
   // はじめは5件と「もっと見る」（10/09 の指示書3.4・改善案A2。2026.13.156 からは、くわしい表示も同じ・留守宅カードも同じ件数）。
   // 並べ方を変えたとき・地図で見てもどったとき・集まりを切りかえたときは、開いたまま。開き直したとき・区域カード⇔留守宅カードを切りかえたときは5件から
@@ -696,6 +700,18 @@ button.ktag{cursor:pointer}
   let reqMore = false, awayMore = false;
   // 地図で見て「一覧にもどる」と、一覧の同じ位置にもどす（開き直した直後と、描き終えたあとの両方で合わせる）
   const sheetTo = y => { const s = $('#sheet'); if (!s || !y) return; s.scrollTop = y; requestAnimationFrame(() => { s.scrollTop = y; }); };
+  /* 区域・留守宅カードの一覧のカードの見出し（2026-12-22）：名前の空白の前を太く、後ろを下の行に。名前はデータなので訳さない（data-notr）。
+     名前のない区域は「区域○」（これは訳す） */
+  const nmParts = t => {
+    const nm = String(t.name || '').trim();
+    if (!nm || nm === '区域' + t.no || nm === String(t.no)) return [`区域${esc(t.no)}`, '', true];
+    const m = nm.match(/^(\S+)\s+(.+)$/);
+    return m ? [esc(m[1]), esc(m[2]), false] : [esc(nm), '', false];
+  };
+  const cardHead = (t, n) => { const [nm, sub, noOnly] = nmParts(t);
+    return `<div class="rqh"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
+          <div class="rqnm"${noOnly ? '' : ' data-notr'}><b>${nm}</b>${sub ? `<span>${sub}</span>` : ''}</div>
+          <span class="rqn"><b>${n}</b> 軒</span></div>`; };
   /* 「区域をもらう」一覧の1区域分の中身。一覧と、地図で区域をタップしたときの画面（openTerrPick）で同じものを使う（2026-11-08） */
   function reqInfoCore(x, showD, back, noEst) {
     const { t, last, n, dist, yg } = x;
@@ -766,12 +782,6 @@ button.ktag{cursor:pointer}
        ・続きからのときだけ、あと何軒かを1行。近い順なら、ここからの距離
        ・若い世代が多い順のときだけ、区域のおよその人数（推計）を1行（紫＝アプリの「若い世代」の色）
        ・目印は2つまで（1日だけ・エレベーター・会いやすい時間・地域のタイプ）。ボタンは区切り線の下。ほかは「くわしく」の中 */
-    const nmParts = t => {
-      const nm = String(t.name || '').trim();
-      if (!nm || nm === '区域' + t.no || nm === String(t.no)) return [`区域${esc(t.no)}`, '', true];
-      const m = nm.match(/^(\S+)\s+(.+)$/);
-      return m ? [esc(m[1]), esc(m[2]), false] : [esc(nm), '', false];
-    };
     const ygLine = x => {
       if (reqSort !== 'young') return '';
       const p = prof(x.t);
@@ -780,12 +790,10 @@ button.ktag{cursor:pointer}
       if (y && y.pct != null && !y.city) return `<p class="rqyg">若い世代 ${y.pct}%${y.manual ? '（区域係が手直し）' : ''}</p>`;
       return p ? `<p class="rqyg">${p.tl} ${Math.round(p.tv)}%</p>` : ''; // 市の年齢データだけのとき（くわしくの地域のようすと同じ字の数）
     };
-    const rowHtml = x => { const t = x.t, [nm, sub, noOnly] = nmParts(t), c = typeof window.tsuzukiFree === 'function' ? window.tsuzukiFree(t) : null;
+    const rowHtml = x => { const t = x.t, c = typeof window.tsuzukiFree === 'function' ? window.tsuzukiFree(t) : null;
       const st = c && c.done > 0 ? `続きから　あと${c.todo}軒` : '';
       return `<article class="pick rqc">
-        <div class="rqh"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
-          <div class="rqnm"${noOnly ? '' : ' data-notr'}><b>${nm}</b>${sub ? `<span>${sub}</span>` : ''}</div>
-          <span class="rqn"><b>${x.n}</b> 軒</span></div>
+        ${cardHead(t, x.n)}
         ${st || showDist(x) ? `<p class="kp-st">${st}${showDist(x) ? `<span class="kp-dist">ここから約${fmtDist(x.dist)}</span>` : ''}</p>` : ''}
         ${ygLine(x)}${reqTags(x, rainHit || reqSort === 'ev', 'req')}${askWhy(x)}
         <div class="rqf">${btnsHtml(x)}
@@ -1128,17 +1136,37 @@ button.ktag{cursor:pointer}
 
   /* 留守宅カードの一覧：地域のようすと、「この時間帯にまだ訪ねていない家」の数を出す。
      2026.13.190 から区域ごとに1行：カードには区域のまだ会えていない家が全部入る（x.keys）。時間帯（x.slot）は、えらんだ時間帯のうち、まだ訪ねていない家（x.fresh）がいちばん多い時間帯（行く時間の目安） */
-  // peek：留守宅カードをえらぶ画面では、受け取るの下に「地図」（data-apeek＝一覧の何番目か。おすすめタブの一覧には出さない）
-  const awayItem = (x, cur, full, attr, peek) => `<article class="ritem k-away"><div>
-      <p class="rt"><span class="stamp xs${noCls(x.t.no)}">${esc(x.t.no)}</span> ${esc(x.t.name || '')}${x.freshNow ? ' <span class="nowtag">今</span>' : ''}${x.focus || x.reco ? ' <span class="focustag">区域係のおすすめ</span>' : ''}${dayOnlyN(x.keys.length) ? ' <span class="daytag">今日だけ</span>' : ''}</p>
-      ${x.chance != null ? `<p class="metline">${slotShort(x.slot)}に会える見込み 約${pctTxt(x.chance)}<small class="muted">（目安）</small></p>` : ''}
-      ${profLine(x.t, 'away')}
-      <p class="muted"><b>会えていない家 ${x.keys.length}軒</b>が、このカードに入ります<span>（${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒）</span>${x.freshNow && (x.slot !== cur || x.freshNow !== x.fresh) ? `<span>（今まだ訪ねていない家 ${x.freshNow}軒）</span>` : ''}${x.longDays ? `<span>。いちばん長い家は${x.longDays}日会えていません</span>` : ''}</p>
-      ${x.dist != null || x.t.holder ? `<p class="muted">${[x.dist != null ? `ここから約${fmtDist(x.dist)}` : '', x.t.holder ? 'あなたの区域' : ''].filter(Boolean).join('　')}</p>` : ''}
-      ${x.tc != null && !isSimple() ? `<p class="muted">試した時間帯 ${x.tc}/${SLOTS.length}</p>` : ''}
-      ${x.ext && !isSimple() ? '<p class="muted">区域は回り終えています（残りの留守宅）</p>' : ''}
-    </div>${peek != null && window.nozoku ? '<div class="pickbtns">' : ''}<button class="btn small primary" ${attr}="${x.t.id}" data-slot="${x.slot}"${full ? ' disabled' : ''}>受け取る</button>${peek != null && window.nozoku
-      ? `<button type="button" class="btn small" data-apeek="${peek}" aria-label="区域${esc(x.t.no)}の留守宅カードの家を地図で見る">地図</button></div>` : ''}</article>`;
+  /* 留守宅カードの一覧も、区域をもらうと同じ1区域＝1枚のカード（2026-12-22 R A さん。かんたん・くわしい・グループ・全体の集まりとも同じ形）
+     ・見出し：番号の枠・名前・会えていない家の数（このカードに入る家）を右上に大きく。左のふちは留守の黄色（留守宅カードのしるし）
+     ・表に出すのは「○○にまだ訪ねていない家 ○軒」（今の時間帯にまだ訪ねていない家があれば「今」の印と、その軒数）と、えらんだ並べ方の目安を1行（会いやすい順＝会える見込み・近い順＝距離・長く会えていない順＝いちばん長い家の日数）。かんたんモードは並べ方を出さないので、この1行もなし
+     ・目印は2つまで（今日だけ・地域のタイプ）。「区域係のおすすめ」の札は出さない（並びでいちばん上に来る・区域をもらうと同じ）
+     ・ボタンは区切り線の下。ほかの数字（会える見込み・地域のようす・会えていない家の説明・距離・試した時間帯など）は「くわしく」の中
+     peek：留守宅カードをえらぶ画面では、受け取るの横に「地図」（data-apeek＝一覧の何番目か。おすすめタブの一覧には出さない） */
+  const awayItem = (x, cur, full, attr, peek, sort) => {
+    const t = x.t, fresh = x.fresh != null ? x.fresh : x.keys.length, p = prof(t);
+    const chanceTxt = x.chance != null ? `${slotShort(x.slot)}に会える見込み 約${pctTxt(x.chance)}` : '';
+    const dist = x.dist != null ? `ここから約${fmtDist(x.dist)}` : '';
+    const key = sort === 'easy' ? chanceTxt : sort === 'near' ? dist : sort === 'long' && x.longDays ? `いちばん長い家は${x.longDays}日会えていません`
+      : ''; // 若い世代が多い順の割合は、くわしくの「地域のようす」の行にあるので、表にはくり返さない
+    const tags = [];
+    if (dayOnlyN(x.keys.length)) tags.push('<span class="ktag">今日だけ</span>');
+    if (p && KTYPE[p.type]) tags.push(`<button type="button" class="ktag" data-prof="${esc(t.id)}" data-back="away">${KTYPE[p.type]} ›</button>`);
+    const more = `${chanceTxt && sort !== 'easy' ? `<p class="metline">${chanceTxt}<small class="muted">（目安）</small></p>` : ''}
+      ${profLine(t, 'away')}
+      <p class="muted"><b>会えていない家 ${x.keys.length}軒</b>が、このカードに入ります${x.longDays && sort !== 'long' ? `<span>。いちばん長い家は${x.longDays}日会えていません</span>` : ''}</p>
+      ${(dist && sort !== 'near') || t.holder ? `<p class="muted">${[sort !== 'near' ? dist : '', t.holder ? 'あなたの区域' : ''].filter(Boolean).join('　')}</p>` : ''}
+      ${x.tc != null ? `<p class="muted">試した時間帯 ${x.tc}/${SLOTS.length}</p>` : ''}
+      ${x.ext ? '<p class="muted">区域は回り終えています（残りの留守宅）</p>' : ''}`;
+    return `<article class="pick rqc rqaway">
+        ${cardHead(t, x.keys.length)}
+        <p class="kp-st">${x.freshNow ? '<span class="nowtag">今</span> ' : ''}${slotShort(x.slot)}にまだ訪ねていない家 ${fresh}軒${x.freshNow && (x.slot !== cur || x.freshNow !== x.fresh) ? `<span>（今まだ訪ねていない家 ${x.freshNow}軒）</span>` : ''}</p>
+        ${key ? `<p class="rqkey">${key}${sort === 'easy' ? '<small class="muted">（目安）</small>' : ''}</p>` : ''}
+        ${tags.length ? `<p class="ktags">${tags.join('')}</p>` : ''}
+        <div class="rqf"><div class="pickbtns"><button class="btn small primary" ${attr}="${esc(t.id)}" data-slot="${esc(x.slot)}"${full ? ' disabled' : ''}>受け取る</button>${peek != null && window.nozoku
+          ? `<button type="button" class="btn small" data-apeek="${peek}" aria-label="区域${esc(t.no)}の留守宅カードの家を地図で見る">地図</button>` : ''}</div>
+          <details class="kp-more"><summary>くわしく</summary>${more}</details></div>
+      </article>`;
+  };
   const withAway = (list, idx) => list.map(x => {
     const items = idx.get(x.t.id) || [], ks = new Set(x.keys);
     const oldest = items.reduce((a, i) => (ks.has(i.k) && (!a || i.first < a) ? i.first : a), '');
@@ -1157,7 +1185,7 @@ button.ktag{cursor:pointer}
         awayExpText() + '回り終えたら「返す」を押します。' +
         (mine ? `<br><b>受け取り中 ${mine}枚</b>（${st.awayMax}枚まで）。「区域カード」画面にあります。` : '');
       const list = withAway(awaySuggestions(u.id, slots).slice(0, 10), unmetIndex());
-      $('#awayList').innerHTML = list.length ? list.map(x => awayItem(x, cur, full, 'data-awaytake')).join('') +
+      $('#awayList').innerHTML = list.length ? `<div class="rqlist">${list.map(x => awayItem(x, cur, full, 'data-awaytake')).join('')}</div>` +
         (full ? '<p class="hint">持てる枚数に達しています。受け取り中のカードを終えると、受け取れます。</p>' : '')
         : `<div class="empty">今、合う留守宅カードはありません。${reg ? '' : '<br>「行ける時間を登録する」と、ほかの時間帯のカードも探せます。'}</div>`;
     };
@@ -1169,7 +1197,7 @@ button.ktag{cursor:pointer}
       const u = me(), reg = !!(u.slots && u.slots.length), cur = slotOf(new Date());
       if (G && !awayGroupSlot) awayGroupSlot = nextGroupSlot(reqUse === 'all');
       const key = 'kuiki_awaysort_' + u.id, ageOn = !!(AGE_ON && ageMap());
-      // 簡単モード（指示書3.5）：並び順のボタン・会える見込みの％・地域のようす・説明文は出さない。並びは「会いやすい順」で固定（はじめの件数は、くわしい表示と同じ5件）
+      // 簡単モード（指示書3.5）：並び順のボタンと下の説明文は出さない。並びは「会いやすい順」で固定（はじめの件数は、くわしい表示と同じ5件）。会える見込みの％・地域のようすは、区域をもらうと同じく「くわしく」の中（2026-12-22 から）
       const SIMPLE = typeof isSimple === 'function' && isSimple();
       if (!keep) awayMore = false; // はじめは5件（かんたん・くわしいとも。2026.13.156）
       const paint = () => {
@@ -1200,11 +1228,6 @@ button.ktag{cursor:pointer}
         const sorts = [['easy', '会いやすい順'], ['near', '近い順'], ['long', '長く会えていない順'], ['many', '家が多い順']]
           .concat(ageOn ? [['young', '若い世代が多い順']] : []).concat(G ? [] : [['now', '今の時間帯']]);
         const ALL = G && reqUse === 'all'; // 全体の集まりで回る留守宅カード（2026-10-24）
-        // 簡単モードの1行：区域番号・時間帯・○軒・受け取る（区域をもらうの簡単な形と同じ見た目）
-        const kAway = (x, i) => `<article class="pick kpick"><div class="kp-head"><b>区域${esc(x.t.no)}</b><span class="kp-n">${x.keys.length}軒</span></div>
-            <p class="kp-st">${slotShort(x.slot)}にまだ訪ねていない家 ${x.fresh != null ? x.fresh : x.keys.length}軒</p>${x.reco ? '<p class="ktags"><span class="ktag kreco">区域係のおすすめ</span></p>' : ''}
-            <div class="pickbtns"><button class="btn small primary" data-awaytake2="${esc(x.t.id)}" data-slot="${esc(x.slot)}"${full ? ' disabled' : ''}>受け取る</button>${window.nozoku
-              ? `<button type="button" class="btn small" data-apeek="${i}" aria-label="区域${esc(x.t.no)}の留守宅カードの家を地図で見る">地図</button>` : ''}</div></article>`;
         const shown = awayMore ? AWAY_MAX : REQ_FIRST;
         setSheet(headHtml(null, G ? (ALL ? '全体の集まりで回る留守宅カード' : `${esc(myGroup())}グループで回る留守宅カード`) : '留守宅カードをえらぶ',
             G ? `持てるのは${D().settings.awayMax}枚まで（今 ${myAwayCount(true)}枚）` : reg ? `行ける時間：${slots.map(slotShort).join('、')}` : `今の時間帯：${slotShort(cur)}`) + `
@@ -1213,12 +1236,12 @@ button.ktag{cursor:pointer}
             <div class="seg" role="group" aria-label="使う集まり"><button type="button" data-ause="grp" aria-pressed="${!ALL}">${esc(myGroup())}グループ奉仕</button><button type="button" data-ause="all" aria-pressed="${ALL}">全体の集まり</button></div>
             <div class="seg" role="group" aria-label="もらうカード"><button type="button" data-gterr aria-pressed="false">区域カード</button><button type="button" aria-pressed="true">留守宅カード</button></div>
             <label class="field"><span>集まりの時間帯</span><select id="apGSlot">${SLOTS.map(x => `<option value="${x}"${x === awayGroupSlot ? ' selected' : ''}>${slotText(x)}</option>`).join('')}</select></label>` : ''}
-          ${SIMPLE ? '' : `<div class="seg uiseg" role="group" aria-label="並び順">
-            ${sorts.map(([v, l]) => `<button type="button" data-asort="${v}" aria-pressed="${sort === v}">${l}</button>`).join('')}
+          ${SIMPLE ? '' : `<p class="q">並べ方</p><div class="sortchips" role="group" aria-label="並べ方">
+            ${sorts.map(([v, l]) => `<button type="button" class="chip" data-asort="${v}" aria-pressed="${sort === v}">${l}</button>`).join('')}
           </div>`}
           ${G ? '' : `<div class="row"><button class="btn small" id="apSlots">${reg ? '行ける時間を変える' : '行ける時間を登録する'}</button></div>`}
           ${full ? `<div class="notice warn">${G ? 'グループの' : ''}留守宅カードは${D().settings.awayMax}枚まで持てます。受け取り中のカードを終えると、受け取れます。</div>` : ''}
-          ${list.length ? list.slice(0, shown).map((x, i) => (SIMPLE ? kAway(x, i) : awayItem(x, cur, full, 'data-awaytake2', i))).join('') +
+          ${list.length ? `<div class="rqlist">${list.slice(0, shown).map((x, i) => awayItem(x, cur, full, 'data-awaytake2', i, SIMPLE ? '' : sort)).join('')}</div>` +
               (!awayMore && list.length > shown ? `<button type="button" class="btn block" id="apMore">もっと見る（あと${Math.min(list.length, AWAY_MAX) - shown}件）</button>` : '')
             : `<div class="empty">今、合う留守宅カードはありません。${G ? '<br>集まりの時間帯を変えると、ほかのカードが見つかることがあります。' : reg ? '' : '<br>「行ける時間を登録する」と、ほかの時間帯のカードも探せます。'}</div>`}
           ${SIMPLE ? '' : `<p class="hint">${awayExpText()}回り終えたら「返す」を押します。${G ? '<br>受け取ったら「今日回る人」をえらぶと、その人たちも今日だけ記録できます。' : ''}<br>「会える見込み」は、その区域の年齢の割合と、これまでの記録から出した目安です。</p>`}

@@ -5,7 +5,8 @@
 //   KO-3 期限が近いと見なす日数は係の設定 awayPinDays（0＝使わない）。設定の行で変えられる
 //   KO-4 係の画面「受け取られていない留守宅カード」：期限が近いカードを先頭に「期限まであと○日・あと○軒で完了」
 //   KO-5 区域のカルテで「おすすめから外す」「おすすめにもどす」。外すと一覧の上に出ない。係の行には「おすすめから外しています」
-//   KO-6 だれかが受け取ったカードは出ない・グループの一覧・かんたんモードでも札が出る・エラーなし
+//   KO-6 だれかが受け取ったカードは出ない・グループの一覧・かんたんモードでも同じ並び・エラーなし
+// 2026.13.233：留守宅カードの一覧も1区域＝1枚のカードに。「区域係のおすすめ」の札は出さない（並びでいちばん上・R A さん 2026-12-22 午後）
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
 const cfg = lang => `window.KUIKI_CONFIG={apiUrl:'',lang:'${lang}',homeView:[26.18,127.68],homeZoom:16,ageData:true};`;
@@ -84,10 +85,10 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   // KO-1・KO-2
   let l = await pick(pg, false);
   ok(l.length >= 3 && l[0].id === id('D') && l[1].id === id('E') && l[2].id === id('W'), `${tag}：KO-1 期限まで10日→25日→受け取られていない20日の順でいちばん上`, l);
-  ok(l.slice(0, 3).every(x => x.reco), `${tag}：KO-1 上の3つに「区域係のおすすめ」の札`, l.slice(0, 3));
+  ok(l.every(x => !x.reco), `${tag}：KO-1 札は出さない（2026.13.233）`, l.slice(0, 3));
   ok(!l.some(x => x.id === id('N')), `${tag}：KO-2 行ける時間に合わないふつうのカード（N）は出ない`, l);
-  const look = await pg.evaluate(simple => { const e = document.querySelector(simple ? '#sheet .ktag.kreco' : '#sheet .focustag'); return e ? e.textContent : null; }, simple);
-  ok(look === '区域係のおすすめ', `${tag}：KO-6 札が${simple ? 'かんたんの札' : '一覧の札'}で出る`, look);
+  const look = await pg.evaluate(() => { const a = [...document.querySelectorAll('#sheet article.pick')]; return { n: a.length, card: a.every(x => x.classList.contains('rqc') && x.closest('.rqlist') && x.querySelector('.rqh .stamp') && x.querySelector('.rqf [data-awaytake2]') && x.querySelector('details.kp-more')), tag: !!document.querySelector('#sheet .kreco,#sheet .focustag') }; });
+  ok(look.n >= 3 && look.card && !look.tag, `${tag}：KO-6 1区域＝1枚のカード（番号の枠・区切りの下に受け取る・くわしく）・札なし`, look);
   // 行ける時間を全部にすると、N も出る（札なし・おすすめの下）
   await pg.evaluate(() => { me().slots = SLOTS.slice(); Store.save(); });
   l = await pick(pg, false);
@@ -131,7 +132,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await memoClear(pg);
   // KO-6 グループ
   const g = await pick(pg, true);
-  ok(g.length >= 3 && g[0].id === id('D') && g[0].reco, `${tag}：KO-6 グループの留守宅カードの一覧でも、おすすめがいちばん上`, g);
+  ok(g.length >= 3 && g[0].id === id('D') && !g[0].reco, `${tag}：KO-6 グループの留守宅カードの一覧でも、おすすめがいちばん上（札なし）`, g);
   ok(!errs.length, `${tag}：エラーなし`, errs);
   await ctx.close();
 }
@@ -162,8 +163,8 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   const { pg, ctx, errs, info } = await page(390, false, 'es');
   if (info) {
     await pick(pg, false);
-    const t = await pg.evaluate(() => document.getElementById('sheet').textContent);
-    ok(/Recomendada por el encargado/.test(t) && !/区域係のおすすめ/.test(t), 'スペイン語：留守宅カードの一覧の札が訳される', t.slice(0, 200));
+    const t = await pg.evaluate(() => [...document.querySelectorAll('#sheet .rqlist')].map(e => { const c = e.cloneNode(true); c.querySelectorAll('.rqnm[data-notr]').forEach(x => x.remove()); return c.textContent; }).join(' ')); // 区域の名前（データ）は訳さない
+    ok(!!t && !/[ぁ-んァ-ヶ一-龠]/.test(t), 'スペイン語：留守宅カードの一覧のカードの文字が訳される', (t.match(/.{0,30}[ぁ-んァ-ヶ一-龠].{0,30}/) || [t.slice(0, 200)])[0]);
   }
   ok(!errs.length, 'スペイン語：エラーなし', errs);
   await ctx.close();
