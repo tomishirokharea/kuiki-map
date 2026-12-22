@@ -963,19 +963,36 @@ button.ktag{cursor:pointer}
 .pbt{position:relative;height:14px;background:#E9EEF2;border-radius:7px}
 .pbt i{position:absolute;left:0;top:0;bottom:0;background:var(--terr,#17324D);border-radius:7px}
 .pbt b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#B71C1C;border-radius:2px}
-.plist{margin:4px 0 8px;padding-left:1.4em}.plist li{margin:4px 0}`;
+.plist{margin:4px 0 8px;padding-left:1.4em}.plist li{margin:4px 0}
+.jwlink{display:inline-block;margin:2px 0;padding:10px 0;min-height:44px;box-sizing:border-box;font-size:15px;font-weight:700;color:var(--terr,#17324D);text-decoration:underline;text-underline-offset:3px;word-break:break-word}`;
   document.head.appendChild(css2);
 
+  /* 訪問の準備のヒントから開く jw.org のページ（2026-12-22 R A さん：関係のない記事に飛ぶことは絶対にしない）
+     ・ヒントの中身と同じことを扱うページだけ。1つずつ中身を読んで確かめた（題・見出し・要点）
+     ・jw.org の利用規約で許されている「リンクを張る」だけ。中身をアプリに写したり、自動で読みに行ったりはしない
+     ・アプリのアドレスを相手に送らないよう rel="noopener noreferrer"。新しいタブで開く */
+  const JW = {
+    kazoku: { t: '結婚と子育て', u: 'https://www.jw.org/ja/聖書の教え/結婚-子育て/' }, // 子育て・しつけ・コミュニケーション・親族の記事の一覧
+    stress: { t: 'ストレスと不安', u: 'https://www.jw.org/ja/聖書の教え/ストレスと不安/' }, // 仕事とお金・対人関係・心身の健康などの記事の一覧
+    kenkou: { t: '心身の健康', u: 'https://www.jw.org/ja/聖書の教え/ストレスと不安/心身の健康/' }, // 健康・上手に年を重ねる・病気と付き合うなどの記事の一覧
+    aite: { t: '人を愛そう 弟子としよう　レッスン1「相手のことを考えて」', u: 'https://www.jw.org/ja/ライブラリー/冊子類/人を愛そう弟子としよう/レッスン1/' }, // 相手が興味を持っている話題で話し始める・相手に合わせる
+    rusu: { t: '宣教の技術を向上させる　区域にいるすべての人に会う', u: 'https://www.jw.org/ja/ライブラリー/jw-集会ワークブック/mwb-2017年12月/集会予定12月11-17日/区域にいるすべての人に会う/' } // 留守の家は時間帯や曜日を変えて訪ねる
+  };
   const TYPES = {
     kids: { name: '子育て世代型', good: '子どものいる家庭が多い地域です。', time: '平日の夕方（17〜19時）・土曜の朝',
-      prep: ['子育て・家族・しつけの話題を用意する', '子どもが学校から帰る夕方は、親も家にいやすい時間です'] },
+      prep: [['子育て・家族・しつけの話題を用意する', 'kazoku'], '子どもが学校から帰る夕方は、親も家にいやすい時間です'] },
     work: { name: '若い働く世代型', good: '20〜40代の働く世代が多い地域です。', time: '平日の夕方・土日',
-      prep: ['仕事・将来・ストレス・人間関係の話題を用意する', '昼の留守が多いときは、夕方や土日に訪ねる'] },
+      prep: [['仕事・将来・ストレス・人間関係の話題を用意する', 'stress'], ['昼の留守が多いときは、夕方や土日に訪ねる', 'rusu']] },
     old: { name: '年配の方が多い型', good: '年配の方が多く、平日の昼でも会いやすい地域です。', time: '平日の朝・昼',
-      prep: ['健康・家族・地域のつながりの話題を用意する', 'ゆっくり話せるように、時間に余裕をもって訪ねる'] },
+      prep: [['健康・家族・地域のつながりの話題を用意する', 'kenkou'], 'ゆっくり話せるように、時間に余裕をもって訪ねる'] },
     mix: { name: 'いろいろな世代型', good: 'いろいろな世代が住んでいる地域です。', time: '曜日や時間帯を変えて',
-      prep: ['いくつかの話題を用意する', '留守の家は、曜日や時間帯を変えて訪ねる'] }
+      prep: [['いくつかの話題を用意する', 'aite'], ['留守の家は、曜日や時間帯を変えて訪ねる', 'rusu']] }
   };
+  // 訪問の準備のヒントの一覧（くわしくの中と、地域のようすの画面で同じもの）。リンクのあるヒントは、その下に「jw.org で読む」
+  const prepList = T => `<ul class="plist">${T.prep.map(x => {
+    const [txt, k] = Array.isArray(x) ? x : [x], j = k && JW[k];
+    return `<li>${txt}${j ? `<br><a class="jwlink" href="${esc(j.u)}" target="_blank" rel="noopener noreferrer">jw.org で読む：<span data-notr>${esc(j.t)}</span> ›</a>` : ''}</li>`;
+  }).join('')}</ul>`;
   /* 地域のようすの中身（「地域のようす」の画面と、カードの「くわしく」の中で同じものを使う・2026-12-22） */
   const profBar = (label, v, c) => `<div class="pbar"><span>${label}</span><div class="pbt"><i style="width:${Math.min(100, v / 0.6)}%"></i>` +
     `${c != null ? `<b style="left:${Math.min(100, c / 0.6)}%" title="市の平均"></b>` : ''}</div><em>${Math.round(v)}%${c != null ? `<small>（市 ${Math.round(c)}%）</small>` : ''}</em></div>`;
@@ -1022,7 +1039,7 @@ button.ktag{cursor:pointer}
     const tm = `${o.slotLine || ''}${p ? `<p>${T.time}<small class="muted">（年代からの目安）</small></p>` : ''}${best}`;
     h += sec('会いやすい時間（予想）', tm || '<p class="muted">まだ記録が少なく、分かりません</p>');
     if (p) {
-      h += sec('この地域のようす', profFacts(p, o.noEst, true)) + sec('訪問の準備のヒント', `<ul class="plist">${T.prep.map(x => `<li>${x}</li>`).join('')}</ul>`) +
+      h += sec('この地域のようす', profFacts(p, o.noEst, true)) + sec('訪問の準備のヒント', prepList(T)) +
         `<p class="hint hint-must">${PROF_NOTE}</p><p class="hint hint-must">${srcText(p.muni)}</p>`;
     } else {
       const al = typeof ageLine === 'function' ? ageLine(t) : '';
@@ -1108,7 +1125,7 @@ button.ktag{cursor:pointer}
       <p>${T.time}<small class="muted">（年代からの目安）</small></p>
       <p class="muted">${bestTxt(t)}</p>
       <p class="q">訪問の準備のヒント</p>
-      <ul class="plist">${T.prep.map(x => `<li>${x}</li>`).join('')}</ul>
+      ${prepList(T)}
       <p class="hint hint-must">${PROF_NOTE}</p>
       <p class="hint hint-must">${srcText(p.muni)}</p>
       <button class="btn block" id="profBack">${back ? 'もどる' : '閉じる'}</button>`);
