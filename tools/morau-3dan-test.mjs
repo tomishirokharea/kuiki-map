@@ -77,11 +77,13 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
   const tagOf = id => { const r = rs.find(x => x.id === id); return r ? r.txt : ''; };
   // 札は出さない（2026.13.232）。急ぎ・今月中・そろそろ（期限の札）も出さない。期限の残り日数は「くわしく」の中にだけ
   ok(['A', 'B1', 'B2', 'C', 'N', 'S', 'F', 'P'].every(k => !/区域係のおすすめ|今月中|急ぎ|そろそろ|余裕あり|要注意/.test(tagOf(k))), `${tag}：どの区域にも区域係のおすすめ・期限の札を出さない`, ['A', 'B1', 'B2'].map(tagOf));
-  const card = await pg.evaluate(() => { const a = document.querySelector('#sheet article.pick'); if (!a) return null;
+  const cards = await pg.evaluate(() => [...document.querySelectorAll('#sheet article.pick')].map(a => {
     const m = a.querySelector('details.kp-more'), out = [...a.children].filter(e => e !== a.querySelector('.rqf')).map(e => e.textContent).join(' ');
-    return { rqc: a.classList.contains('rqc'), stamp: !!a.querySelector('.rqh .stamp'), n: !!a.querySelector('.rqh .rqn'), btns: !!a.querySelector('.rqf .pickbtns [data-take]'), leftIn: !!m && /期限まであと/.test(m.textContent), leftOut: /期限まであと/.test(out), list: !!a.closest('.rqlist') }; });
-  ok(card && card.rqc && card.stamp && card.n && card.btns && card.list, `${tag}：1区域＝1枚のカード（番号の枠・軒数・区切りの下にボタン）`, card);
-  ok(card && card.leftIn && !card.leftOut, `${tag}：期限の残り日数は「くわしく」の中だけ`, card);
+    return { rqc: a.classList.contains('rqc'), stamp: !!a.querySelector('.rqh .stamp'), n: !!a.querySelector('.rqh .rqn'), btns: !!a.querySelector('.rqf .pickbtns [data-take],.rqf .pickbtns [data-ask]'), more: !!m, leftOut: /期限まであと|期限を/.test(out), list: !!a.closest('.rqlist') }; }));
+  ok(cards.length >= 8 && cards.every(c => c.rqc && c.stamp && c.n && c.btns && c.more && c.list), `${tag}：どの区域も1区域＝1枚のカード（番号の枠・軒数・区切りの下にボタン・くわしく）`, cards);
+  ok(cards.every(c => !c.leftOut), `${tag}：期限の残り日数はカードの表に出さない（くわしくの中だけ）`, cards);
+  const leftIn = await pg.evaluate(() => { const a = [...document.querySelectorAll('#sheet article.pick')].find(x => x.querySelector('[data-peek="A"]')); const m = a && a.querySelector('details.kp-more'); return !!m && /期限まであと/.test(m.textContent); });
+  ok(leftIn, `${tag}：A の「くわしく」に期限までの日数`, leftIn);
   // 並べ方：「返却から長い順」はない・「EV付集合住宅」（2026.13.229）
   const chips = await pg.evaluate(() => [...document.querySelectorAll('#sheet [data-rsort]')].map(b => b.dataset.rsort + ':' + b.childNodes[0].textContent.trim()));
   ok(!chips.some(c => c.startsWith('long:')) && chips.includes('ev:EV付集合住宅') && chips.length === 5, `${tag}：並べ方は5つ（返却から長い順なし・EV付集合住宅）`, chips);
@@ -184,7 +186,7 @@ for (const simple of [false, true]) {
   await openReq(pg, false);
   await pg.waitForTimeout(400);
   const t = await pg.evaluate(() => document.getElementById('sheet').textContent);
-  const cards = await pg.evaluate(() => [...document.querySelectorAll('#sheet .rqlist')].map(e => { const c = e.cloneNode(true); c.querySelectorAll('.rqnm').forEach(x => x.remove()); return c.textContent; }).join(' ')); // 区域の名前（データ）は訳さない
+  const cards = await pg.evaluate(() => [...document.querySelectorAll('#sheet .rqlist')].map(e => { const c = e.cloneNode(true); c.querySelectorAll('.rqnm[data-notr]').forEach(x => x.remove()); return c.textContent; }).join(' ')); // 区域の名前（データ）は訳さない
   ok(!!cards && !/[ぁ-んァ-ヶ一-龠]/.test(cards), `スペイン語・${simple ? 'かんたん' : 'くわしい'}：区域のカードの文字が訳される`, (cards.match(/.{0,20}[ぁ-んァ-ヶ一-龠].{0,20}/) || [cards.slice(0, 200)])[0]);
   if (!simple) {
     const tip = await pg.evaluate(() => { const e = document.querySelector('#sheet [data-rsort="reco"] .ctip'); return e ? e.textContent : ''; });

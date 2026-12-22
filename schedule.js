@@ -680,7 +680,7 @@ button.ktag{cursor:pointer}
 .rqnm>b{display:block;font-size:21px;overflow-wrap:anywhere}
 .rqnm>span{display:block;color:var(--ink2);font-size:16px;overflow-wrap:anywhere}
 .rqn{flex:none;align-self:flex-start;color:var(--ink2);font-size:16px;white-space:nowrap}
-.rqn b{font-size:24px;color:var(--ink);margin-right:.15em}
+.rqn b{font-size:24px;color:var(--ink)}
 .rqc .kp-st{font-size:17px;margin:8px 0 0}
 .rqyg{margin:8px 0 0;color:var(--young);font-weight:700;font-size:16px}
 .rqc>.muted{margin:8px 0 0}
@@ -697,9 +697,9 @@ button.ktag{cursor:pointer}
   // 地図で見て「一覧にもどる」と、一覧の同じ位置にもどす（開き直した直後と、描き終えたあとの両方で合わせる）
   const sheetTo = y => { const s = $('#sheet'); if (!s || !y) return; s.scrollTop = y; requestAnimationFrame(() => { s.scrollTop = y; }); };
   /* 「区域をもらう」一覧の1区域分の中身。一覧と、地図で区域をタップしたときの画面（openTerrPick）で同じものを使う（2026-11-08） */
-  function reqInfoCore(x, showD, back) {
+  function reqInfoCore(x, showD, back, noEst) {
     const { t, last, n, dist, yg } = x;
-    return `<p class="muted">${n}軒・部屋　${last ? `前回返却した日 ${fmtDay(last)}` : 'まだ回ったことがない区域'}${partialTag(t) ? ' ' + partialTag(t) : ''}${showD ? `　ここから約${fmtDist(dist)}` : ''}</p>${yg && yg.pct != null && !yg.city ? `<p class="muted">${yg.manual ? `若い世代 ${yg.pct}%（区域係が手直し）` : yg.city ? '' : `若い世代 ${yg.pct}%（会えた記録 ${yg.n}件から）`}</p>` : ''}${profLine(t, back)}`;
+    return `<p class="muted">${n}軒・部屋　${last ? `前回返却した日 ${fmtDay(last)}` : 'まだ回ったことがない区域'}${partialTag(t) ? ' ' + partialTag(t) : ''}${showD ? `　ここから約${fmtDist(dist)}` : ''}</p>${yg && yg.pct != null && !yg.city ? `<p class="muted">${yg.manual ? `若い世代 ${yg.pct}%（区域係が手直し）` : yg.city ? '' : `若い世代 ${yg.pct}%（会えた記録 ${yg.n}件から）`}</p>` : ''}${profLine(t, back, noEst)}`;
   }
   const reqName = t => { const nm = String(t.name || '').trim(); return nm && nm !== '区域' + t.no && nm !== String(t.no) ? `区域${esc(t.no)}<span class="kp-nm">${esc(nm)}</span>` : `区域${esc(t.no)}`; };
   const reqState = x => {
@@ -718,6 +718,7 @@ button.ktag{cursor:pointer}
     if (p && KTYPE[p.type]) out.push(`<button type="button" class="ktag" data-prof="${esc(t.id)}" data-back="${esc(back)}">${KTYPE[p.type]} ›</button>`);
     // 「区域係のおすすめ」の札は出さない（おすすめ順でいちばん上に並ぶので足りる・R A さん 2026-12-22 午後。前は急ぎ・今月中にこの札を1つ）
     const tags = out.slice(0, 2);
+    x.meetCut = !!ml && !tags.some(h => h.indexOf(esc(ml)) >= 0); // 会いやすい時間が目印からこぼれたら、くわしくの中に出す
     return tags.length ? `<p class="ktags">${tags.join('')}</p>` : '';
   }
   window.openRequestSheet = function (g) {
@@ -748,13 +749,14 @@ button.ktag{cursor:pointer}
     // 集合住宅どうし・そのほかどうしでは、急ぎ・今月中が先（監査 M-2）
     if (rainHit) list.sort((a, b) => (aptCardRank(a.t) - aptCardRank(b.t)) || (b.sx.tier - a.sx.tier) || (a.sx.order - b.sx.order));
     // 期限の残り日数は「くわしく」の中にだけ（「そろそろ」などの札・「区域係のおすすめ」は出さない・R A さん 2026-12-22）。会いやすい時間はカードの目印にあるので、ここには書かない
-    const recoLine = x => x.sx && x.sx.d ? `<p class="muted">${leftTxt(x.sx.d)}</p>` : '';
+    const recoLine = x => x.sx && x.sx.d ? `<p class="muted">${leftTxt(x.sx.d)}${x.meetCut ? meetTag(x.t) : ''}</p>` : (x.meetCut ? `<p class="muted">${meetTag(x.t)}</p>` : '');
     // 今すぐ受け取れる区域と、係に頼む区域を分ける（並びは、それぞれの中で選んだ並べ方のまま）
     const canGet = x => isFree(x.t) && canTake;
     const askWhy = x => canGet(x) ? '' : `<p class="muted">${isFree(x.t) ? '持てる枚数に届いています' : '係が貸し出す区域です'}</p>`;
     // 「くわしく」の中身：期限の残り・軒数と前回の返却・途中で返却・ここからの距離・若い世代・地域のようす
     // 若い世代の割合をカードに出したときは、くわしくの中に同じ行をくり返さない
-    const infoHtml = x => `${recoLine(x)}${reqInfoCore(ygLine(x) ? Object.assign({}, x, { yg: null }) : x, showDist(x), 'req')}`;
+    const infoHtml = x => { const yl = ygLine(x), p = yl ? prof(x.t) : null;
+      return `${recoLine(x)}${reqInfoCore(yl ? Object.assign({}, x, { yg: null }) : x, showDist(x), 'req', !!(p && p.est))}`; };
     const btnsHtml = x => { const t = x.t; return `<div class="pickbtns">${canGet(x)
           ? `<button class="btn small primary" data-take="${esc(t.id)}">受け取る</button>`
           : askOk ? `<button class="btn small" data-ask="${esc(t.id)}">係に頼む</button>` : ''}
@@ -775,14 +777,15 @@ button.ktag{cursor:pointer}
       const p = prof(x.t);
       if (p && p.est) return `<p class="rqyg">${p.tl} およそ${p.est}人（推計）</p>`;
       const y = x.yg;
-      return y && y.pct != null ? `<p class="rqyg">若い世代 ${y.pct}%${y.manual ? '（区域係が手直し）' : ''}</p>` : '';
+      if (y && y.pct != null && !y.city) return `<p class="rqyg">若い世代 ${y.pct}%${y.manual ? '（区域係が手直し）' : ''}</p>`;
+      return p ? `<p class="rqyg">${p.tl} ${Math.round(p.tv)}%</p>` : ''; // 市の年齢データだけのとき（くわしくの地域のようすと同じ字の数）
     };
     const rowHtml = x => { const t = x.t, [nm, sub, noOnly] = nmParts(t), c = typeof window.tsuzukiFree === 'function' ? window.tsuzukiFree(t) : null;
       const st = c && c.done > 0 ? `続きから　あと${c.todo}軒` : '';
       return `<article class="pick rqc">
         <div class="rqh"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
           <div class="rqnm"${noOnly ? '' : ' data-notr'}><b>${nm}</b>${sub ? `<span>${sub}</span>` : ''}</div>
-          <span class="rqn"><b>${x.n}</b>軒</span></div>
+          <span class="rqn"><b>${x.n}</b> 軒</span></div>
         ${st || showDist(x) ? `<p class="kp-st">${st}${showDist(x) ? `<span class="kp-dist">ここから約${fmtDist(x.dist)}</span>` : ''}</p>` : ''}
         ${ygLine(x)}${reqTags(x, rainHit || reqSort === 'ev', 'req')}${askWhy(x)}
         <div class="rqf">${btnsHtml(x)}
@@ -1002,12 +1005,12 @@ button.ktag{cursor:pointer}
       return p;
     });
   }
-  function profLine(t, back) {
+  function profLine(t, back, noEst) { // noEst：カードに推計の人数を出したときは、くわしくの中でくり返さない
     const p = prof(t);
     if (!p) return typeof ageLine === 'function' ? ageLine(t) : '';
     return `<p class="agelines"><button type="button" class="agetype at-${p.type}" data-prof="${esc(t.id)}" data-back="${back || ''}">${TYPES[p.type].name} ›</button>` +
       `${esc(p.aza)}は${p.tl}が${Math.round(p.tv)}%${p.rank && p.rank.top ? `・市内${p.rank.n}地域で<b>${p.rank.i}番目</b>に多い` : ''}</p>` +
-      (p.est ? `<p class="muted">この区域に${p.tl}がおよそ${p.est}人（推計）</p>` : '');
+      (p.est && !noEst ? `<p class="muted">この区域に${p.tl}がおよそ${p.est}人（推計）</p>` : '');
   }
   function srcText(muni) {
     const d = typeof ageCur === 'function' ? (ageCur() || {}) : {};
