@@ -568,7 +568,7 @@
 
   // 記録の画面（くわしい・かんたん・二世帯・アパートの続けて入力）は、どれも注意（！）のお知らせを出す。そのすぐ下に続けて出す
   const _chui = window.chuiNotice;
-  if (typeof _chui === 'function') window.chuiNotice = (h, u) => _chui(h, u) + window.spNotice(h, u);
+  if (typeof _chui === 'function') window.chuiNotice = (h, u, o) => _chui(h, u, o) + window.spNotice(h, u); // o：注意の出し方（chui.js の notice）
 
   window.tokubetsu = { click: () => {}, onMode, open: openGroup, create: () => openCreate(true), active: () => typeof mode !== 'undefined' && mode === 'tok' };
 })();
