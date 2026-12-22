@@ -964,7 +964,7 @@ button.ktag{cursor:pointer}
 .pbt i{position:absolute;left:0;top:0;bottom:0;background:var(--terr,#17324D);border-radius:7px}
 .pbt b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#B71C1C;border-radius:2px}
 .plist{margin:4px 0 8px;padding-left:1.4em}.plist li{margin:4px 0}
-.jwlink{display:inline-block;margin:2px 0;padding:6px 0;min-height:32px;font-size:15px;font-weight:700;color:var(--terr,#17324D);text-decoration:underline;text-underline-offset:3px;word-break:break-word}`;
+.jwlink{display:inline-block;margin:2px 0;padding:10px 0;min-height:44px;box-sizing:border-box;font-size:15px;font-weight:700;color:var(--terr,#17324D);text-decoration:underline;text-underline-offset:3px;word-break:break-word}`;
   document.head.appendChild(css2);
 
   /* 訪問の準備のヒントから開く jw.org のページ（2026-12-22 R A さん：関係のない記事に飛ぶことは絶対にしない）
