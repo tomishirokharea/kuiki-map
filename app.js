@@ -3225,8 +3225,7 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 const CHANGELOG = [
   { v: '2026.13.245', items: [ // 起動時のお知らせに出すかは R A さんに確かめ中（2026-12-23）
     ['✎', '再訪問のリストで、家の名前を自分の覚えやすい呼び方に変えられるようになりました（例：「角の青い屋根の家」）。'],
-    ['✎', 'カードの名前の横の✎を押すと変えられます。変えた名前はあなたにだけ見えます（係やほかの人には見えません）。'],
-    ['✎', '家の人の名前や電話番号は書かず、場所や目印で分かる呼び方にしてください。']
+    ['✎', 'カードの名前の横の✎を押すと変えられます。変えた名前はあなたにだけ見えます（係やほかの人には見えません）。']
   ] },
   { v: '2026.13.244', items: [ // 起動時のお知らせには出さない（2026-12-23 R A さんの OK・前回と同じ意味の印のため）
     ['留', '留守宅カード・おすすめの地図の黄色い点線の印を、もう少し小さくしました。'],
@@ -6625,6 +6624,7 @@ async function memoDec(key, k, s) {
   const n = o.n && /^\d{4}-\d{2}-\d{2}$/.test(String(o.n.date || '')) ? { date: String(o.n.date), time: /^\d{1,2}:\d{2}$/.test(String(o.n.time || '')) ? String(o.n.time) : '' } : null;
   const r = { t: String(o.t || '').slice(0, 3000), at: String(o.at || ''), n, p: o.p ? 1 : 0 };
   const nm = nickClean(o.nm); if (nm) r.nm = nm; // 呼び名（2026.13.245）
+  if (o.v === 2) r.v2 = 1; // 呼び名を知っている版から送られた（合わせ方に使うだけ・印には入れない）
   return r;
 }
 /* ---------- 自分の記録（奉仕時間・計画・自分の予定・目標・タイマーなど）も、同じ人のほかの端末と合わせる（2026.13.173） ----------
@@ -6844,10 +6844,14 @@ const MemoSync = {
       if (pl) {
         if (r && !r.del && r.h === h) continue;           // 前回合わせたときから変わっていない
         if (!mine) continue;                               // 受け持っていない家のメモは送らない
-        const d = await memoEnc(key, k, pl);
+        const d = await memoEnc(key, k, Object.assign({ v: 2 }, pl)); // v:2＝呼び名を知っている版（2026.13.245）
         items.push({ k, base: r ? r.v : 0, d }); sent[k] = h; size += d.length;
       } else if (r && !r.del) {
-        if (mine) { items.push({ k, base: r.v, del: 1 }); sent[k] = ''; } // この端末で消した
+        if (mine && r.nm) { // 呼び名があった家を消した：呼び名を知っている印つきの空の中身を送る（「消した」だけだと、古い版の消しと見分けられず、ほかの端末が呼び名を残すため）
+          const tomb = { t: '', at: new Date().toISOString(), n: null, p: 0 };
+          const d = await memoEnc(key, k, Object.assign({ v: 2 }, tomb));
+          items.push({ k, base: r.v, d }); sent[k] = memoPlHash(tomb); size += d.length;
+        } else if (mine) { if (!r.tomb) { items.push({ k, base: r.v, del: 1 }); sent[k] = ''; } } // この端末で消した（空の中身を送った家は、そのまま）
         else delete st.rows[k];
       }
     }
@@ -6869,6 +6873,7 @@ const MemoSync = {
       const [k, v, , del, data] = row;
       if (Object.prototype.hasOwnProperty.call(sent, k) && !conf.has(k)) { // 送った内容が受け付けられた
         st.rows[k] = { v, h: sent[k], del: del ? 1 : 0 };
+        if (!isMyKey(k) && sent[k]) { const sp = memoPl(memos, pins, k, nicks); if (sp && sp.nm && memoPlHash(sp) === sent[k]) st.rows[k].nm = 1; else if (!sp) st.rows[k].tomb = 1; }
         delete st.pend[k];
         continue;
       }
@@ -6894,12 +6899,17 @@ const MemoSync = {
       if (!del) { try { srv = await memoDec(key, k, data); } catch (e) { continue; } } // 読めない（鍵が合わない）ものはとばす
       const r = st.rows[k], lp = memoPl(memos2, pins2, k, nicks2);
       const same = r ? (r.del ? !lp : r.h === memoPlHash(lp)) : !lp; // この端末は、前回合わせたときから変わっていない
+      /* 古い版（呼び名を知らない・v:2 の印がない）の端末からの中身・「消した」：呼び名は分からないので、この端末の呼び名を残して送り直す（監査 I-1） */
+      let use = srv;
+      if (lp && lp.nm && !(srv && srv.v2)) { use = Object.assign({ t: '', at: '', n: null, p: 0 }, srv || {}, { nm: lp.nm }); again = true; }
       if (same) {
-        memoPlApply(memos2, pins2, k, srv, nicks2); touched = true;
-      } else if (srv && lp) { // 両方で変わった：どちらも消さずに合わせ、次の回に送る
-        memoPlApply(memos2, pins2, k, memoPlMerge(lp, srv), nicks2); touched = true; again = true;
+        memoPlApply(memos2, pins2, k, use, nicks2); touched = true;
+      } else if (use && lp) { // 両方で変わった：どちらも消さずに合わせ、次の回に送る
+        memoPlApply(memos2, pins2, k, memoPlMerge(lp, use), nicks2); touched = true; again = true;
       } else again = true; // 片方で消し、片方で書いた：書いたほうを残して、次の回に送る
       st.rows[k] = { v, h: memoPlHash(srv), del: del ? 1 : 0 };
+      if (srv && srv.nm) st.rows[k].nm = 1;
+      else if (srv && srv.v2 && !srv.t && !srv.n && !srv.p) st.rows[k].tomb = 1; // ほかの端末が送った空の中身：この端末から「消した」を送り直さない
     }
     if (touched) { memoSaveRaw(memos2); pinsSaveRaw(pins2); nicksSaveRaw(nicks2); }
     const myOk = touchedMy ? mySave(my2) !== false : true; // 保存に失敗したら、全部を取り込めた印は立てない（「消した」と誤解しないため）
@@ -9911,14 +9921,22 @@ function pinsSave(p) { const r = pinsSaveRaw(p); MemoSync.soon(); return r; }
    ・名前が kuiki_memo_ で始まるので、「この端末から消す」で一緒に消える。受け持ちが終わると、メモと同じく猶予（10分）のあと消える */
 const NICK_MAX = 30;
 const nickKey = () => MEMO_PREFIX + 'nick_' + me().id;
-function nicksAll() { try { const o = JSON.parse(lsGet(nickKey()) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+let nickCache = { k: '', raw: undefined, o: null }; // 読み直しを減らす（カード1枚ごとに呼ぶため）。返すのは写し
+function nicksAll() {
+  const k = nickKey(), raw = lsGet(k);
+  if (!(nickCache.o && nickCache.k === k && nickCache.raw === raw)) {
+    let o = null; try { o = JSON.parse(raw || '{}'); } catch (e) { o = null; }
+    nickCache = { k, raw, o: o && typeof o === 'object' && !Array.isArray(o) ? o : {} };
+  }
+  return Object.assign({}, nickCache.o);
+}
 function nicksSaveRaw(o) { if (!Object.keys(o).length) { lsDel(nickKey()); return true; } return lsSet(nickKey(), JSON.stringify(o)); }
 function nicksSave(o) { const r = nicksSaveRaw(o); MemoSync.soon(); return r; }
-function nickClean(v) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, NICK_MAX); }
+function nickClean(v) { return Array.from(String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, NICK_MAX).join('').trim(); } // 絵文字の途中で切らない
 /* 自分の再訪問の家の呼び名（無ければ ''）。自分の再訪問でない家には出さない */
 function nickOf(k) { const f = fol(k); return f && f.by === me().id ? nickClean(nicksAll()[k]) : ''; }
 /* 自分の再訪問を出すところの名前（HTML）。呼び名があれば呼び名、無ければ家の名前 */
-function followTitle(h, unit) { const n = nickOf(K(h.id, unit)); return n ? esc(n) : targetName(h, unit); }
+function followTitle(h, unit) { const n = nickOf(K(h.id, unit)); return n ? `<span data-notr>${esc(n)}</span>` : targetName(h, unit); }
 /* 呼び名を変える画面（再訪問のカードの名前を押したとき） */
 function openNickSheet(k) {
   const [hid, unit] = parseKey(k), h = houseById(hid);
@@ -9928,7 +9946,6 @@ function openNickSheet(k) {
   const cur = nickOf(k), orig = targetName(h, unit);
   setSheet(headHtml(terrById(h.terrId), '名前を変える', orig) + `
     <label class="field"><span>再訪問のリストに出す名前</span><input type="text" id="nickIn" maxlength="${NICK_MAX}" value="${esc(cur)}" placeholder="例：角の青い屋根の家" autocomplete="off"></label>
-    <p class="muted">家の人の名前や電話番号は書かず、場所や目印で分かる呼び方にしてください。</p>
     <p class="hint">変えた名前はあなたにだけ見えます（係やほかの人には見えません）。地図や区域の家の名前は変わりません。</p>
     <button class="btn primary block" id="nickSave">保存する</button>
     ${cur ? '<button class="btn block" id="nickReset">元の名前にもどす</button>' : ''}
@@ -10027,7 +10044,7 @@ function followCard(k, f, pinned) {
   const memoLines = memo ? memo.text.split('\n').slice(0, 3).join('\n') : '';
   return `<article class="fcard f-s${stg}${pinned ? ' pinned' : ''}" data-fk="${esc(k)}">
     <div class="fhead"><button type="button" class="pinbtn" data-pin="${esc(k)}" aria-pressed="${pinned}" aria-label="${pinned ? 'ピン留めを外す' : 'いつも上に表示する'}">📌</button>
-      <span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span><button type="button" class="fname" data-fnick="${esc(k)}" aria-label="名前を変える（今の名前：${nick ? esc(nick) : targetName(h, unit)}）"><b>${nick ? esc(nick) : targetName(h, unit)}<span class="fnedit">${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')}</span></b>${nick ? `<small class="forig">${targetName(h, unit)}</small>` : ''}</button>${met ? '' : '<span class="rusubadge">留守のまま</span>'}</div>
+      <span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span><button type="button" class="fname" data-fnick="${esc(k)}"><b>${nick ? `<span data-notr>${esc(nick)}</span>` : targetName(h, unit)}<span class="vh">（名前を変える）</span><span class="fnedit" aria-hidden="true">${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')}</span></b>${nick ? `<small class="forig">${targetName(h, unit)}</small>` : ''}</button>${met ? '' : '<span class="rusubadge">留守のまま</span>'}</div>
     ${met ? `<p class="metline">前回 会えた日：${fmtAtV(met)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
     <p class="muted">最後の記録から ${d}日${state}${myPos ? `　ここから約${fmtDist(distM(myPos, [h.lat, h.lng]))}` : ''}</p>
     <div class="stamps"><button type="button" class="choice c-met" data-fstamp="met" data-key="${esc(k)}"><i class="pin mini st-met">会</i>会えた</button>
