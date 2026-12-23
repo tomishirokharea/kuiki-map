@@ -131,6 +131,44 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(!errs.length, `${tag}：画面のエラーなし`, errs);
   await ctx.close();
 }
+// RC-7（監査 C1・H1・H2）：ほかの区域をえらんだまま・区域が「受け取れない」設定・係ではない人でも、受け取る前の地図に「留」が濃く出る
+{
+  const { pg, ctx, errs, info } = await page(390, false);
+  const r = await pg.evaluate(async tid => {
+    const t = terrById(tid); t.lend = 'stop';
+    const other = D().territories.find(x => x.id !== tid && !x.dummy && okPoly(x.polygon));
+    const u = D().users.find(x => x.role !== 'admin' && x.active !== false); D().currentUser = u.id; D().settings.lockOthers = 1;
+    Store.save(); renderAll(); showView('map'); curTerr = other.id; renderHouses();
+    window.nozoku.peek(tid, { keys: awayKeysOf(tid).length ? awayKeysOf(tid) : D().awayCards.length ? [] : [], title: '留守宅カード', back: () => {} });
+    await new Promise(r => setTimeout(r, 700));
+    const rq = [...document.querySelectorAll('#map .leaflet-marker-pane .pin.rq')];
+    const op = rq.map(p => Number(p.closest('.leaflet-marker-icon').style.opacity || 1));
+    const bar = document.querySelector('#peekBar').textContent;
+    return { admin: isAdmin(), lock: lockOn(), rq: rq.length, minOp: Math.min(...op), locked: document.querySelectorAll('#map .pin.rq.locked').length, bar: (bar.match(/（(\d+)軒）/) || [])[1] };
+  }, info.tid);
+  ok(!r.admin && r.lock, 'RC-7 前提：係ではない人・区域を選べる範囲の決まりあり', r);
+  ok(r.rq === 7 && String(r.rq) === r.bar, 'RC-7 ほかの区域をえらんでいても、受け取れない区域でも「留」は7・帯と同じ', r);
+  ok(r.minOp === 1 && r.locked === 0, 'RC-7 「留」は薄めない（不透明）・鍵の印にしない', r);
+  ok(!errs.length, 'RC-7 画面のエラーなし', errs);
+  await ctx.close();
+}
+// RC-8（監査 M1）：二世帯住宅も、これから訪ねる部屋があれば同じ「留」で出て、帯の軒数とそろう
+{
+  const { pg, ctx, errs, info } = await page(390, false);
+  const r = await pg.evaluate(async ({ tid, apt, aptUnits }) => {
+    const h = houseById(apt); h.units = aptUnits.slice(0, 2); h.mu = 'ud'; // 上下の二世帯（1部屋目は留守・2部屋目も留守）
+    if (typeof buildIndex === 'function') buildIndex();
+    Store.save(); renderAll(); showView('map');
+    window.nozoku.peek(tid, { keys: awayKeysOf(tid), title: '留守宅カード', back: () => {} });
+    await new Promise(r => setTimeout(r, 700));
+    const rq = [...document.querySelectorAll('#map .leaflet-marker-pane .pin.rq')];
+    const bar = document.querySelector('#peekBar').textContent;
+    return { rq: rq.length, duplex: rq.filter(p => /二世帯/.test(p.title || '')).length, bar: (bar.match(/（(\d+)軒）/) || [])[1] };
+  }, info);
+  ok(r.duplex === 1 && String(r.rq) === r.bar, 'RC-8 二世帯住宅も「留」で出て、帯の軒数と同じ', r);
+  ok(!errs.length, 'RC-8 画面のエラーなし', errs);
+  await ctx.close();
+}
 // スペイン語
 {
   const { pg, ctx, errs, info } = await page(390, false, 'es');

@@ -82,7 +82,7 @@ body.peeking #cardBar{display:none!important}
     const hs = isSpecial(t) ? housesOf(t.id) : [];
     // 留守宅カード（o.keys）：オレンジの点を重ねず、受け取ったあとと同じ描き方（まだの家は白い地に黄色の点線の「留」）で家の印を出す（2026-12-23 案B）
     const card = !!(o.keys && o.keys.length && typeof setPeekCard === 'function');
-    if (card) setPeekCard(t.id, o.keys);
+    if (card) { setPeekCard(t.id, o.keys); if (typeof renderTerrs === 'function') renderTerrs(); } // 区域の線も、見ている区域をえらんだ形に
     const kpts = card ? o.keys.map(k => houseById(parseKey(k)[0])).filter(h => h && h.lat != null && h.lng != null).map(h => [h.lat, h.lng]) : [];
     const pts = card ? kpts : o.pts && o.pts.length ? o.pts : hs.map(h => [h.lat, h.lng]);
     if (poly && !(isSpecial(t) && spIds(t))) L.polygon(poly, { color: '#E8590C', weight: 6, fillColor: '#E8590C', fillOpacity: card ? 0 : 0.12, fill: !card, interactive: false }).addTo(lay); // 留守宅カードは線だけ（印が見やすいように）
@@ -110,7 +110,9 @@ body.peeking #cardBar{display:none!important}
   }
   function end() {
     if (lay) lay.clearLayers();
+    const wasCard = typeof peekCard !== 'undefined' && !!peekCard;
     if (typeof setPeekCard === 'function') setPeekCard(null);
+    if (wasCard && typeof renderTerrs === 'function') { try { renderTerrs(); } catch (e) { /* 表示だけ */ } }
     const b = $('#peekBar'); if (b) b.hidden = true;
     document.body.classList.remove('peeking');
     PK = null;

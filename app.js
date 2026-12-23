@@ -4848,6 +4848,7 @@ function openTerrIds() {
   D().territories.forEach(t => { if (!t.holder && isFree(t)) s.add(t.id); }); // 「自由に受け取ってよい」区域も、地図でえらべる
   const c = focusCard ? activeCards().find(x => x.id === focusCard) : null;
   if (c) s.add(c.terrId);
+  if (peekCard) s.add(peekCard.terrId); // 受け取る前に見ている留守宅カードの区域も、家を薄い鍵の印にしない（監査 H1）
   return s;
 }
 /* 「地図で見る」で目印を付けた家（その家だけは、ほかの区域でもタップできる） */
@@ -4987,7 +4988,7 @@ let mapLock = null, mapLockKind = null;
 function setMapLock(ids, kind) { mapLock = ids && ids.length ? new Set(ids) : null; mapLockKind = mapLock ? kind : null; }
 /* 入った区域だけの決まりが、今も効いているか（もう効かないときは外す） */
 function lockLive() {
-  if (!mapLock) return false;
+  if (!mapLock || peekCard) return false; // 受け取る前に見ている間は、入った区域の決まりを外さずに休ませる
   const sel = selTerrId(), t = sel ? terrById(sel) : null;
   const live = !!t && mapLock.has(sel) && (mapLockKind === 'kf' ? !!kfOnTerrs() : mapLockKind === 'card' ? !!focusCard : myTerr(t));
   if (!live) setMapLock(null);
@@ -5087,6 +5088,7 @@ function inSelTerr(h, sel, more) {
 }
 /* 今えらんでいる区域（選んでいないときは null） */
 function selTerrId() {
+  if (peekCard) return peekCard.terrId; // 受け取る前に地図で見ている留守宅カードの区域（ほかの区域をえらんでいても、その区域の家を出す・監査 C1）
   const c = focusCard ? activeCards().find(x => x.id === focusCard) : null;
   if (c) return c.terrId;
   if (roundTerr) return roundTerr;
@@ -5171,10 +5173,11 @@ function renderHouses() {
   const dense = !fkeys && map.getZoom() < (UI.mode !== 'detail' ? 18 : 19) && (list.length > 800 || list.length * pinPx * pinPx > sz.x * sz.y * 0.45);
   for (const h of list) {
     const allowed = !okT || canTapHouse(h, okT, mine);
-    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) ? 0.4 : 1);
+    const hlH = !!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl');
+    // 留守宅カードのこれから訪ねる家は、地図の大きさで薄めない（受け取る前と受け取ったあとで同じ濃さ・監査 H2）
+    const op = (ffCard && hlH ? 1 : fade) * (allowed && dimOthers && !isMyHouse(h, mine) ? 0.4 : 1);
     // 混んでいても大きく出す家：おすすめの番号・「地図で見る」でえらんだ家・留守宅カードの家
-    const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) ||
-      (!!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl'));
+    const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) || hlH;
     if (!big) {
       const st = dotStyle(h, ff, !allowed);
       const d = L.circleMarker([h.lat, h.lng], Object.assign({
@@ -5189,7 +5192,7 @@ function renderHouses() {
       icon: houseIcon(h, ff, !allowed), title: h.label || '',
       opacity: op,
       interactive: allowed, keyboard: allowed,
-      zIndexOffset: roundNums && roundNums.has(h.id) ? 1000 : ffCard && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl') ? 800 : 0 // 留守宅カードのまだの家は、重なっても上に
+      zIndexOffset: roundNums && roundNums.has(h.id) ? 1000 : ffCard && hlH ? 800 : 0 // 留守宅カードのまだの家は、重なっても上に
     });
     if (allowed) m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
     m.addTo(houseLayer);
@@ -11494,7 +11497,7 @@ function cardBldCounts(c) {
   return { hl, dim };
 }
 /* 帯や案内に出す小さな「留」の印 */
-const RQ_MINI = '<i class="pin mini rq" aria-hidden="true">留</i>';
+const RQ_MINI = '<i class="pin mini rq">留</i>'; // 読み上げでも「留の家を…」と読めるよう、字は隠さない
 const FOCUS_RANK = ['hl', 'hl fade', '', 'later', 'tried', 'prev', 'done', 'done fade', 'dim', 'dim sp', 'refuse']; // 'fade'＝薄く（試し済みの時間帯・ほかの人が記録した家）'dim sp'＝特別区域で回る家
 const todayIso = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 /* 緑のチェックの基準：自分の区域なら受け取ってから、それ以外は今日 */
@@ -11715,7 +11718,7 @@ function setCardView(c, v) {
 let CST_MEMO = null;
 function cardStates(c) {
   const nowD = new Date(), cur = slotOf(nowD), view = cardView(c), mid = me().id;
-  const key = [c.id, D().visits.length, nowD.getDay(), Math.floor(minOfDay(nowD) / 5), view, mid, c.mode || '', JSON.stringify(c.parts || '')].join('|'); // 「同じ時間」は1時間以内で決まるので、5分ごとに数え直す
+  const key = [c.id, c.at, c.keys.length, JSON.stringify(c.rl || ''), D().visits.length, nowD.getDay(), Math.floor(minOfDay(nowD) / 5), view, mid, c.mode || '', JSON.stringify(c.parts || '')].join('|'); // 「同じ時間」は1時間以内で決まるので、5分ごとに数え直す
   if (CST_MEMO && CST_MEMO.key === key && CST_MEMO.src === D().visits) return CST_MEMO.r;
   // 控えのない古いカードは、これまでどおり（上限・間隔では外さない）。今の時間帯の判定だけ使う
   const rl = c.rl || { cap: 15, gap: 0, nr: 1, sc: 0 }, now = Date.now();
