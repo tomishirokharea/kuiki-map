@@ -8016,7 +8016,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   const isMine = u => !mine || mine.has(u);
   const cf0 = startUnit ? null : cardRoomFn(h0); // 留守宅カード・おすすめの地図から開いたときは、はじめに、これから訪ねる部屋をえらぶ（監査 M1）
   // 前に自分でえらんだ部屋（まだ今日の記録がない・拒否でない）があれば、そこから。記録した部屋は覚えない（次に開いたら、今までどおり、まだの最初の部屋）
-  if (!startUnit && !finished && !cf0 && seqPicked && seqPicked.hid === hid && Date.now() - seqPicked.at < SEQ_PICK_MS && h0.units.includes(seqPicked.unit) && !doneToday(seqPicked.unit) && !isRef(seqPicked.unit)) startUnit = seqPicked.unit;
+  if (!startUnit && !finished && seqPicked && seqPicked.hid === hid && Date.now() - seqPicked.at < SEQ_PICK_MS && h0.units.includes(seqPicked.unit) && !visitedSince(K(hid, seqPicked.unit), todayIso()) && !isRef(seqPicked.unit)) startUnit = seqPicked.unit;
   let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : cf0 && h0.units.some(u => cf0(K(hid, u)) === 'hl') ? h0.units.findIndex(u => cf0(K(hid, u)) === 'hl') : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
   if (finished) idx = h0.units.length; // 「最後の部屋まで進みました」の画面
   if (idx < 0) idx = h0.units.length; // すべて入力済み

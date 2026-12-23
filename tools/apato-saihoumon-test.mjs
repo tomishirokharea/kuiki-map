@@ -12,6 +12,7 @@
    AS-6  部屋番号を押してえらんだあと、閉じて開き直す → えらんだ部屋から。記録した部屋は覚えない（えらばれていない形にもどる）
    AS-7  区域係：前の日の記録だけの部屋に「最後の記録」の［直す］。取り消しだけできる。係以外には出ない
    AS-8  一戸建て：質問の枠・メモの画面に部屋の番号は出ない
+   AS-10 二世帯住宅：開いたとき世帯はえらばれていない・枠に世帯の名前・記録しても同じ世帯・二度押しは受けない
    AS-9  タブにいるあいだに入った新しい再訪問も、いちばん上（ピン留めの下）に入る（前の並びはそのまま）
    ===================================================================== */
 import { chromium } from 'playwright';
@@ -198,6 +199,29 @@ async function main() {
     t = await tab();
     { const nk = `${A.hid}|${A.units[0]}`, i9 = t.findIndex(x => x.k === nk); // ピン留めの家（AS-3c）が1つあるので、その下
       ok(i9 === 1 && t[i9].nw && t.filter(x => x.k !== nk).map(x => x.k).join() === before.join(), 'AS-9 タブにいるあいだに入った新しい再訪問も、いちばん上（ピン留めの下・前の並びはそのまま）', { t, before }); }
+
+    // AS-10：二世帯住宅
+    const du = await pg.evaluate(hid => {
+      const my = me().id;
+      const h = D().houses.find(x => x.id !== hid && x.units && x.units.length >= 3 && x.terrId && terrById(x.terrId) && !x.prov && !x.units.some(u => D().dnc[K(x.id, u)]));
+      h.type = 'apt'; h.mu = 'ud'; h.units = ['上', '下']; delete h.ul; delete h.uk;
+      const t = terrById(h.terrId); t.holder = my; t.lentAt = new Date(Date.now() - 864e5).toISOString(); t.group = null; delete t.parts;
+      D().visits = D().visits.filter(v => v.houseId !== h.id);
+      h.units.forEach(u => delete D().follows[K(h.id, u)]);
+      buildIndex(); renderAll(); showView('map'); closeSheet(); openAptSeq(h.id);
+      const S = document.getElementById('sheet');
+      return { hid: h.id, sel: !!S.querySelector('.du.sel'), res: !!S.querySelector('[data-res]'), msg: (S.querySelector('.okmsg') || {}).textContent || '' };
+    }, A.hid); await w();
+    ok(!du.sel && !du.res && /世帯を押すと/.test(du.msg), 'AS-10a 二世帯：開いたとき、どちらの世帯もえらばれていない・会えた／留守は出ない', du);
+    await click('#sheet .du[data-du="下"]');
+    await press('#sheet [data-res="met"]', 850);
+    const d1 = await pg.evaluate(() => (document.querySelector('#sheet .askbox .askroom') || {}).textContent || '');
+    ok(/^下/.test(d1), 'AS-10b 二世帯：長押しの枠に世帯の名前', d1);
+    await pg.evaluate(() => document.querySelector('#sheet .sheet-head, #sheetTitle').click()); await w();
+    await press('#sheet [data-res="away"]', 60); await yes();
+    await press('#sheet [data-res="away"]', 60); await yes();
+    const d2 = await pg.evaluate(hid => ({ n: D().visits.filter(v => v.houseId === hid).map(v => v.unit + v.result).join(), sel: (document.querySelector('#sheet .du.sel b') || {}).textContent || '' }), du.hid);
+    ok(d2.n === '下away' && /^下/.test(d2.sel), 'AS-10c 二世帯：記録しても同じ世帯のまま・すぐの二度押しは受けない', d2);
 
     ok(!errs.length, 'AS-E 画面のエラーなし', errs);
     await ctx.close();
