@@ -143,13 +143,13 @@
       if (kindOf(v, curKey, day, list, i, '') === 'card') return false;
       if (myRev && myRev(v)) return true;
       const t = Date.parse(v.at);
-      if (!isFinite(t)) return false;
+      if (!isFinite(t) || !v.by) return false; // 人が分からない記録は、くり返しを見分けない
       for (let j = i + 1; j < list.length; j++) { // 新しい順なので、この記録より後ろが前の記録
         const w = list[j];
-        if (!w || w.by !== v.by) continue;
+        if (!w) continue;
         const tw = Date.parse(w.at);
-        if (!isFinite(tw) || tw >= t) continue;
-        if (tw < t - REV_WIN) break; // 新しい順なので、ここより後ろはもっと古い
+        if (isFinite(tw) && tw < t - REV_WIN) break; // 新しい順なので、ここより後ろはもっと古い
+        if (w.by !== v.by || !isFinite(tw) || tw >= t) continue;
         if (ymd(tw) === day) continue; // 同じ日の記録
         if (w.result === 'refused' && skipRef(w)) continue; // 数えない拒否（実際には訪ねていない）
         return true;
