@@ -7,7 +7,7 @@
    KS-5  拒否は「会えた」の長押しの枠の中（いちばん下）。押すと拒否の確認（申し出）の画面へ。「留守」の長押しの枠には出ない
    KS-6  長押し：質問の枠が出る（ほかは暗い）・枠の外でもどる。ふつうに「留守」→ 記録だけ
    KS-8  かんたんモード：拒否のボタンはなく、前回・閉じるは出ている。拒否は「会えた」の長押しの枠から
-   KS-9  記録を見る画面（review）・集合住宅の続けて入力は今までどおり（集合住宅は拒否のボタンあり）
+   KS-9  記録を見る画面（review）はかくさない。集合住宅の続けて入力も、拒否は「会えた」の長押しの枠に（2026-12-23）
    KS-10 最近会えた家：「とばしてかまいません」はボタンの上に出る
    KS-12 スペイン語・大きい文字（375×667）：はみ出さない・画面のエラーなし
    KS-14 仮の家：「仮の家です」の注意が出る
@@ -189,8 +189,71 @@ async function main() {
       const t = terrById(h.terrId); t.holder = me().id; t.lentAt = new Date(Date.now() - 864e5).toISOString(); t.group = null; delete t.parts;
       renderAll(); openAptSeq(h.id, h.units[0]); return K(h.id, h.units[0]);
     });
+    const room = () => pg.evaluate(() => { const b = document.querySelector('#sheet .seqroom b'); return b ? b.textContent : ''; });
+    await pg.evaluate(() => { UI.fFollow = 'on'; applyUi(); });
+    await pg.evaluate(k => { const [hid, u] = k.split('|'); openAptSeq(hid, u); }, apt);
     s = await state(pg, apt);
-    ok(s.ref, 'KS-9b 集合住宅の続けて入力は今までどおり（拒否のボタンが出ている）', s);
+    const r0 = await room();
+    ok(!s.ref && !/押すと次の部屋へ/.test(s.text) && !s.xOverflow, 'KS-9b 集合住宅の続けて入力：拒否のボタンも「押すと次の部屋へ」の字もない（2026-12-23）', s);
+    await press(pg, '[data-res="met"]', 850);
+    const aptBox = await pg.evaluate(() => { const a = document.querySelector('#sheet .askbox'); return a ? { btns: [...a.querySelectorAll('button')].map(b => b.dataset.fol || b.dataset.int) } : null; });
+    s = await state(pg, apt);
+    ok(aptBox && aptBox.btns.join() === '1,0,拒否' && s.asking && s.visits.length === 3, 'KS-9c 集合住宅：「会えた」の長押し → 再訪問する・今回は記録だけ・拒否（まだ記録しない）', { aptBox, s });
+    await press(pg, '#sheet .askbox .refbtn', 60);
+    s = await state(pg, apt);
+    ok(s.open && s.step === 'dnc' && !s.asking && s.visits.length === 3 && await room() === r0, 'KS-9d 集合住宅：枠の「拒否」→ 同じ部屋の拒否の確認の画面へ（まだ記録しない）', s);
+    await pg.locator('#sheet [data-back]').first().click(); await pg.waitForTimeout(250);
+    s = await state(pg, apt);
+    ok(s.open && !s.ask && !s.ref && await room() === r0, 'KS-9e 確認の画面の「まちがえた」→ 同じ部屋の結果の選択にもどる', s);
+    await press(pg, '[data-res="away"]', 850);
+    const awayRef2 = await pg.evaluate(() => !!document.querySelector('#sheet .askbox .refbtn'));
+    ok(!awayRef2, 'KS-9f 集合住宅：「留守」の長押しの枠には、拒否は出ない', { awayRef2 });
+    await pg.evaluate(() => { const S = document.getElementById('sheet'); S.querySelector('.sheet-head').click(); });
+    await pg.waitForTimeout(300);
+    await pg.evaluate(() => { UI.fFollow = 'off'; applyUi(); });
+    await pg.evaluate(k => { const [hid, u] = k.split('|'); openAptSeq(hid, u); }, apt);
+    await press(pg, '[data-res="met"]', 850);
+    const nf2 = await pg.evaluate(() => { const a = document.querySelector('#sheet .askbox'); return a ? [...a.querySelectorAll('button')].map(b => b.dataset.fol || b.dataset.int).join() : ''; });
+    ok(nf2 === 'm,拒否', 'KS-9g 集合住宅・再訪問を使わない設定：「会えた」の長押し →「「会えた」で記録する／拒否」', nf2);
+    await press(pg, '#sheet .askbox [data-fol="m"]', 60);
+    s = await state(pg, apt);
+    ok(s.open && s.visits.filter(x => x === 'met').length === 2 && s.visits.length === 4 && await room() === r0, 'KS-9h 「「会えた」で記録する」→ 会えたを記録（ふつうに押したのと同じ。同じ部屋のまま）', { s, r: await room() });
+    await pg.evaluate(() => { UI.fFollow = 'on'; applyUi(); closeSheet(); });
+
+    /* ---------- KS-9i〜l 監査の直し（同じ部屋に残るようになったため） ---------- */
+    await pg.waitForTimeout(1600);
+    await pg.evaluate(k => { const [hid, u] = k.split('|'); D().visits = D().visits.filter(v => K(v.houseId, v.unit) !== k); if (typeof buildIndex === 'function') buildIndex(); openAptSeq(hid, u); }, apt);
+    await press(pg, '[data-res="away"]', 60);
+    await press(pg, '[data-res="away"]', 60);
+    s = await state(pg, apt);
+    ok(s.open && s.visits.length === 1 && await room() === r0, 'KS-9i 記録した直後の二度押しは受けない（1件だけ）', s);
+    const tst = await pg.evaluate(() => { const t = document.getElementById('toast'); return { hidden: t.hidden, html: t.innerHTML.slice(0, 200) }; });
+    if (tst.hidden || !/tact/.test(tst.html)) console.log('toast', tst);
+    await pg.evaluate(() => document.querySelector('#toast button.tact').click()); await pg.waitForTimeout(400);
+    s = await state(pg, apt);
+    ok(s.open && s.visits.length === 0 && await room() === r0, 'KS-9j 「取り消す」→ 記録は消え、同じ部屋の画面にもどる', s);
+    await pg.evaluate(() => closeSheet());
+    // 背の高い建物（40部屋・10階）：記録したあと、今の階の部屋のボタンと「会えた」が両方見える
+    const tall = await pg.evaluate(() => {
+      const h = D().houses.find(x => x.units && x.units.length >= 3 && x.terrId && terrById(x.terrId) && !x.prov);
+      const us = []; for (let f = 1; f <= 10; f++) for (let r = 1; r <= 4; r++) us.push(String(f * 100 + r));
+      h.units = us; delete h.ul; delete h.uk; D().visits = D().visits.filter(v => v.houseId !== h.id); if (typeof buildIndex === 'function') buildIndex();
+      openAptSeq(h.id, '502'); return K(h.id, '502');
+    });
+    for (let i = 0; i < 2; i++) { await press(pg, '[data-res="met"]', 60); await pg.waitForTimeout(1600); }
+    const vis = await pg.evaluate(() => {
+      const S = document.getElementById('sheet'), sr = S.getBoundingClientRect(), inV = e => { if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1; };
+      return { cur: inV(S.querySelector('.uchip.cur')), next: inV(S.querySelector('[data-jump]:not(.cur)') && [...S.querySelectorAll('.uchip')].find(b => b.textContent.includes('503'))), met: inV(S.querySelector('[data-res="met"]')) };
+    });
+    ok(vis.cur && vis.next && vis.met, 'KS-9k 40部屋の建物：記録したあとも、今の階の部屋のボタン（503）と「会えた」が画面に入っている', vis);
+    // 全部の部屋に記録 → 「すべての部屋に緑のチェック」
+    const done = await pg.evaluate(k => {
+      const [hid] = k.split('|'), h = houseById(hid);
+      h.units.forEach((u, i) => D().visits.push({ id: 'ksall' + i, houseId: hid, unit: u, result: 'away', at: new Date().toISOString(), by: me().id }));
+      if (typeof buildIndex === 'function') buildIndex(); openAptSeq(hid, '502');
+      const m = document.querySelector('#sheet .okmsg'); return m ? m.textContent : '';
+    }, tall);
+    ok(/すべての部屋に緑のチェック/.test(done) && await pg.$('#sheet [data-res="met"]'), 'KS-9l 全部の部屋を記録 →「すべての部屋に緑のチェックがつきました」（部屋の入力もできる）', done);
     await pg.evaluate(() => closeSheet());
 
     /* ---------- KS-10 ---------- */

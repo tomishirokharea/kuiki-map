@@ -13,15 +13,15 @@
    KN-7  再訪問を使わない設定：「会えた」の長押しは「「会えた」で記録する／拒否」の枠（2026.13.209）→ 記録する で記録だけ
    KN-8  自分の再訪問の家：「会えた」はメモの画面へ（今までどおり）
    KN-9  かんたんモード：押すと記録だけ・長押しで質問・枠の外でもどる
-   KN-10 集合住宅の続けて入力：押すと記録して次の部屋へ・長押しで質問・「再訪問する」で留守＋再訪問
+   KN-10 集合住宅の続けて入力：押すと記録して同じ部屋のまま（2026-12-23）・長押しで質問・「再訪問する」で留守＋再訪問
    KN-11 指が動いたら取り消し（押したまま 12px 以上動かして離す → 記録しない）
    KN-12 キーボード：Enter で記録
    KN-13 スペイン語：質問の文が訳される。1280 幅。画面のエラーなし
    KN-14 （監査の直し）質問のあとに画面を閉じても、次に開く画面が暗くならない・枠の外の受け付けが残らない（C-1）
    KN-15 （監査の直し）タッチ：ふつうに押したあとの click が下の地図に抜けない（C-2）。長押しのあと離したときの click で質問が消えたり「再訪問する」が勝手に押されたりしない（C-3・390／1280）
    KN-16 （監査の直し）二世帯住宅：押すと記録だけ・長押しで質問・「再訪問する」（H-1）
-   KN-17 （監査の直し）集合住宅：「留守」長押し →「再訪問する」→ メモを閉じると次の部屋にもどる（I-1）。暗い部分は inert（I-2）
-   KN-18 （再監査の直し）click だけの操作（読み上げなど）でも記録できる（I-A）。タッチで押した直後の「取り消す」が効く（I-B）。メモの × でも次の部屋にもどる（M-b）。最後の部屋の留守→再訪問のあとは「最後まで進みました」（M-a）
+   KN-17 （監査の直し）集合住宅：「留守」長押し →「再訪問する」→ メモを閉じると同じ部屋にもどる（I-1・2026-12-23 から同じ部屋）。暗い部分は inert（I-2）
+   KN-18 （再監査の直し）click だけの操作（読み上げなど）でも記録できる（I-A）。タッチで押した直後の「取り消す」が効く（I-B）。メモの × でも同じ部屋にもどる（M-b）。最後の部屋の留守→再訪問のあとも同じ部屋（2026-12-23）
    ===================================================================== */
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -292,7 +292,8 @@ async function main() {
     await tap(pg, '#sheet [data-res="met"]');
     s = await state(pg, k0);
     const room1 = await pg.evaluate(() => (document.querySelector('#sheet .seqroom') || {}).textContent || '');
-    ok(s.open && s.visits.join() === 'met' && !s.fol && room1 && room1 !== room0, 'KN-10a 集合住宅：「会えた」を押す → 記録して次の部屋へ', { s, room0, room1 });
+    ok(s.open && s.visits.join() === 'met' && !s.fol && room1 && room1 === room0 && !(await pg.$('#seqNext, #seqPrev')), 'KN-10a 集合住宅：「会えた」を押す → 記録して同じ部屋のまま（自動で次へ進まない・前の部屋／とばして次へのボタンはない・2026-12-23）', { s, room0, room1 });
+    await pg.click('#sheet [data-jump="1"]'); await pg.waitForTimeout(250); // 部屋番号を押して次の部屋へ
     await long(pg, '#sheet [data-res="away"]');
     s = await state(pg, k1);
     ok(s.open && s.asking && s.askCls.includes('ask-away') && s.visits.length === 0, 'KN-10b 集合住宅：長押し → 質問の枠（部屋の一覧も暗い）', s);
@@ -455,7 +456,7 @@ async function main() {
       await pg.click('[data-fol="1"]'); await pg.waitForTimeout(500);
       await pg.click('#sheet [data-close]'); await pg.waitForTimeout(400);
       const r18 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { open: !S.hidden, room: (S.querySelector('.seqroom') || {}).textContent || '' }; });
-      ok(r18.open && r18.room, 'KN-18c メモの × で閉じても、続けての入力（次の部屋）にもどる', r18);
+      ok(r18.open && r18.room.includes(a3.units[0]), 'KN-18c メモの × で閉じても、続けての入力（同じ部屋）にもどる', r18);
       // 最後の部屋
       const lastU = a3.units[a3.units.length - 1];
       await pg.evaluate(({ hid, u }) => openAptSeq(hid, u), { hid: a3.hid, u: lastU });
@@ -463,7 +464,7 @@ async function main() {
       await pg.click('[data-fol="1"]'); await pg.waitForTimeout(500);
       await pg.click('#memoBack'); await pg.waitForTimeout(400);
       const r18b = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { open: !S.hidden, okmsg: (S.querySelector('.okmsg') || {}).textContent || '', room: !!S.querySelector('.seqroom') }; });
-      ok(r18b.open && /最後の部屋まで|すべての部屋/.test(r18b.okmsg) && !r18b.room, 'KN-18d 最後の部屋の留守→再訪問のあとは「最後の部屋まで進みました」の画面', r18b);
+      ok(r18b.open && !r18b.okmsg && r18b.room, 'KN-18d 最後の部屋の留守→再訪問のあとも、同じ部屋の画面にもどる（2026-12-23）', r18b);
       await pg.evaluate(() => closeSheet());
     }
 
