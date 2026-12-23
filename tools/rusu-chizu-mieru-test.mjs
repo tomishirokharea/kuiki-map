@@ -215,10 +215,34 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     const bar = (document.querySelector('#cardBar') || {}).textContent || '';
     return { sz, kf: kf.sort(), bar };
   }, info);
-  ok(r.sz.length === 7 && r.sz.every(([apt, w]) => apt ? w <= 42 : w <= 38), 'RC-11 印はふつうの家と同じくらい（36px・集合住宅40px）', r.sz);
+  ok(r.sz.length === 7 && r.sz.every(([apt, w]) => apt ? w <= 42 : w <= 38), 'RC-11 印はふつうの家より大きくない', r.sz);
   ok(JSON.stringify(r.kf) === JSON.stringify(['', '留']), 'RC-11 おすすめの地図も同じ印：最後が留守の家は「留」、まだ訪ねていない家は字なし', r.kf);
   ok(/留守だった家 1/.test(r.bar) && /まだの家 1/.test(r.bar), 'RC-11 おすすめの帯も地図と同じ2つの印（留守だった家・まだの家）', r.bar);
   ok(!errs.length, 'RC-11 画面のエラーなし', errs);
+  await ctx.close();
+}
+// RC-12（2026.13.244）：印はもう少し小さく（30px・集合住宅34px）。おすすめの地図から開いた集合住宅の部屋は、地図と同じ見え方（これから訪ねる部屋＝点線・ほか＝うすい灰色）。ふつうに開いたときは今までどおり
+{
+  const { pg, ctx, errs, info } = await page(390, false);
+  const r = await pg.evaluate(async ({ tid, apt, aptUnits }) => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    openAptSeq(apt); await wait(300);
+    const before = { rq: document.querySelectorAll('.uchip.rqc').length, off: document.querySelectorAll('.uchip.st-off').length };
+    closeSheet(); await wait(200);
+    KGReco.openKF({ keys: [K(apt, aptUnits[0]), K(apt, aptUnits[1])] }); await wait(700);
+    const pins = [...document.querySelectorAll('#map .leaflet-marker-pane .pin.rq')].map(p => [p.classList.contains('apt'), Math.round(p.getBoundingClientRect().width)]);
+    openAptSeq(apt); await wait(300);
+    const n = houseById(apt).units.length;
+    const rq = [...document.querySelectorAll('.uchip.rqc')].map(b => (b.querySelector('.ust') || {}).textContent || '');
+    const off = document.querySelectorAll('.uchip.st-off').length;
+    const head = (document.querySelector('#sheet') || document.body).textContent;
+    return { before, pins, rq, off, n, head: /これから訪ねる部屋 あと 2 室/.test(head) };
+  }, info);
+  ok(r.pins.length >= 1 && r.pins.every(([apt, w]) => apt ? w <= 36 : w <= 32), 'RC-12 印はもう少し小さく（30px・集合住宅34px）', r.pins);
+  ok(r.before.rq === 0 && r.before.off === 0, 'RC-12 ふつうに開いた集合住宅の部屋は今までどおり', r.before);
+  ok(JSON.stringify(r.rq) === JSON.stringify(['留', '留']) && r.off === r.n - 2, 'RC-12 おすすめの地図から開くと、訪ねる2部屋は点線の「留」、ほかはうすい灰色', r);
+  ok(r.head, 'RC-12 見出しは「これから訪ねる部屋 あと 2 室」');
+  ok(!errs.length, 'RC-12 画面のエラーなし', errs);
   await ctx.close();
 }
 // スペイン語

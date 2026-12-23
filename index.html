@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.243"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.244"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -401,8 +401,8 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .pin.mini u{width:14px;height:14px;font-size:9px;left:-6px;top:-6px;border-width:1px}
 /* 留守宅カードの地図で、これから訪ねる家（2026-12-23 R A さん・案B）：白い地に濃い字の「留」、ふちは留守の黄色の点線。
    仮の家（紺の点線・字なし）・同じ時間に留守だった家（灰の点線・時計の印）と、大きさ・ふちの色・字で見分けられる。外側の細い濃い輪は、明るい地図の上でもふちが見えるように */
-.pin.rq{width:36px;height:36px;background:#fff;color:var(--ink);border:3px dashed var(--away);box-shadow:0 0 0 1px #8A6D00,0 1px 3px #0005;font-size:18px;font-weight:900;box-sizing:border-box} /* ふつうの家の印（34px）と同じくらい（2026.13.243・大きすぎて重なると読めなかった） */
-.pin.apt.rq{width:40px;height:40px;border-radius:9px;font-size:18px}
+.pin.rq{width:30px;height:30px;background:#fff;color:var(--ink);border:2.5px dashed var(--away);box-shadow:0 0 0 1px #8A6D00,0 1px 3px #0005;font-size:15px;font-weight:900;box-sizing:border-box} /* ふつうの家の印（34px）と同じくらい（2026.13.243・大きすぎて重なると読めなかった） */
+.pin.apt.rq{width:34px;height:34px;border-radius:8px;font-size:15px} /* 2026.13.244：もう少し小さく（R A さん） */
 .pin.mini.rq{width:26px;height:26px;font-size:13px;border-width:2.5px;box-shadow:0 0 0 1px #8A6D00;display:inline-grid;font-style:normal}
 .cardbar .keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px;margin:6px 0}
 .cardbar .keys span{display:inline-flex;align-items:center;gap:5px}
@@ -443,6 +443,8 @@ ol.plan p{margin:0}
 .uchip{position:relative;min-width:54px;min-height:42px;border-radius:8px;border:2px solid transparent;font-weight:700;font-size:15px}
 .uchip.cur{outline:4px solid var(--draw);outline-offset:2px}
 .uchip .ust{font-size:.8em;margin-right:3px;font-weight:800}
+.uchip.rqc{background:#fff;color:var(--ink);border:3px dashed var(--away);box-shadow:0 0 0 1px #8A6D00} /* 留守宅カード・おすすめの地図から開いた建物の、これから訪ねる部屋（地図の「留」と同じ・2026-12-23） */
+.uchip.st-off{background:#EEF1F0;color:#6B7A82;border-color:#EEF1F0} /* 同じ画面で、今回は訪ねなくてよい部屋 */
 .uchip.pv{border-style:dashed}.uchip.pv .ust{display:inline-block;padding:0 3px;border-radius:4px}
 .uchip.pv-met{border-color:var(--met)}.uchip.pv-met .ust{background:var(--met);color:#fff}
 .uchip.pv-away{border-color:#B8860B}.uchip.pv-away .ust{background:var(--away);color:#1F1A00}

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.243';
+var APP_JS_VER = '2026.13.244';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3223,6 +3223,10 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.244', items: [ // 起動時のお知らせには出さない（2026-12-23 R A さんの OK・前回と同じ意味の印のため）
+    ['留', '留守宅カード・おすすめの地図の黄色い点線の印を、もう少し小さくしました。'],
+    ['集', '留守宅カード・おすすめの地図から集合住宅や二世帯住宅を開いたとき、これから訪ねる部屋を地図と同じ黄色い点線で出すようにしました。今回訪ねた部屋は色と緑のチェック、今回は訪ねなくてよい部屋はうすい灰色です。']
+  ] },
   { v: '2026.13.243', items: [ // 起動時のお知らせには出さない（2026.13.242 の印の大きさの直しと、おすすめの地図をそろえただけ・2026-12-23）
     ['留', '留守宅カードの地図の黄色い点線の印を、ふつうの家の印と同じくらいの大きさにしました（重なると下の字や区域の番号が読めなかったため）。'],
     ['★', 'おすすめの「地図で見る」の家も、同じ黄色い点線の印にしました。最後の記録が留守の家は「留」、ほかのまだの家（まだ一度も訪ねていない家など）は字のない点線の丸です。']
@@ -4700,7 +4704,7 @@ function houseIcon(h, ff, locked) {
     const cau = !locked && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
     const ak = aptKind(h);
     const nameTag = ''; // 名前は、renderHouses で別の札として出す（小さな点のときも出せるように）
-    const ap = rq ? 40 : 38;
+    const ap = rq ? 34 : 38;
     return L.divIcon({ className: '', html: `<div class="pin apt${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${rq ? ' rq' : ''}${lk}">集${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${doneMark(st)}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [ap, ap], iconAnchor: [ap / 2, ap / 2] });
   }
   // 再訪問の地図（自分の再訪問だけ）は、再訪問の一覧と同じく、区域の巡回に関係なく全部の記録で決める
@@ -4711,7 +4715,7 @@ function houseIcon(h, ff, locked) {
   const hk = dispKind(h);
   const cau = !locked && s !== 'dnc' && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
   const rq = ffCard && st === 'hl' && s !== 'dnc'; // 留守宅カードの地図で、これから訪ねる家：白い地に黄色の点線の「留」（2026-12-23 案B）
-  const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : rq ? 36 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
+  const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : rq ? 30 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
   const skp = s === 'dnc' && skipAt(k); // 訪問しない：灰色の「ー」（拒否と同じ大きさ）
   return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${rq ? ' rq' : ''}${lk}">${skp ? 'ー' : rq ? rqChar(k) : PIN_CHAR[s]}${fo}${doneMark(st)}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
 }
@@ -7985,15 +7989,19 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     const h = houseById(hid); if (!h) { closeSheet(); return; }
     const n = h.units.length, cnt = h.units.filter(doneToday).length, need = h.units.filter(u => !isRef(u)).length;
     const mc = mine ? h.units.filter(u => isMine(u) && doneToday(u)).length : 0, mn = mine ? h.units.filter(u => isMine(u) && !isRef(u)).length : 0;
-    let b = headHtml(t, esc(h.label || '集合住宅'), mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
+    const cf = cardRoomFn(h), cfLeft = cf ? h.units.filter(u => cf(K(hid, u)) === 'hl').length : 0; // 留守宅カード・おすすめの地図から開いたとき（地図の印とそろえる・2026-12-23）
+    let b = headHtml(t, esc(h.label || '集合住宅'), cf ? (cfLeft ? `これから訪ねる部屋 あと ${cfLeft} 室（黄色い点線）` : 'これから訪ねる部屋は、もうありません') : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
     // 部屋のボタン：前回の結果は色だけでなく「会・留・拒」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
     const chip = u => {
       // 色と字は、見出しと同じ「今の巡回（受け取ってから）」の結果で出す。前の巡回の結果は出さない（総点検 L5・2026.13.105）
       // 今回の巡回で会えた部屋は、あとから留守の記録が付いても「会」（地図の印 pinState と同じ「いつから」で決める。
       // 受け取っていない区域・留守宅カードの段階は periodStart（返却・回り終えた日から）・2026.13.150）。自分の区域の留守宅カードで回るときも periodStart（roundOnly）
       const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !roundOnly || visitedSince(K(hid, u), since) ? (s0 === 'away' && metFrom(K(hid, u), roundOnly ? since : periodStart(h)) ? 'met' : s0) : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u),
-        pv = s === 'new' ? prevRes(K(hid, u), s0) : '', g = UST_GLYPH[s] || UST_GLYPH[pv], cau = cauRooms.has(u);
-      return `<button class="uchip st-${s}${pv ? ' pv pv-' + pv : ''}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : pv ? '（受け取る前 ' + UST_NAME[pv] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}${cau ? '（注意あり）' : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}${cau ? '<b class="ucau" aria-hidden="true">！</b>' : ''}</button>`;
+        pv0 = s === 'new' ? prevRes(K(hid, u), s0) : '', cau = cauRooms.has(u);
+      // 留守宅カード・おすすめの地図から開いたとき：地図と同じ3つの見え方（拒否・訪問しないの部屋は今までどおり）
+      const cs0 = cf && s !== 'dnc' && s !== 'skip' ? cf(K(hid, u)) : null, cs = cs0 === 'hl' || cs0 === 'done' ? cs0 : cs0 ? 'off' : null;
+      const pv = cs ? '' : pv0, g = cs === 'hl' ? rqChar(K(hid, u)) : cs ? UST_GLYPH[s0] : UST_GLYPH[s] || UST_GLYPH[pv];
+      return `<button class="uchip ${cs === 'hl' ? 'rqc' : cs === 'done' ? 'st-' + (UST_GLYPH[s0] ? s0 : 'met') : cs ? 'st-off' : 'st-' + s}${pv ? ' pv pv-' + pv : ''}${i === idx && !st.finished ? ' cur' : ''}${(cs ? cs === 'done' : doneToday(u)) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${cs ? '（' + CARD_ROOM_NAME[cs] + (cs !== 'hl' && UST_GLYPH[s0] ? '・前回 ' + UST_NAME[s0] : '') + '）' : g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : pv ? '（受け取る前 ' + UST_NAME[pv] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}${cau ? '（注意あり）' : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}${cau ? '<b class="ucau" aria-hidden="true">！</b>' : ''}</button>`;
     };
     // 注意（！）のある部屋：部屋の一覧に「！」を付け、下の注意の枠に建物と全部の部屋の注意を出す（開いたときから、どの部屋に何の注意があるか分かるように・2026-12-22）
     const cauRooms = window.chuiAptNotes ? window.chuiAptNotes(h).rooms : new Map();
@@ -11504,6 +11512,15 @@ function cardBldCounts(c) {
 }
 /* 「留」の字は、最後の記録が留守の家だけ（おすすめの回り残し＝まだ一度も訪ねていない家などは、字のない点線の丸。記録にない留守を出さない・2026.13.243） */
 const rqChar = k => { const v = sum(k).last; return v && v.result === 'away' ? '留' : ''; };
+/* 留守宅カード・おすすめの地図から開いた建物の部屋の見え方（2026-12-23 R A さん・見本 rusu-chiisaku-heya-mihon.png）。
+   地図と同じ状態（focusFn）で、これから訪ねる部屋（hl）＝白い地に黄色の点線・今回訪ねた部屋（done）＝色＋緑のチェック・ほか＝うすい灰色。
+   この建物にカードの部屋がないときや、カードの地図でないときは null（今までどおり） */
+function cardRoomFn(h) {
+  if (!ffCard || !h || !h.units || !h.units.length) return null;
+  const ff = focusFn(); if (!ff || !ffCard) return null;
+  return h.units.some(u => { const s = ff(K(h.id, u)); return s === 'hl' || s === 'done'; }) ? ff : null;
+}
+const CARD_ROOM_NAME = { hl: 'これから訪ねる部屋', done: '今回訪ねた部屋', off: '今回は訪ねなくてよい部屋' };
 /* 帯や案内に出す小さな「留」の印 */
 const RQ_MINI = '<i class="pin mini rq">留</i>'; // 読み上げでも「留の家を…」と読めるよう、字は隠さない
 const FOCUS_RANK = ['hl', 'hl fade', '', 'later', 'tried', 'prev', 'done', 'done fade', 'dim', 'dim sp', 'refuse']; // 'fade'＝薄く（試し済みの時間帯・ほかの人が記録した家）'dim sp'＝特別区域で回る家

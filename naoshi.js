@@ -71,6 +71,8 @@
   .dupx button.du b{font-size:19px}
   .dupx button.du small{color:#5E6E77;font-size:15px;margin-top:2px}
   .dupx button.du.done{background:#E5F2EE;border-color:#9FD0C3}
+  .dupx button.du.rqc{border:3px dashed var(--away,#E8AE00);box-shadow:0 0 0 1px #8A6D00} /* 留守宅カード・おすすめの地図から開いたとき：これから訪ねる世帯（地図と同じ・2026-12-23） */
+  .dupx button.du.off{background:#EEF1F0;border-color:#EEF1F0;color:#6B7A82}
   .dupx button.du.ref{background:#FBE9E7;border-color:#E3A3A3}
   .dupx button.du.sel{border-color:var(--brand,#17324D);box-shadow:0 0 0 3px rgba(23,50,77,.18)}
   body.simple .dupx button.du b{font-size:22px}
@@ -501,7 +503,7 @@
     if (!isDuplex(h)) return _houseIcon.apply(this, arguments);
     // 留守宅カードの地図で、これから訪ねる部屋がある二世帯住宅は、ほかの家と同じ白い地に黄色の点線の「留」（帯の軒数と数をそろえる・2026.13.242）
     if (!locked && ff && typeof ffCard !== 'undefined' && ffCard && h.units.some(u => ff(K(h.id, u)) === 'hl'))
-      return L.divIcon({ className: '', html: `<div class="pin rq" title="二世帯住宅（${LAY_NAME[h.mu]}）">${h.units.some(u => ff(K(h.id, u)) === 'hl' && rqChar(K(h.id, u))) ? '留' : ''}${typeof roundNums !== 'undefined' && roundNums && roundNums.has(h.id) ? `<s>${roundNums.get(h.id)}</s>` : ''}</div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+      return L.divIcon({ className: '', html: `<div class="pin rq" title="二世帯住宅（${LAY_NAME[h.mu]}）">${h.units.some(u => ff(K(h.id, u)) === 'hl' && rqChar(K(h.id, u))) ? '留' : ''}${typeof roundNums !== 'undefined' && roundNums && roundNums.has(h.id) ? `<s>${roundNums.get(h.id)}</s>` : ''}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
     const since = periodStart(h);
     const sts = h.units.map(u => unitState(h, u, ff, since, locked));
     const allDim = !locked && ff && sts.every(x => x === 'faint');
@@ -524,10 +526,12 @@
     const paint = () => {
       const h = houseById(hid); if (!isDuplex(h)) { closeSheet(); return; }
       const lay = h.mu, cols = lay === 'lr' && !isSimple() ? 'lr' : 'ud';
+      const cf = typeof cardRoomFn === 'function' ? cardRoomFn(h) : null; // 留守宅カード・おすすめの地図から開いたときは、地図と同じ見え方（集合住宅の部屋と同じ・2026-12-23）
       const cell = u => {
         const k = K(hid, u), last = visitsOf(k)[0];
-        const cls = isRef(u) ? ' ref' : doneNow(u) ? ' done' : '';
-        const sub = isRef(u) ? '拒否の世帯' : doneNow(u) && last ? `済：${RESULT_LABEL[last.result]}　${isToday(last.at) ? hhmmV(last) : fmtWhenV(last)}` : 'まだ';
+        const cs0 = cf && !isRef(u) ? cf(k) : null, cs = cs0 === 'hl' || cs0 === 'done' ? cs0 : cs0 ? 'off' : null;
+        const cls = isRef(u) ? ' ref' : cs === 'done' || (!cs && doneNow(u)) ? ' done' : cs === 'hl' ? ' rqc' : cs ? ' off' : '';
+        const sub = isRef(u) ? '拒否の世帯' : cs === 'hl' ? `これから訪ねる世帯${last ? `（前回：${RESULT_LABEL[last.result]}）` : ''}` : cs === 'off' ? '今回は訪ねなくてよい世帯' : (cs === 'done' || doneNow(u)) && last ? `済：${RESULT_LABEL[last.result]}　${isToday(last.at) ? hhmmV(last) : fmtWhenV(last)}` : 'まだ';
         return `<button type="button" class="du${cls}${u === st.unit ? ' sel' : ''}" data-du="${esc(u)}"><b>${esc(sideName(u))}</b><small>${sub}</small></button>`;
       };
       let b = headHtml(t, `二世帯住宅（${LAY_NAME[lay]}）`, lay === 'lr' ? '左・右は、道から玄関を見たときの向きです' : (t ? `区域${esc(t.no)}　${esc(t.name || '')}` : ''));
