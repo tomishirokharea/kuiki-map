@@ -6898,7 +6898,9 @@ const MemoSync = {
       let srv = null;
       if (!del) { try { srv = await memoDec(key, k, data); } catch (e) { continue; } } // 読めない（鍵が合わない）ものはとばす
       const r = st.rows[k], lp = memoPl(memos2, pins2, k, nicks2);
-      const same = r ? (r.del ? !lp : r.h === memoPlHash(lp)) : !lp; // この端末は、前回合わせたときから変わっていない
+      // 前回の中身が空（消した・空の中身・呼び名だけを古い版が受けた）の家は、この端末にも何もなければ「変わっていない」（監査 H-1）
+      const rEmpty = r && (r.del || r.tomb || r.h === memoPlHash({ t: '', at: '', n: null, p: 0 }));
+      const same = r ? (rEmpty ? !lp : r.h === memoPlHash(lp)) : !lp; // この端末は、前回合わせたときから変わっていない
       /* 古い版（呼び名を知らない・v:2 の印がない）の端末からの中身・「消した」：呼び名は分からないので、この端末の呼び名を残して送り直す（監査 I-1） */
       let use = srv;
       if (lp && lp.nm && !(srv && srv.v2)) { use = Object.assign({ t: '', at: '', n: null, p: 0 }, srv || {}, { nm: lp.nm }); again = true; }
