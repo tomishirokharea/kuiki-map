@@ -81,6 +81,7 @@ body.peeking #cardBar{display:none!important}
     const poly = okPoly(t.polygon) ? t.polygon : null;
     const hs = isSpecial(t) ? housesOf(t.id) : [];
     // 留守宅カード（o.keys）：オレンジの点を重ねず、受け取ったあとと同じ描き方（まだの家は白い地に黄色の点線の「留」）で家の印を出す（2026-12-23 案B）
+    if (typeof setPeekCard === 'function') setPeekCard(null); // 前に見ていたカードの描き方を残さない
     const card = !!(o.keys && o.keys.length && typeof setPeekCard === 'function');
     if (card) { setPeekCard(t.id, o.keys); if (typeof renderTerrs === 'function') renderTerrs(); } // 区域の線も、見ている区域をえらんだ形に
     const kpts = card ? o.keys.map(k => houseById(parseKey(k)[0])).filter(h => h && h.lat != null && h.lng != null).map(h => [h.lat, h.lng]) : [];

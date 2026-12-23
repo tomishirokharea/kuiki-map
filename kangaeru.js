@@ -965,10 +965,11 @@
   // 地図の関数を包む（KF があるときだけ、ちがう動きにする）
   const wrapFn = (name, fn) => { const f = window[name]; if (typeof f === 'function') window[name] = function () { return fn.call(this, f, arguments); }; };
   const kfHas = id => !!KF && KF.tids.includes(id);
-  wrapFn('selTerrId', (f, a) => (KF && terrById(KF.tid) ? KF.tid : f.apply(null, a)));
-  wrapFn('kfOnTerrs', (f, a) => (KF ? new Set(KF.tids) : f.apply(null, a))); // 入っている区域の線を、すべて濃く出す（app.js の renderTerrs）
+  const peeking = () => typeof peekCard !== 'undefined' && !!peekCard; // 受け取る前に留守宅カードを見ている間は、そのカードの区域・描き方（再監査）
+  wrapFn('selTerrId', (f, a) => (KF && !peeking() && terrById(KF.tid) ? KF.tid : f.apply(null, a)));
+  wrapFn('kfOnTerrs', (f, a) => (KF && !peeking() ? new Set(KF.tids) : f.apply(null, a))); // 入っている区域の線を、すべて濃く出す（app.js の renderTerrs）
   wrapFn('focusFn', (f, a) => {
-    if (!KF || (typeof peekCard !== 'undefined' && peekCard)) return f.apply(null, a); // 受け取る前に留守宅カードを見ている間は、そのカードの描き方
+    if (!KF || peeking()) return f.apply(null, a); // 受け取る前に留守宅カードを見ている間は、そのカードの描き方
     roundNums = KF.nums;
     const since = KF.since, ks = KF.keys;
     return k => (ks.has(k) ? (visitedSince(k, since) ? 'done' : 'hl') : (dncAt(k) ? 'refuse' : 'dim'));

@@ -4967,6 +4967,7 @@ function onTerrTap(t, e, keep) {
   // 家を足しているときは、区域の中をタップしたら家を足す（念のため。setMode で線を描き直すので、ふつうはここに来ない。
   // 前は、ふだんの画面で描いた区域の線がタップを受け取り、区域のえらび直しになって家が足せなかった・2026-11-18）
   if (mode === 'add') { if (e && e.latlng) addAt(e.latlng, false); return; }
+  if (peekCard) return; // 受け取る前に留守宅カードを見ている間は、区域をえらび直さない（持っているカードの表示を外さないように・再監査）
   const cur = selTerrId();
   // まだだれも持っていない区域は、もう一度押しても外さず、くわしい情報の画面をまた出す（閉じたあとに押し直す人のため）
   if (t.id === cur && !isAdmin() && !myTerr(t) && !t.holder && window.openTerrPick && window.openTerrPick(t.id)) return;
@@ -4999,6 +5000,7 @@ function lockLive() {
 let terrTaps = [], longPressAt = 0;
 function terrTapAt(e) {
   if (Date.now() - longPressAt < 800) return false; // 長押し（道順）のあとに来るタップ
+  if (peekCard) return true; // 受け取る前に留守宅カードを見ている間は、区域をえらび直さない（onTerrTap と同じ）
   for (let i = terrTaps.length - 1; i >= 0; i--) {
     const t = terrTaps[i];
     if (t && okPoly(t.polygon) && inPoly(e.latlng.lat, e.latlng.lng, t.polygon)) {

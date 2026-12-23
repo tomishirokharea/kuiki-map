@@ -169,6 +169,36 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(!errs.length, 'RC-8 画面のエラーなし', errs);
   await ctx.close();
 }
+// RC-9（再監査）：おすすめの地図（KF）を開いたままタブを移って、留守宅カードを地図で見ても「留」が出る
+// RC-10（再監査）：持っているカードがあるとき、見ている間にほかの区域を押しても、カードの表示は外れない
+{
+  const { pg, ctx, errs, info } = await page(390, false);
+  const r = await pg.evaluate(async tid => {
+    const other = D().territories.find(x => x.id !== tid && !x.dummy && okPoly(x.polygon) && housesOf(x.id).length);
+    KGReco.openKF({ keys: housesOf(other.id).slice(0, 2).map(h => K(h.id, '')) });
+    await new Promise(r => setTimeout(r, 300));
+    showView('cards'); await new Promise(r => setTimeout(r, 200));
+    window.nozoku.peek(tid, { keys: awayKeysOf(tid), title: '留守宅カード', back: () => {} });
+    await new Promise(r => setTimeout(r, 700));
+    const rq9 = document.querySelectorAll('#map .leaflet-marker-pane .pin.rq').length, sel9 = selTerrId();
+    window.nozoku.end(); showView('cards');
+    // RC-10：カードを受け取って持つ → 同じカードの家を見る → ほかの区域を押す → 見るのをやめる
+    takeAwayCardNow(tid, slotOf(new Date()), false); try { closeSheet(); } catch (e) { /* */ }
+    await new Promise(r => setTimeout(r, 500));
+    const fc = focusCard, c = activeCards().find(x => x.id === fc);
+    window.nozoku.peek(tid, { keys: c.keys, title: '留守宅カード', back: () => {} });
+    await new Promise(r => setTimeout(r, 600));
+    onTerrTap(other, { latlng: L.latLng(other.polygon[0][0], other.polygon[0][1]) });
+    document.querySelector('#peekBar [data-pk="back"]').click();
+    await new Promise(r => setTimeout(r, 300));
+    showView('map'); renderHouses(); await new Promise(r => setTimeout(r, 300));
+    return { rq9, sel9: sel9 === tid, fcKept: focusCard === fc, sel10: selTerrId() === tid, rq10: document.querySelectorAll('#map .leaflet-marker-pane .pin.rq').length };
+  }, info.tid);
+  ok(r.rq9 === 7 && r.sel9, 'RC-9 おすすめの地図を開いたままでも、見ている区域の「留」が7', r);
+  ok(r.fcKept && r.sel10 && r.rq10 === 7, 'RC-10 見ている間にほかの区域を押しても、持っているカードの表示はそのまま（「留」7）', r);
+  ok(!errs.length, 'RC-9・10 画面のエラーなし', errs);
+  await ctx.close();
+}
 // スペイン語
 {
   const { pg, ctx, errs, info } = await page(390, false, 'es');
