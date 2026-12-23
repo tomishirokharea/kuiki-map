@@ -2225,7 +2225,7 @@ async function flush(force) {
     const chgNew = rejectedList.every(r => r.c === 'requests' && r.why === 'chg_newer'); // 変更のお知らせ：見たあとに新しい変更がまとまっていた（2026-12-23・監査 M-1）
     const askOnly = rejectedList.every(r => r.c === 'dnc' && r.why === 'ask'); // すぐ拒否にできる設定が外れていたとき（2026-12-15・再監査 M-b）
     const decided = rejectedList.every(r => r.c === 'dnc' && (r.why === 'ask' || r.why === 'decided'));
-    if (chgNew) { toast('このお知らせには新しい変更がありました。内容を見なおしてから「確認しました」を押してください'); Store.needFull = true; }
+    if (chgNew) { toast('このお知らせには新しい変更がありました。内容を見なおしてから「確認しました」を押してください'); } // 最新のお知らせはサーバーが fix で返す（全部の読みなおしはしない・再監査 M-A）
     else if (askOnly) toast('拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）');
     else if (decided) toast('この拒否の申し出は、取り消されたか、ほかの区域係が先に決めていました。最新の状態にもどしました'); // 監査3 L3
     else if (fixed && busyNos.length === 1 && busyNos[0]) toast(`区域${busyNos[0]}の留守宅カードは、先に受け取られていました。元の状態にもどしました`);
