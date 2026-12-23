@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.240';
+var APP_JS_VER = '2026.13.241';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3223,6 +3223,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.241', items: [ // 起動時のお知らせには出さない（建物の編集の中の小さな直し・2026-12-23）
+    ['集', '建物の編集で部屋を押したときのボタン「種別・記録」を「種別・印」にしました。押すと、この部屋の印・種別・部屋の名前を直す画面がすぐ出ます（訪問の結果のボタンやこれまでの記録は出しません。ふだんの記録の画面は今までどおりです）。'],
+  ] },
   { v: '2026.13.240', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-23）
     ['記', '集合住宅の記録の画面を、一戸建てとそろえました。「拒否」は、「会えた」を長押し（少し長めに押す）すると出る枠の中に移しました（二世帯住宅も同じです）。「会えた」「留守」を押しても次の部屋へは進まず、同じ部屋のまま緑のチェックが付きます。ほかの部屋へは、上の部屋番号を押して移ります。「← 前の部屋」「とばして次へ →」のボタンと、「押すと次の部屋へ」の字はなくしました。']
   ] },
@@ -5705,6 +5708,16 @@ function openTarget(hid, unit, fromBuilding, review) {
   const st = { step: review ? 'review' : 'result', age: null, interest: null, override: false, detail: !!review };
   const title = targetName(h, unit);
   const sub = t ? `区域${t.no}　${esc(t.name)}` : '区域の線の外';
+  // この部屋の編集（印・種別・部屋の名前）。fold：記録の画面では「この部屋の編集」を押して開く。建物の編集から来たときは、はじめから出す
+  const editHtml = fold => {
+    const inner = `${window.chuiMark ? window.chuiMark.html(k, st.mk || (st.mk = {})) + '<button class="btn block" id="mkSave">この部屋の印を保存する</button>' : ''}
+        <p class="q">種別</p>${kindChips(st.langPick ? 'lang' : dispUnitKind(h, unit), '', langOpt(k))}
+        <p class="q">部屋の名前</p><button class="btn block" id="fRename">部屋の名前を直す（101→A-1 など）</button>`;
+    return fold
+      ? `<details class="more"${st.editOpen || (st.mk && st.mk.kind) ? ' open' : ''}><summary>この部屋の編集</summary>
+        ${inner}</details>`
+      : `<h3 class="sub">この部屋の編集</h3>${inner}`;
+  };
   const recentMetHtml = () => `<div class="notice info"><b>最近（${daysSince(sum(k).met.at)}日前）会えた家です。</b>区域を回るときは、とばしてかまいません。</div>`;
 
   const paint = () => {
@@ -5715,6 +5728,11 @@ function openTarget(hid, unit, fromBuilding, review) {
     const blocked = dnc && !isAdmin();
     let b = headHtml(t, title, sub);
     if (fromBuilding) b += `<button class="btn small" id="backBld">← 建物の編集にもどる</button>`;
+    // 建物の編集の「種別・印」から開いたときは、この部屋の編集だけを、はじめから開いて出す（訪問の記録・これまでの記録・道順は出さない・2026-12-23 R A さん）。
+    // 拒否・注意・訪問しないは、下の「この部屋の印」で見て直せる。refAsk は下のボタンの処理でも使うので、ここ（かっこの外）で決める
+    const refAsk = !blocked && (st.step === 'result' || st.step === 'follow') && !recIntOn(); // 会えた・留守の画面では、拒否のボタンを置かず「会えた」の長押しの枠に出す（2026-12-15）
+    if (fromBuilding && unit) b += editHtml(false) + `<button class="btn block" id="backBld2">建物の編集にもどる</button>`; // 下まで動かしたあとも、もどれるように（監査 Minor）
+    else { // ここから、ふだんの記録の画面（建物の編集から来たときは出さない）
     if (!dnc) b += dncAskNote(k); // 拒否の申し出（2026-12-15）
     if (dnc && dnc.lg) b += langNoteHtml(unit ? '部屋' : '家', k);
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
@@ -5725,7 +5743,6 @@ function openTarget(hid, unit, fromBuilding, review) {
 
 
     // 会えた・留守の画面では、拒否のボタンを置かず「会えた」の長押しの枠に出す（2026-12-15 R A さん）。これまでの記録などは、はじめから見せる（2026.13.210）
-    const refAsk = !blocked && (st.step === 'result' || st.step === 'follow') && !recIntOn();
     if (!blocked) {
       if (st.step === 'result' || st.step === 'follow') {
         b += recentOtherHtml(k);
@@ -5773,16 +5790,12 @@ function openTarget(hid, unit, fromBuilding, review) {
 
     b += navLink(h);
     if (canAddAwayFollow(k)) b += `<button class="btn block" id="shAddFol">再訪問のリストに入れる</button>`; // 留守の家を再訪問に（会えた家は「会えた」のあとの「また訪ねますか？」から・2026-11-17）
-    if (unit) {
-      b += `<details class="more"${st.editOpen || (st.mk && st.mk.kind) ? ' open' : ''}><summary>この部屋の編集</summary>
-        ${window.chuiMark ? window.chuiMark.html(k, st.mk || (st.mk = {})) + '<button class="btn block" id="mkSave">この部屋の印を保存する</button>' : ''}
-        <p class="q">種別</p>${kindChips(st.langPick ? 'lang' : dispUnitKind(h, unit), '', langOpt(k))}
-        <p class="q">部屋の名前</p><button class="btn block" id="fRename">部屋の名前を直す（101→A-1 など）</button></details>`;
-    }
+    if (unit) b += editHtml(true);
     if (!unit) {
       const hk = kindOf(h);
       b += `<button class="btn block" id="fEditHouse">この家を編集</button>`;
     }
+    } // ここまで、ふだんの記録の画面
     setSheet(b);
 
     const S = $('#sheet');
@@ -5814,6 +5827,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     $$('[data-back]', S).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });
     const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
     on('backBld', () => openBuilding(hid, unit));
+    on('backBld2', () => openBuilding(hid, unit));
     on('unDnc', () => { commitIn([hid], dncSkip(k) ? '訪問しない印を外しました' : '拒否マークを外しました', () => { delete D().dnc[k]; }); paint(); });
     on('shRelease', async () => { await followAction('release', k); paint(); });
     on('shStop', () => openReleaseSheet(k, false));
@@ -7488,7 +7502,7 @@ function followItem(k, f, mode) {
 /* ---------- 集合住宅：建物の編集 ----------
    建物の姿のまま（上の階が上）部屋を並べる。
    ・各階の右はしの「＋」で、次の番号の部屋を足す（101・102→103、2-1→2-2、2A→2B）
-   ・部屋をタップ →「名前を直す」「この部屋を消す」「種別・記録」
+   ・部屋をタップ →「名前を直す」「この部屋を消す」「種別・印」（種別・印は、この部屋の編集だけを開く・2026-12-23）
    ・各階の「−」で、その階の部屋をぜんぶ消して、部屋のない階として残す（1階が駐車場の建物など・2026.13.201）
      部屋のない階は、データには何も置かない（「1階に部屋なし」の作り方と同じ）。部屋が3階までにあれば、1階から並べる
    ・「上に階を足す」で、いちばん上の階と同じ部屋数の階を足す
@@ -7642,7 +7656,7 @@ function openBuilding(hid, startSel) {
       return `<div class="bact"><p class="bact-t"><b>${esc(unitTitle(h, u))}</b>${rec ? `<span class="muted">　記録${n ? n + '件' : 'あり'}</span>` : ''}</p>
         <div class="bact-b"><button class="btn small" id="bRenGo">名前を直す</button>
         ${!rec || isMgr() ? `<button class="btn small danger" id="bDelOne">この部屋を消す</button>` : ''}
-        <button class="btn small" id="bMore">種別・記録</button></div>
+        <button class="btn small" id="bMore">種別・印</button></div>
         ${rec && !isMgr() ? '<p class="hint">記録のある部屋は、区域係だけが消せます。</p>' : ''}
         ${lay.other.includes(u) && lay.groups.length && !unitPos(u) ? '<p class="hint">店や会社を階の中に入れたいときは、その階の「＋」で部屋を足してから、その部屋の名前を直してください。</p>' : ''}</div>`;
     };
@@ -7692,7 +7706,7 @@ function openBuilding(hid, startSel) {
       <p class="hint" style="margin-top:-6px">部屋を入力する画面の上に出ます。<b>住んでいる人の名前・国籍・年齢・病気などは書かないでください。</b></p>
       <button class="btn small" id="fNoteSave">メモを保存</button>
       <p class="q">建物ぜんたいの種別</p>${kindChips(kindOf(h))}
-      <p class="hint">部屋ごとの種別は、部屋をタップして「種別・記録」で変えられます。</p>
+      <p class="hint">部屋ごとの種別は、部屋をタップして「種別・印」で変えられます。</p>
       ${h.units.length > 1 ? '<button class="btn block" id="fRename" style="flex-direction:column;gap:0;white-space:normal;min-height:62px">部屋の名前をまとめて変える<small style="font-weight:400;font-size:14px">101→A-1 など</small></button>' : ''}
       ${isAdmin() ? `<details class="more"><summary>区域係だけの操作</summary>
         <label class="field"><span>立ち入りについて</span><select id="fBan" aria-label="立ち入りについて">
