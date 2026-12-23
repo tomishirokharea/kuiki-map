@@ -69,6 +69,8 @@
   .notice.chui li.chmore{list-style:none}
   .notice.chui .chmore summary{min-height:44px;display:list-item;padding-top:10px;font-weight:700;cursor:pointer;color:#B4470A}
   .notice.chui .chmore ul{list-style:none;padding-left:0;margin:0}
+  .chgitem .chgwhat{margin:4px 0;word-break:break-all}
+  .chgitem .chgwhat .pin{width:22px;height:22px;font-size:12px;display:inline-grid;vertical-align:-5px;margin-right:6px;border-width:2px}
   .chcur{display:inline-block;font-size:13px;font-weight:700;background:#E8590C;color:#fff;border-radius:99px;padding:0 7px;margin-left:4px;vertical-align:1px}
   .chrow .note{display:block;color:#3F2D00;background:#FEF9C3;border-radius:6px;padding:1px 6px;margin:2px 0;font-size:14px;word-break:break-all}
   `;
@@ -156,7 +158,7 @@
     editBack = ns.length && typeof o.back === 'function' ? o.back : null;
     if (!ns.length) return '';
     const body = x => `${x.lab ? `<b>${labHtml(x.lab)}</b>：` : ''}<span data-notr>${esc(x.v.n || '注意してください')}</span>${x.cur ? ' <small class="chcur">いまの部屋</small>' : ''}`;
-    const row = x => (editBack
+    const row = x => (editBack && canEditK(x.k)
       ? `<li${x.cur ? ' class="cur"' : ''}><button type="button" class="chedit" data-chedit="${esc(x.k)}"><span class="cht">${body(x)}</span></button></li>`
       : `<li${x.cur ? ' class="cur"' : ''}>${body(x)}</li>`);
     // ほかの部屋の注意がとても多い建物（7件から）は、たたんでおく（会えた・留守のボタンが下に押し出されないように・監査 1）。部屋の！はそのまま出る
@@ -181,7 +183,8 @@
     const kind = st.kind || cur;
     const showSkip = !o.noDnc && (canSkip() || cur === 'skip');
     // sub：ボタンの下の一言（押さなくても、どんなときに使うかが分かるように。2026.13.134）
-    const chip = (v, icon, lab, sub) => ((v === 'dnc' || v === 'skip') && o.noDnc ? '' : v === 'skip' && !showSkip ? '' : `<button type="button" data-mk="${v}" aria-pressed="${kind === v}"${lockDnc && v !== cur ? ' disabled' : ''}>${icon}<span>${lab}</span>${sub ? ` <small class="mk-sub">${sub}</small>` : ''}</button>`);
+    const lockCau = cur === 'warn' && !canDelK(k); // 書いた人・区域係でないと、注意は外せない（サーバーと同じ・2026-12-23）。文は直せる
+    const chip = (v, icon, lab, sub) => ((v === 'dnc' || v === 'skip') && o.noDnc ? '' : v === 'skip' && !showSkip ? '' : `<button type="button" data-mk="${v}" aria-pressed="${kind === v}"${(lockDnc && v !== cur) || (lockCau && v === 'none') ? ' disabled' : ''}>${icon}<span>${lab}</span>${sub ? ` <small class="mk-sub">${sub}</small>` : ''}</button>`);
     const n = st.n != null ? st.n : ((C()[k] && C()[k].n) || '');
     const what = o.noDnc ? '建物ぜんたい' : k.split('|')[1] ? '部屋' : '家';
     // 見出しの「？」（help.js の houseMark）。伝道者も押せる
@@ -200,6 +203,7 @@
         ? `<p class="hint">保存すると、区域係に拒否の申し出として知らせます（区域係の画面に、あなたの名前とこの${what}が出ます）。区域係が確かめてから、地図に「拒」が出ます。</p>`
         : '<p class="hint">拒否にすると、訪問しない家として地図に「拒」が出ます。外せるのは区域係だけです。</p>') : ''}
       ${cur !== 'dnc' && typeof dncAskMine === 'function' && dncAskMine(k) ? '<p class="hint">この' + what + 'は、拒否の申し出を区域係に知らせています（区域係が確かめています）。</p>' : ''}
+      ${lockCau && kind === 'warn' ? '<p class="hint">注意を外せるのは、区域係と、この注意を書いた人です。文は直せます。</p>' : ''}
       ${lockDnc ? `<p class="hint">${cur === 'skip' ? '訪問しないの印' : '拒否'}を外すのは区域係だけです。まちがいのときは区域係に相談してください。</p>` : ''}
       <p class="hint">「！注意」は訪問の結果ではありません。訪ねる前に気をつけることを、みんなに知らせる印です。</p>
     </fieldset>`;
@@ -226,7 +230,7 @@
     if (kind === 'dnc' && cur !== 'dnc' && typeof dncAskOn === 'function' && dncAskOn()) { if (typeof dncAskPush === 'function') dncAskPush(h.id, unit || ''); return; }
     // 拒否→訪問しない・訪問しない→拒否は、印を書きかえるだけ（拒否のメモを場所だけの印に残さない）
     if (kind !== 'dnc' && kind !== 'skip' && D().dnc[k] !== undefined) { if (typeof dncDrop === 'function') dncDrop(k, h); else delete D().dnc[k]; }
-    if (kind !== 'warn') delete C()[k];
+    if (kind !== 'warn' && canDelK(k)) delete C()[k]; // 外せない注意は残す（拒否にしたときも。地図は拒が先に出る）
     if (kind === 'dnc') {
       if (!D().dnc[k] || cur === 'skip') D().dnc[k] = isAdmin() ? { s: 'adm', at: now(), lat: r6(h.lat), lng: r6(h.lng) } : true;
       delete D().follows[k]; delete D().released[k];
@@ -238,7 +242,7 @@
     if (kind === 'warn') {
       const n = String(st.n != null ? st.n : ((C()[k] && C()[k].n) || '')).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
       const old = C()[k] && typeof C()[k] === 'object' ? C()[k] : null;
-      const o = Object.assign({}, old || { s: isAdmin() ? 'adm' : 'pub' }, { at: now() });
+      const o = Object.assign({}, old || (isAdmin() ? { s: 'adm' } : { s: 'pub', mine: 1 }), { at: now() }); // mine：自分で付けた注意（外せる。サーバーも書いた本人に mine を配る）
       if (n) o.n = n; else delete o.n;
       C()[k] = o;
     }
@@ -257,6 +261,7 @@
   }
   function openEdit(k, back) {
     const v = C()[k];
+    if (!canEditK(k)) { toast('この注意を直せるのは、区域係です'); return; }
     const ret = () => { if (typeof back === 'function') back(); else closeSheet(); };
     // 「取り消す」を押したとき：もとにもどしたあと（同じ流れの中で）、もとの画面をもう一度開く（監査 3）
     const reopen = () => { if (typeof back === 'function') setTimeout(back, 0); };
@@ -268,7 +273,7 @@
       <label class="field"><span>注意の内容</span><textarea id="ceN" maxlength="80" placeholder="${NOTE_HINT}" style="width:100%;min-height:80px;font-size:17px;border:2px solid var(--line);border-radius:12px;padding:8px 10px;font-family:inherit">${esc(v.n || '')}</textarea>
         <small class="hint">${NOTE_RULE}</small></label>
       <button type="button" class="btn primary block" id="ceSave">保存する</button>
-      <button type="button" class="btn block danger" id="ceDel">注意を外す</button>
+      ${canDelK(k) ? '<button type="button" class="btn block danger" id="ceDel">注意を外す</button>' : '<p class="hint">注意を外せるのは、区域係と、この注意を書いた人です。いらなくなったときは、文を直すか、区域係に知らせてください。</p>'}
       <button type="button" class="btn block" id="ceBack">もどる</button>`);
     $('#ceBack').onclick = ret;
     $('#ceSave').onclick = () => {
@@ -277,13 +282,19 @@
       (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('注意を保存しました', () => { const cur = C()[k]; if (!cur) return; const o = Object.assign({}, cur, { at: now() }); if (n) o.n = n; else delete o.n; C()[k] = o; }, reopen);
       ret();
     };
-    $('#ceDel').onclick = async () => {
+    if ($('#ceDel')) $('#ceDel').onclick = async () => {
       if (!await ask('この注意を外しますか？', { title: '注意を外しますか？', body: `${where}の注意「${v.n || '注意してください'}」を外します。地図の！の印も、ほかに注意がなければ消えます。まちがえたときは、お知らせの「取り消す」でもどせます。`, ok: '外す' })) return;
       (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('注意を外しました', () => { delete C()[k]; }, reopen);
       ret();
     };
   }
   window.openChuiEdit = openEdit;
+  /* 直せる・外せるか（サーバー auto の決まりと同じ・2026-12-23）
+     直す：区域係はなんでも。ほかの人は家につながった注意（「家id|部屋」）だけ（場所だけの注意 pin: は区域係だけ）
+     外す：区域係と、その注意を書いた本人（サーバーが本人にだけ mine:1 を付けて配る）。練習モードはだれでも */
+  function canEditK(k) { return isAdmin() || !isPinK(k); }
+  function canDelK(k) { const v = C()[k]; return isAdmin() || (typeof LIVE !== 'undefined' && !LIVE) || !!(v && v.mine); }
+  window.chuiCanEdit = canEditK;
   document.addEventListener('click', e => {
     const b = e.target && e.target.closest && e.target.closest('#sheet [data-chedit]');
     if (!b) return;

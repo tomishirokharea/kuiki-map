@@ -60,8 +60,10 @@ async function run(vp, tag, lang) {
   if (lang === 'ja') {
     const withCau = r.chips.filter(c => c.cau).map(c => c.j);
     ok(withCau.length === 2 && withCau.includes(1) && withCau.includes(3) && /注意あり/.test(r.chips.find(c => c.j === 1).al), `HC-1 [${tag}] 注意のある部屋だけに！`, withCau);
-    ok(r.rows.length === 3 && /^建物：オートロック/.test(r.rows[0].t) && r.rows[1].t.startsWith(`${H.units[1]}号室：犬がいます`) && r.rows[2].t.startsWith(`${H.units[3]}号室：夜勤`) && r.rows.every(x => x.btn && !x.cur),
+    ok(r.rows.length === 3 && /^建物：オートロック/.test(r.rows[0].t) && r.rows[1].t.startsWith(`${H.units[1]}号室：犬がいます`) && r.rows[2].t.startsWith(`${H.units[3]}号室：夜勤`) && r.rows.every(x => !x.cur),
       `HC-2 [${tag}] 開いたときから建物と全部の部屋の注意`, r.rows);
+    // HC-15 区域係でない人：場所だけの注意（pin・マイマップから）は直せない（サーバーと同じ）→ 押せる行にしない。家につながった注意は押せる
+    ok(r.rows[0].btn && r.rows[1].btn && !r.rows[2].btn && await pg.evaluate(() => !isAdmin()), `HC-15 [${tag}] 係以外は場所だけの注意を押せない`, r.rows);
     await pg.click(`#sheet .uchip[data-jump="3"]`); await pg.waitForTimeout(150);
     r = await look();
     ok(r.rows[0].cur && /夜勤/.test(r.rows[0].t) && /いまの部屋/.test(r.rows[0].t) && r.rows.filter(x => x.cur).length === 1 && /^建物/.test(r.rows[1].t), `HC-3 [${tag}] えらんだ部屋の行が「いまの部屋」でいちばん上`, r.rows);
@@ -81,6 +83,8 @@ async function run(vp, tag, lang) {
     const n1 = await pg.evaluate(u => D().caution[K(window.__h, u)].n, H.units[1]);
     ok(n1 === '大きい犬がいます' && r.room === H.units[3] && !r.edit && r.rows.some(x => x.t.includes('大きい犬がいます')), `HC-4b [${tag}] 保存して同じ部屋にもどる`, { n1, room: r.room });
 
+    // ここから下は区域係（場所だけの注意も直せる・外せる）
+    await pg.evaluate(() => { const a = D().users.find(u => u.role === 'admin'); window.__me0 = D().currentUser; D().currentUser = a.id; openAptSeq(window.__h, houseById(window.__h).units[3]); }); await pg.waitForTimeout(200);
     // HC-8 変えずに保存
     await pg.locator('#sheet .notice.chui li', { hasText: '夜勤' }).locator('[data-chedit]').click(); await pg.waitForTimeout(150);
     await pg.click('#ceSave'); await pg.waitForTimeout(150);
@@ -107,6 +111,7 @@ async function run(vp, tag, lang) {
     r = await look();
     ok(await pg.evaluate(() => !!D().caution['pin:hc1']) && r.room === H.units[3] && r.chips.find(c => c.j === 3).cau, `HC-12 [${tag}] 取り消すと注意がもどり、同じ部屋の画面`, r.room);
 
+    await pg.evaluate(() => { D().currentUser = window.__me0; });
     // HC-14 ほかの部屋の注意が7件からは、たたむ（いまの部屋の注意は外に出る）
     const r14 = await pg.evaluate(async () => {
       const h = houseById(window.__h);
