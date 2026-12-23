@@ -18,6 +18,7 @@
 .peekbar .pk-t{margin:0;font-size:17px;line-height:1.4}
 .peekbar .pk-s{margin:2px 0 0;font-size:15px;color:var(--ink2);line-height:1.4}
 .peekbar .pk-s .pin.mini.rq{vertical-align:-6px;margin-right:2px}
+.peekbar .pk-d{white-space:nowrap;display:inline-block}
 .peekbar .pk-m{margin:2px 0 0;font-size:14px;color:var(--ink2);line-height:1.4}
 .peekbar .pk-row{display:flex;gap:8px;margin-top:8px}
 .peekbar .pk-row .btn{flex:1 1 0;min-height:52px}
@@ -97,7 +98,7 @@ body.peeking #cardBar{display:none!important}
     }
     const b = bar();
     b.innerHTML = `<p class="pk-t"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span> <b>${esc(o.title || t.name || '区域' + t.no)}</b></p>
-      <p class="pk-s">${subHtml}${dist != null ? (card ? `<span>　ここから約${fmtDist(dist)}</span>` : `　ここから約${fmtDist(dist)}`) : ''}</p>${more}
+      <p class="pk-s">${subHtml}${dist != null ?  (card ? `<span class="pk-d">　ここから約${fmtDist(dist)}</span>` : `　ここから約${fmtDist(dist)}`) : ''}</p>${more}
       <div class="pk-row">${o.take ? `<button type="button" class="btn primary" data-pk="take">${esc(o.takeLabel || '受け取る')}</button>` : ''}<button type="button" class="btn" data-pk="back">一覧にもどる</button></div>`;
     b.hidden = false;
     document.body.classList.add('peeking');

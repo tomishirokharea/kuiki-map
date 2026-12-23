@@ -954,7 +954,7 @@
     const key = (cls, mark, label) => `<span><i class="pin mini st-plain${cls}">${mark}</i>${label}</span>`;
     bar.hidden = false; bar.classList.remove('mini');
     bar.innerHTML = `<p><b>おすすめの家　区域${esc(kfNos())}</b>　${keys.length}軒・番号の順に回れます</p>
-      <p class="keys">${key(' hl', '', `まだの家 ${keys.length - done}`)}${key(' done', '<u>✓</u>', `訪ねた家 ${done}`)}</p>
+      <p class="keys"><span>${RQ_MINI}<span>まだの家 ${keys.length - done}</span></span>${key(' done', '<u>✓</u>', `訪ねた家 ${done}`)}</p>
       <p class="muted">カードを受け取らずに記録できます。記録が届くと、ほかの人のおすすめから消えます</p>
       ${prov ? `<p class="kgprov">仮の家が${prov}軒あります。家かどうか確かめてください。家でなければ、その家を押して「ここは家ではない（消す）」で消せます</p>` : ''}
       ${keys.length && done === keys.length ? '<p class="okmsg"><b>すべて訪ねました。</b>おつかれさまでした。</p>' : ''}
@@ -971,6 +971,8 @@
   wrapFn('focusFn', (f, a) => {
     if (!KF || peeking()) return f.apply(null, a); // 受け取る前に留守宅カードを見ている間は、そのカードの描き方
     roundNums = KF.nums;
+    // おすすめの家も、留守宅カードと同じ黄色い点線の印（ffCard・最後が留守の家は「留」・回り残しは字なし・2026.13.243）
+    ffCard = true; ffCardHids = new Set([...KF.keys].map(keyHid));
     const since = KF.since, ks = KF.keys;
     return k => (ks.has(k) ? (visitedSince(k, since) ? 'done' : 'hl') : (dncAt(k) ? 'refuse' : 'dim'));
   });

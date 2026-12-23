@@ -419,4 +419,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "留守宅カードの地図が見やすくなりました。これから訪ねる家は、黄色い点線の「留」で出ます。": "El mapa de la tarjeta de ausentes ahora es más fácil de leer. Las casas por visitar aparecen con la marca «A» y borde amarillo punteado.",
 "集合住宅は「集」で出ます。右上の数字は、訪ねる部屋の数です。": "Los edificios de apartamentos aparecen con la marca «Ed». El número de arriba a la derecha es la cantidad de apartamentos por visitar.",
 "訪ねた家は薄くなり、緑のチェックが付きます。": "Las casas ya visitadas se atenúan y llevan una marca verde.",
+"留守宅カードの地図の黄色い点線の印を、ふつうの家の印と同じくらいの大きさにしました（重なると下の字や区域の番号が読めなかったため）。": "Las marcas amarillas punteadas del mapa de la tarjeta de ausentes ahora tienen el mismo tamaño que las demás (al superponerse no se leían las letras ni el número del territorio).",
+"おすすめの「地図で見る」の家も、同じ黄色い点線の印にしました。留守の記録がある家は「留」、まだ一度も訪ねていない家（回り残し）は字のない点線の丸です。": "Las casas de «Ver en el mapa» de Recomendados usan la misma marca amarilla punteada: «A» si la última visita fue ausente, y un círculo punteado sin letra si aún no se ha visitado.",
 });

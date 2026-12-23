@@ -199,6 +199,26 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(!errs.length, 'RC-9・10 画面のエラーなし', errs);
   await ctx.close();
 }
+// RC-11（2026.13.243）：印はふつうの家と同じくらいの大きさ（36px・集合住宅40px）。おすすめの地図も同じ印で、最後が留守の家は「留」、まだ訪ねていない家は字なし
+{
+  const { pg, ctx, errs, info } = await page(390, false);
+  const r = await pg.evaluate(async ({ tid, hs }) => {
+    window.nozoku.peek(tid, { keys: awayKeysOf(tid), title: '留守宅カード', back: () => {} });
+    await new Promise(r => setTimeout(r, 700));
+    const sz = [...document.querySelectorAll('#map .leaflet-marker-pane .pin.rq')].map(p => [p.classList.contains('apt'), Math.round(p.getBoundingClientRect().width / (Number(getComputedStyle(document.documentElement).getPropertyValue('--pin')) || 1))]);
+    window.nozoku.end();
+    const fresh = housesOf(tid).find(h => h.type !== 'apt' && !(h.units && h.units.length) && !sum(K(h.id, '')).n);
+    KGReco.openKF({ keys: [K(hs[2], ''), K(fresh.id, '')] });
+    await new Promise(r => setTimeout(r, 700));
+    const kf = [...document.querySelectorAll('#map .leaflet-marker-pane .pin.rq')].map(p => (p.firstChild && p.firstChild.nodeType === 3 ? p.firstChild.textContent : ''));
+    const bar = (document.querySelector('#cardBar') || {}).textContent || '';
+    return { sz, kf: kf.sort(), bar };
+  }, info);
+  ok(r.sz.length === 7 && r.sz.every(([apt, w]) => apt ? w <= 42 : w <= 38), 'RC-11 印はふつうの家と同じくらい（36px・集合住宅40px）', r.sz);
+  ok(JSON.stringify(r.kf) === JSON.stringify(['', '留']), 'RC-11 おすすめの地図も同じ印：最後が留守の家は「留」、まだ訪ねていない家は字なし', r.kf);
+  ok(!errs.length, 'RC-11 画面のエラーなし', errs);
+  await ctx.close();
+}
 // スペイン語
 {
   const { pg, ctx, errs, info } = await page(390, false, 'es');
