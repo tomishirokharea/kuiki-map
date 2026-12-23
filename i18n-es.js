@@ -3709,13 +3709,14 @@ window.KUIKI_I18N.es = {
 "名前を変える": "Cambiar nombre",
 "名前を変える（今の名前：{0}）": "Cambiar nombre (nombre actual: {0})",
 "再訪問のリストに出す名前": "Nombre que se muestra en la lista de revisitas",
-"再訪問のリストなど、あなたの画面に出る名前だけが変わります。地図や区域の家の名前は変わりません。": "Solo cambia el nombre que usted ve (por ejemplo, en la lista de revisitas). El nombre de la casa en el mapa y en el territorio no cambia.",
-"名前は本人の端末だけに残ります（係やほかの人には見えません）。住んでいる人の名前・電話番号は書かないでください。": "El nombre se guarda solo en sus dispositivos (el encargado y los demás no lo ven). No escriba nombres ni teléfonos de los residentes.",
-"名前はこのスマホだけに残ります（係やほかの人には見えません）。住んでいる人の名前・電話番号は書かないでください。": "El nombre se guarda solo en este teléfono (el encargado y los demás no lo ven). No escriba nombres ni teléfonos de los residentes.",
 "元の名前にもどす": "Volver al nombre original",
 "名前を変えました": "Se cambió el nombre",
 "元の名前にもどしました": "Se volvió al nombre original",
 "名前は、自分の再訪問だけ変えられます": "Solo puede cambiar el nombre de sus propias revisitas",
 "この家は、もう再訪問のリストにありません": "Esta casa ya no está en la lista de revisitas",
-"再訪問のリストで、家の名前を自分で変えられるようにしました。カードの名前（✎の印）を押すと変えられます。変えた名前はあなたの画面にだけ出て、地図や区域の家の名前は変わりません。": "Ahora puede cambiar el nombre de las casas en su lista de revisitas. Toque el nombre de la tarjeta (con el símbolo ✎). El nuevo nombre solo aparece en su pantalla; el nombre de la casa en el mapa y en el territorio no cambia."
+"例：角の青い屋根の家": "Ej.: la casa del techo azul de la esquina",
+"家の人の名前や電話番号は書かず、場所や目印で分かる呼び方にしてください。": "No escriba nombres ni teléfonos de los residentes; use un nombre que indique el lugar o una seña.",
+"変えた名前はあなたにだけ見えます（係やほかの人には見えません）。地図や区域の家の名前は変わりません。": "Solo usted ve el nombre nuevo (el encargado y los demás no lo ven). El nombre de la casa en el mapa y en el territorio no cambia.",
+"再訪問のリストで、家の名前を自分の覚えやすい呼び方に変えられるようになりました（例：「角の青い屋根の家」）。": "Ahora puede darles a las casas de su lista de revisitas un nombre fácil de recordar (ej.: «la casa del techo azul de la esquina»).",
+"カードの名前の横の✎を押すと変えられます。変えた名前はあなたにだけ見えます（係やほかの人には見えません）。": "Toque ✎ junto al nombre de la tarjeta para cambiarlo. Solo usted ve el nombre nuevo (el encargado y los demás no lo ven)."
 };

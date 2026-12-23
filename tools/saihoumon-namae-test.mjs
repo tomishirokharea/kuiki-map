@@ -64,7 +64,7 @@ async function run(vp, tag, touch) {
   await card(k0).scrollIntoViewIfNeeded();
   await tap(card(k0).locator('.fname'));
   const s1 = await pg.evaluate(() => ({ open: !!$('#nickIn'), ph: $('#nickIn') && $('#nickIn').placeholder, val: $('#nickIn') && $('#nickIn').value, reset: !!$('#nickReset'), head: ($('#sheet .sheet-head, #sheet h2') || {}).textContent || '' }));
-  ok(s1.open && s1.ph === origText && s1.val === '' && !s1.reset && (await sheetText()).includes(origText), `NM-1 [${tag}] 名前を押すと「名前を変える」が開く`, s1);
+  ok(s1.open && s1.ph === '例：角の青い屋根の家' && s1.val === '' && !s1.reset && (await sheetText()).includes(origText), `NM-1 [${tag}] 名前を押すと「名前を変える」が開く`, s1);
   if (shot) await pg.screenshot({ path: `${shot}/nick-sheet-${tag}.png` });
 
   // NM-2

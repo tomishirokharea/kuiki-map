@@ -3224,7 +3224,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
   { v: '2026.13.245', items: [ // 起動時のお知らせに出すかは R A さんに確かめ中（2026-12-23）
-    ['✎', '再訪問のリストで、家の名前を自分で変えられるようにしました。カードの名前（✎の印）を押すと変えられます。変えた名前はあなたの画面にだけ出て、地図や区域の家の名前は変わりません。']
+    ['✎', '再訪問のリストで、家の名前を自分の覚えやすい呼び方に変えられるようになりました（例：「角の青い屋根の家」）。'],
+    ['✎', 'カードの名前の横の✎を押すと変えられます。変えた名前はあなたにだけ見えます（係やほかの人には見えません）。'],
+    ['✎', '家の人の名前や電話番号は書かず、場所や目印で分かる呼び方にしてください。']
   ] },
   { v: '2026.13.244', items: [ // 起動時のお知らせには出さない（2026-12-23 R A さんの OK・前回と同じ意味の印のため）
     ['留', '留守宅カード・おすすめの地図の黄色い点線の印を、もう少し小さくしました。'],
@@ -9925,8 +9927,9 @@ function openNickSheet(k) {
   if (!f || f.by !== me().id) { toast('名前は、自分の再訪問だけ変えられます'); return; }
   const cur = nickOf(k), orig = targetName(h, unit);
   setSheet(headHtml(terrById(h.terrId), '名前を変える', orig) + `
-    <label class="field"><span>再訪問のリストに出す名前</span><input type="text" id="nickIn" maxlength="${NICK_MAX}" value="${esc(cur)}" placeholder="${orig}" autocomplete="off"></label>
-    <p class="hint">再訪問のリストなど、あなたの画面に出る名前だけが変わります。地図や区域の家の名前は変わりません。<br>名前は${esc(memoScope())}に残ります（係やほかの人には見えません）。住んでいる人の名前・電話番号は書かないでください。</p>
+    <label class="field"><span>再訪問のリストに出す名前</span><input type="text" id="nickIn" maxlength="${NICK_MAX}" value="${esc(cur)}" placeholder="例：角の青い屋根の家" autocomplete="off"></label>
+    <p class="muted">家の人の名前や電話番号は書かず、場所や目印で分かる呼び方にしてください。</p>
+    <p class="hint">変えた名前はあなたにだけ見えます（係やほかの人には見えません）。地図や区域の家の名前は変わりません。</p>
     <button class="btn primary block" id="nickSave">保存する</button>
     ${cur ? '<button class="btn block" id="nickReset">元の名前にもどす</button>' : ''}
     <button class="btn block" data-close>やめる</button>`);
