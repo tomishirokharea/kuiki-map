@@ -444,7 +444,7 @@
       const ce = new Map(o.cards);
       (D().awayCards || []).forEach(c => { if (!ce.has(c.id)) return; const v = ce.get(c.id); if (v) c.endedAt = v; else delete c.endedAt; });
       const rq = new Map(o.req);
-      (D().requests || []).forEach(r => { if (rq.has(r.id)) r.terrId = rq.get(r.id); });
+      (D().requests || []).forEach(r => { if (rq.has(r.id) && r.type !== 'chg' && (r.terrId || null) !== rq.get(r.id)) r.terrId = rq.get(r.id); }); // 変更のお知らせは書きかえない（監査 I-1）
       reassign();
     });
     if (S.tid && !terrById(S.tid)) S.tid = null;
