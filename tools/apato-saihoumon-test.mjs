@@ -89,8 +89,8 @@ async function main() {
 
     // AS-1・AS-2
     await pg.evaluate(hid => openAptSeq(hid), A.hid); await w();
-    const r0 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { room: (S.querySelector('.seqroom b') || {}).textContent || '', cur: !!S.querySelector('.uchip.cur'), res: !!S.querySelector('[data-res]'), msg: (S.querySelector('.pickroom') || {}).textContent || '', chips: S.querySelectorAll('.uchip').length }; });
-    ok(!r0.room && !r0.cur && !r0.res && /部屋番号を押してください/.test(r0.msg) && r0.chips === 4, 'AS-0 開いたとき：どの部屋もえらばれていない・会えた／留守は出ない・案内が出る', r0);
+    const r0 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { room: (S.querySelector('.seqroom b') || {}).textContent || '', cur: !!S.querySelector('.uchip.cur'), res: !!S.querySelector('[data-res]'), msg: (S.querySelector('.pickroom') || {}).textContent || '', box: !!S.querySelector('.notice.pickroom'), chips: S.querySelectorAll('.uchip').length }; });
+    ok(!r0.room && !r0.cur && !r0.res && !r0.box && r0.chips === 4, 'AS-0 開いたとき：どの部屋もえらばれていない・会えた／留守は出ない・案内の字の枠も出ない（2026.13.247）', r0);
     await click(`#sheet .uchip[data-jump="3"]`);
     await press('#sheet [data-res="met"]', 850);
     const a1 = await pg.evaluate(() => { const a = document.querySelector('#sheet .askbox .askroom'); return a ? a.textContent : null; });
@@ -212,7 +212,7 @@ async function main() {
       const S = document.getElementById('sheet');
       return { hid: h.id, sel: !!S.querySelector('.du.sel'), res: !!S.querySelector('[data-res]'), msg: (S.querySelector('.okmsg') || {}).textContent || '' };
     }, A.hid); await w();
-    ok(!du.sel && !du.res && /世帯を押すと/.test(du.msg), 'AS-10a 二世帯：開いたとき、どちらの世帯もえらばれていない・会えた／留守は出ない', du);
+    ok(!du.sel && !du.res && du.msg === '', 'AS-10a 二世帯：開いたとき、どちらの世帯もえらばれていない・会えた／留守は出ない・案内の字の枠も出ない（2026.13.247）', du);
     await click('#sheet .du[data-du="下"]');
     await press('#sheet [data-res="met"]', 850);
     const d1 = await pg.evaluate(() => (document.querySelector('#sheet .askbox .askroom') || {}).textContent || '');

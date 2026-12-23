@@ -547,7 +547,8 @@
       if (!st.unit) {
         const all = h.units.every(u => doneNow(u) || isRef(u));
         if (window.chuiNotice) b += window.chuiNotice(h, '', { all: true }); // 注意（！）は、世帯をえらぶ前から見せる（建物と両方の世帯）
-        b += `<div class="okmsg"><b>${all ? 'すべての世帯を訪ねました。' : '世帯を押すと、その世帯を記録できます。'}</b></div>
+        // 案内の字は出さない（R A さん・2026-12-24・集合住宅と同じ）
+        b += `${all ? '<div class="okmsg"><b>すべての世帯を訪ねました。</b></div>' : '<p class="vh" role="status">世帯を押すと、その世帯を記録できます。</p>'}
           <button class="btn primary block" data-close>閉じる</button>`;
       } else {
         const u = st.unit, k = K(hid, u), last = visitsOf(k)[0]; // ほかの人の再訪問では止めない（再訪問は本人だけのリスト・2026-11-17）
