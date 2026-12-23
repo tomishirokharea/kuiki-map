@@ -5722,7 +5722,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     // 建物の編集の「種別・印」から開いたときは、この部屋の編集だけを、はじめから開いて出す（訪問の記録・これまでの記録・道順は出さない・2026-12-23 R A さん）。
     // 拒否・注意・訪問しないは、下の「この部屋の印」で見て直せる。refAsk は下のボタンの処理でも使うので、ここ（かっこの外）で決める
     const refAsk = !blocked && (st.step === 'result' || st.step === 'follow') && !recIntOn(); // 会えた・留守の画面では、拒否のボタンを置かず「会えた」の長押しの枠に出す（2026-12-15）
-    if (fromBuilding && unit) b += editHtml(false);
+    if (fromBuilding && unit) b += editHtml(false) + `<button class="btn block" id="backBld2">建物の編集にもどる</button>`; // 下まで動かしたあとも、もどれるように（監査 Minor）
     else { // ここから、ふだんの記録の画面（建物の編集から来たときは出さない）
     if (!dnc) b += dncAskNote(k); // 拒否の申し出（2026-12-15）
     if (dnc && dnc.lg) b += langNoteHtml(unit ? '部屋' : '家', k);
@@ -5818,6 +5818,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     $$('[data-back]', S).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });
     const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
     on('backBld', () => openBuilding(hid, unit));
+    on('backBld2', () => openBuilding(hid, unit));
     on('unDnc', () => { commitIn([hid], dncSkip(k) ? '訪問しない印を外しました' : '拒否マークを外しました', () => { delete D().dnc[k]; }); paint(); });
     on('shRelease', async () => { await followAction('release', k); paint(); });
     on('shStop', () => openReleaseSheet(k, false));

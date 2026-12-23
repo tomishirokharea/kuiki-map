@@ -3672,4 +3672,7 @@ window.KUIKI_I18N.es = {
 "変更はありません": "No hay cambios",
 "ほかの部屋の注意（{0}件）": "Avisos de otros departamentos ({0})",
 "注意の枠の見出しを「注意」だけにし、行の「直す」の字をなくしました。注意の行を押すと、今までどおり直せます。": "El título del recuadro de avisos ahora dice solo «Aviso» y quitamos la palabra «Corregir» de cada fila. Al tocar un aviso, se puede corregir como antes.",
+"「！注意」は訪問の結果ではありません。訪ねる前に気をつけることを、みんなに知らせる印です。": "«¡Aviso» no es un resultado de visita. Es una marca para avisar a todos de lo que hay que tener en cuenta antes de visitar.",
+"建物の編集で部屋を押したときのボタン「種別・記録」を「種別・印」にしました。押すと、この部屋の印・種別・部屋の名前を直す画面がすぐ出ます（訪問の結果のボタンやこれまでの記録は出しません。ふだんの記録の画面は今までどおりです）。": "En la edición del edificio, el botón que aparece al tocar un departamento ahora se llama «Tipo y marca» (antes «Tipo y registros»). Al tocarlo se abre enseguida la pantalla para corregir la marca, el tipo y el nombre del departamento (no se muestran los botones de resultado de visita ni los registros anteriores; la pantalla normal de registro sigue igual).",
+"建物の編集にもどる": "Volver a editar edificio",
 };

@@ -6,7 +6,7 @@
 //  HS-3  会えた・留守、これまでの記録、道順、建物のメモ（エレベーター）、再訪問に入れるは出ない
 //  HS-4  種別を変えると保存され、同じ画面（編集だけ）のまま
 //  HS-5  印（注意）を保存できる・同じ画面のまま
-//  HS-6  「← 建物の編集にもどる」で建物の編集にもどる
+//  HS-6  「← 建物の編集にもどる」（上）と「建物の編集にもどる」（下）で建物の編集にもどる
 //  HS-7  ふだんの記録の画面（地図から）は今までどおり：会えた・留守・これまでの記録・たたんだ「この部屋の編集」
 //  HS-8  拒否の部屋でも、建物から来たら編集だけ（拒否のお知らせ・記録のボタンは出ない）
 //  HS-9  PC でも同じ・エラーなし
@@ -58,13 +58,18 @@ async function check(pg, errs, tag) {
   await pg.fill('#mkNote', '犬がいます'); await pg.click('#mkSave'); await pg.waitForTimeout(400);
   const note = await pg.evaluate(h => ((D().caution || {})[K(h, '101')] || {}).n, hid);
   ok(note === '犬がいます' && !(await txt(pg)).includes('訪問の結果を選んでください') && /この部屋の編集/.test(await txt(pg)), `${tag} HS-5 注意を保存・同じ画面（${note}）`);
+  // HS-6b 下にも「建物の編集にもどる」（監査 Minor）
+  ok(await pg.$eval('#backBld2', x => x.textContent) === '建物の編集にもどる', `${tag} HS-6b 下にもどるボタン`);
+  await pg.click('#backBld2'); await pg.waitForTimeout(400);
+  ok(!!(await pg.$('[data-bt="101"]')), `${tag} HS-6c 下のボタンで建物の編集にもどる`);
+  await pg.evaluate(h => openTarget(h, '101', true), hid); await pg.waitForTimeout(400);
   // HS-6 もどる
   await pg.click('#backBld'); await pg.waitForTimeout(400);
   ok(!!(await pg.$('[data-bt="101"]')), `${tag} HS-6 建物の編集にもどる`);
   // HS-7 ふだんの記録の画面
   await pg.evaluate(h => openTarget(h, '102', false), hid); await pg.waitForTimeout(400);
   const t2 = await txt(pg);
-  ok(/訪問の結果を選んでください/.test(t2) && /これまでの記録/.test(t2) && !!(await pg.$('#sheet details.more')) && !(await pg.$('#backBld')), `${tag} HS-7 ふだんの記録の画面は今までどおり`);
+  ok(/訪問の結果を選んでください/.test(t2) && /これまでの記録/.test(t2) && !!(await pg.$('#sheet details.more')) && !(await pg.$('#backBld')) && !(await pg.$('#backBld2')), `${tag} HS-7 ふだんの記録の画面は今までどおり`);
   // HS-8 拒否の部屋
   await pg.evaluate(h => { D().dnc[K(h, '202')] = { at: new Date().toISOString(), by: me().id }; }, hid);
   await pg.evaluate(h => openTarget(h, '202', true), hid); await pg.waitForTimeout(400);
