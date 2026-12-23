@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.246';
+var APP_JS_VER = '2026.13.247';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3227,6 +3227,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.247', items: [ // 起動時のお知らせには出さない（案内の字を消すだけ・R A さん・2026-12-24）
+    ['記', '集合住宅を開いたときの「部屋番号を押してください」の案内の字をなくしました（部屋番号を押すと、今までどおり「会えた」「留守」が出ます）。二世帯の「世帯を押すと…」の字も同じです。']
+  ] },
   { v: '2026.13.246', items: [ // 起動時のお知らせには出さない（行きちがいを防ぐ小さな直し・こまったこと yuog37・2026-12-24）
     ['記', '集合住宅を開いたとき、はじめは部屋がえらばれていません。上の部屋番号を押すと、その部屋の「会えた」「留守」が出ます（別の部屋に記録しないように）。'],
     ['再', '集合住宅で「会えた」を長押ししたときの質問と、メモの画面に、部屋番号を出すようにしました。'],
@@ -8068,7 +8071,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx], { all: true, cur: st.finished ? '' : h.units[idx], back: st.step !== 'result' ? null : st.none ? () => openAptSeq(hid) : () => openAptSeq(hid, (houseById(hid) || h).units[idx], st.finished) }); // 注意（！）。行を押すと直す・外す
     if (st.finished) {
       b += st.none
-        ? `<div class="notice pickroom" role="status"><b>部屋番号を押してください。</b>押した部屋の「会えた」「留守」が出ます。</div>${navLink(h)}${isSimple() ? '' : '<button class="btn block" id="seqBack">建物の編集</button>'}`
+        ? `<p class="vh pickroom" role="status">部屋番号を押してください。</p>${navLink(h)}${isSimple() ? '' : '<button class="btn block" id="seqBack">建物の編集</button>'}`
         : `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
         <button class="btn primary block" data-close>閉じる</button>
         ${isSimple() ? '' : '<button class="btn block" id="seqBack">建物の編集</button>'}`;
