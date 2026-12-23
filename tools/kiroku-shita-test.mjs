@@ -7,7 +7,7 @@
    KS-5  拒否は「会えた」の長押しの枠の中（いちばん下）。押すと拒否の確認（申し出）の画面へ。「留守」の長押しの枠には出ない
    KS-6  長押し：質問の枠が出る（ほかは暗い）・枠の外でもどる。ふつうに「留守」→ 記録だけ
    KS-8  かんたんモード：拒否のボタンはなく、前回・閉じるは出ている。拒否は「会えた」の長押しの枠から
-   KS-9  記録を見る画面（review）・集合住宅の続けて入力は今までどおり（集合住宅は拒否のボタンあり）
+   KS-9  記録を見る画面（review）はかくさない。集合住宅の続けて入力も、拒否は「会えた」の長押しの枠に（2026-12-23）
    KS-10 最近会えた家：「とばしてかまいません」はボタンの上に出る
    KS-12 スペイン語・大きい文字（375×667）：はみ出さない・画面のエラーなし
    KS-14 仮の家：「仮の家です」の注意が出る
@@ -189,9 +189,36 @@ async function main() {
       const t = terrById(h.terrId); t.holder = me().id; t.lentAt = new Date(Date.now() - 864e5).toISOString(); t.group = null; delete t.parts;
       renderAll(); openAptSeq(h.id, h.units[0]); return K(h.id, h.units[0]);
     });
+    const room = () => pg.evaluate(() => { const b = document.querySelector('#sheet .seqroom b'); return b ? b.textContent : ''; });
+    await pg.evaluate(() => { UI.fFollow = 'on'; applyUi(); });
+    await pg.evaluate(k => { const [hid, u] = k.split('|'); openAptSeq(hid, u); }, apt);
     s = await state(pg, apt);
-    ok(s.ref, 'KS-9b 集合住宅の続けて入力は今までどおり（拒否のボタンが出ている）', s);
-    await pg.evaluate(() => closeSheet());
+    const r0 = await room();
+    ok(!s.ref && !/押すと次の部屋へ/.test(s.text) && !s.xOverflow, 'KS-9b 集合住宅の続けて入力：拒否のボタンも「押すと次の部屋へ」の字もない（2026-12-23）', s);
+    await press(pg, '[data-res="met"]', 850);
+    const aptBox = await pg.evaluate(() => { const a = document.querySelector('#sheet .askbox'); return a ? { btns: [...a.querySelectorAll('button')].map(b => b.dataset.fol || b.dataset.int) } : null; });
+    s = await state(pg, apt);
+    ok(aptBox && aptBox.btns.join() === '1,0,拒否' && s.asking && s.visits.length === 3, 'KS-9c 集合住宅：「会えた」の長押し → 再訪問する・今回は記録だけ・拒否（まだ記録しない）', { aptBox, s });
+    await press(pg, '#sheet .askbox .refbtn', 60);
+    s = await state(pg, apt);
+    ok(s.open && s.step === 'dnc' && !s.asking && s.visits.length === 3 && await room() === r0, 'KS-9d 集合住宅：枠の「拒否」→ 同じ部屋の拒否の確認の画面へ（まだ記録しない）', s);
+    await pg.locator('#sheet [data-back]').first().click(); await pg.waitForTimeout(250);
+    s = await state(pg, apt);
+    ok(s.open && !s.ask && !s.ref && await room() === r0, 'KS-9e 確認の画面の「まちがえた」→ 同じ部屋の結果の選択にもどる', s);
+    await press(pg, '[data-res="away"]', 850);
+    const awayRef2 = await pg.evaluate(() => !!document.querySelector('#sheet .askbox .refbtn'));
+    ok(!awayRef2, 'KS-9f 集合住宅：「留守」の長押しの枠には、拒否は出ない', { awayRef2 });
+    await pg.evaluate(() => { const S = document.getElementById('sheet'); S.querySelector('.sheet-head').click(); });
+    await pg.waitForTimeout(300);
+    await pg.evaluate(() => { UI.fFollow = 'off'; applyUi(); });
+    await pg.evaluate(k => { const [hid, u] = k.split('|'); openAptSeq(hid, u); }, apt);
+    await press(pg, '[data-res="met"]', 850);
+    const nf2 = await pg.evaluate(() => { const a = document.querySelector('#sheet .askbox'); return a ? [...a.querySelectorAll('button')].map(b => b.dataset.fol || b.dataset.int).join() : ''; });
+    ok(nf2 === 'm,拒否', 'KS-9g 集合住宅・再訪問を使わない設定：「会えた」の長押し →「「会えた」で記録する／拒否」', nf2);
+    await press(pg, '#sheet .askbox [data-fol="m"]', 60);
+    s = await state(pg, apt);
+    ok(s.open && s.visits.filter(x => x === 'met').length === 2 && s.visits.length === 4 && await room() === r0, 'KS-9h 「「会えた」で記録する」→ 会えたを記録（ふつうに押したのと同じ。同じ部屋のまま）', { s, r: await room() });
+    await pg.evaluate(() => { UI.fFollow = 'on'; applyUi(); closeSheet(); });
 
     /* ---------- KS-10 ---------- */
     h = await setupHouse(pg, 4, false);

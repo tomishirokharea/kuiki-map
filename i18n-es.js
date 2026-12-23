@@ -3672,4 +3672,5 @@ window.KUIKI_I18N.es = {
 "変更はありません": "No hay cambios",
 "ほかの部屋の注意（{0}件）": "Avisos de otros departamentos ({0})",
 "注意の枠の見出しを「注意」だけにし、行の「直す」の字をなくしました。注意の行を押すと、今までどおり直せます。": "El título del recuadro de avisos ahora dice solo «Aviso» y quitamos la palabra «Corregir» de cada fila. Al tocar un aviso, se puede corregir como antes.",
+"集合住宅の記録の画面を、一戸建てとそろえました。「拒否」は、「会えた」を長押し（少し長めに押す）すると出る枠の中に移しました（二世帯住宅も同じです）。「会えた」「留守」を押しても次の部屋へは進まず、同じ部屋のまま緑のチェックが付きます。ほかの部屋へは、上の部屋番号を押して移ります。「← 前の部屋」「とばして次へ →」のボタンと、「押すと次の部屋へ」の字はなくしました。": "La pantalla de registro de edificios ahora es igual a la de las casas. «No visitar» se movió al cuadro que aparece al mantener pulsado «En casa» (también en las casas de dos hogares). Al tocar «En casa» o «Ausente», ya no se pasa al siguiente departamento: se queda en el mismo y se marca con un visto verde. Para ir a otro departamento, toque su número arriba. Se quitaron los botones «← Anterior» y «Saltar →», y el texto «Toque para pasar al siguiente».",
 };
