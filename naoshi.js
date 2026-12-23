@@ -75,6 +75,7 @@
   .dupx button.du.off{background:#EEF1F0;border-color:#EEF1F0;color:#6B7A82}
   .dupx button.du.ref{background:#FBE9E7;border-color:#E3A3A3}
   .dupx button.du.sel{border-color:var(--brand,#17324D);box-shadow:0 0 0 3px rgba(23,50,77,.18)}
+  .dupx button.du.rqc.sel{border-color:var(--away,#E8AE00);box-shadow:0 0 0 1px #8A6D00,0 0 0 4px rgba(23,50,77,.18)} /* えらんでいても黄色の点線のまま（監査 M2） */
   body.simple .dupx button.du b{font-size:22px}
   .pin.dupx-pin{background:none!important;border:0!important;box-shadow:none!important;width:36px;height:36px;border-radius:50%}
   .pin.dupx-pin svg{width:36px;height:36px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
@@ -518,7 +519,8 @@
     const since = unitDoneSince(h0);
     const isRef = u => !!dncAt(K(hid, u));
     const doneNow = u => !isRef(u) && visitedSince(K(hid, u), since);
-    const firstTodo = () => { const h = houseById(hid); return (h && h.units.find(u => !doneNow(u) && !isRef(u))) || null; };
+    const firstTodo = () => { const h = houseById(hid); if (!h) return null; const cf = typeof cardRoomFn === 'function' ? cardRoomFn(h) : null; // 留守宅カード・おすすめの地図からは、これから訪ねる世帯を先に（監査 M1）
+      return (cf && h.units.find(u => cf(K(hid, u)) === 'hl')) || h.units.find(u => !doneNow(u) && !isRef(u)) || null; };
     const st = { unit: selUnit || firstTodo(), step: 'result', age: null, interest: null, override: false };
     const pick = u => { Object.assign(st, { unit: u, step: 'result', age: null, interest: null, override: false }); paint(); };
     const save = (result, extra) => { const u = st.unit; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true); pick(firstTodo()); }); }; // ほかの人の区域の確認は記録のときだけ（app.js・2026.13.196）

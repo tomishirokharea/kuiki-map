@@ -7968,7 +7968,8 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     return us.length && us.length < h0.units.length ? new Set(us) : null;
   })();
   const isMine = u => !mine || mine.has(u);
-  let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
+  const cf0 = startUnit ? null : cardRoomFn(h0); // 留守宅カード・おすすめの地図から開いたときは、はじめに、これから訪ねる部屋をえらぶ（監査 M1）
+  let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : cf0 && h0.units.some(u => cf0(K(hid, u)) === 'hl') ? h0.units.findIndex(u => cf0(K(hid, u)) === 'hl') : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
   if (finished) idx = h0.units.length; // 「最後の部屋まで進みました」の画面
   if (idx < 0) idx = h0.units.length; // すべて入力済み
   const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length };
@@ -8001,7 +8002,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       // 留守宅カード・おすすめの地図から開いたとき：地図と同じ3つの見え方（拒否・訪問しないの部屋は今までどおり）
       const cs0 = cf && s !== 'dnc' && s !== 'skip' ? cf(K(hid, u)) : null, cs = cs0 === 'hl' || cs0 === 'done' ? cs0 : cs0 ? 'off' : null;
       const pv = cs ? '' : pv0, g = cs === 'hl' ? rqChar(K(hid, u)) : cs ? UST_GLYPH[s0] : UST_GLYPH[s] || UST_GLYPH[pv];
-      return `<button class="uchip ${cs === 'hl' ? 'rqc' : cs === 'done' ? 'st-' + (UST_GLYPH[s0] ? s0 : 'met') : cs ? 'st-off' : 'st-' + s}${pv ? ' pv pv-' + pv : ''}${i === idx && !st.finished ? ' cur' : ''}${(cs ? cs === 'done' : doneToday(u)) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${cs ? '（' + CARD_ROOM_NAME[cs] + (cs !== 'hl' && UST_GLYPH[s0] ? '・前回 ' + UST_NAME[s0] : '') + '）' : g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : pv ? '（受け取る前 ' + UST_NAME[pv] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}${cau ? '（注意あり）' : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}${cau ? '<b class="ucau" aria-hidden="true">！</b>' : ''}</button>`;
+      return `<button class="uchip ${cs === 'hl' ? 'rqc' : cs === 'done' ? 'st-' + (UST_GLYPH[s0] ? s0 : 'met') : cs ? 'st-off' : 'st-' + s}${pv ? ' pv pv-' + pv : ''}${i === idx && !st.finished ? ' cur' : ''}${(cs ? cs === 'done' : doneToday(u)) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${cs ? '（' + CARD_ROOM_NAME[cs] + ((cs !== 'hl' || g) && UST_GLYPH[s0] ? '・前回 ' + UST_NAME[s0] : '') + '）' : g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : pv ? '（受け取る前 ' + UST_NAME[pv] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}${cau ? '（注意あり）' : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}${cau ? '<b class="ucau" aria-hidden="true">！</b>' : ''}</button>`;
     };
     // 注意（！）のある部屋：部屋の一覧に「！」を付け、下の注意の枠に建物と全部の部屋の注意を出す（開いたときから、どの部屋に何の注意があるか分かるように・2026-12-22）
     const cauRooms = window.chuiAptNotes ? window.chuiAptNotes(h).rooms : new Map();
@@ -11517,7 +11518,8 @@ const rqChar = k => { const v = sum(k).last; return v && v.result === 'away' ? '
    この建物にカードの部屋がないときや、カードの地図でないときは null（今までどおり） */
 function cardRoomFn(h) {
   if (!ffCard || !h || !h.units || !h.units.length) return null;
-  const ff = focusFn(); if (!ff || !ffCard) return null;
+  ffCard = false; const f0 = focusFn(); if (!f0 || !ffCard) return null; // renderHouses と同じく、今の地図がカードの地図かを決め直す（監査 L6）
+  const ff = k => String(f0(k) || '').split(' ')[0]; // 'done fade'（グループのほかの人の記録）なども同じに見る（監査 L5）
   return h.units.some(u => { const s = ff(K(h.id, u)); return s === 'hl' || s === 'done'; }) ? ff : null;
 }
 const CARD_ROOM_NAME = { hl: 'これから訪ねる部屋', done: '今回訪ねた部屋', off: '今回は訪ねなくてよい部屋' };

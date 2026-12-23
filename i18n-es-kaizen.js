@@ -430,4 +430,9 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "これから訪ねる世帯": "Hogar por visitar",
 "これから訪ねる世帯（前回：{0}）": "Hogar por visitar (última vez: {0})",
 "今回は訪ねなくてよい世帯": "No hace falta visitar este hogar ahora",
+"{0}号室（これから訪ねる部屋）へ": "Ir a la habitación {0} (por visitar)",
+"{0}号室（これから訪ねる部屋・前回 {1}）へ": "Ir a la habitación {0} (por visitar; última vez: {1})",
+"{0}号室（今回訪ねた部屋・前回 {1}）へ": "Ir a la habitación {0} (visitada esta vez; última vez: {1})",
+"{0}号室（今回は訪ねなくてよい部屋）へ": "Ir a la habitación {0} (no hace falta visitarla ahora)",
+"{0}号室（今回は訪ねなくてよい部屋・前回 {1}）へ": "Ir a la habitación {0} (no hace falta visitarla ahora; última vez: {1})",
 });
