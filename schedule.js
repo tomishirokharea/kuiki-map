@@ -1614,6 +1614,12 @@ button.ktag{cursor:pointer}
       const top = dncAsks().sort((a, b) => (a.at < b.at ? -1 : 1)).slice(0, 2).map(r => { const h = houseById(r.houseId), t = terrById(h ? h.terrId : r.terrId); return `${esc(uname(r.by))}さん（${t ? `区域${esc(t.no)}` : '区域なし'}）`; });
       row('#C62828', `拒否の申し出　${an}件`, `${top.join('、')}${an > 2 ? `　ほか${an - 2}件` : ''}。申し出た人に確かめてから、「拒否にする」か「拒否にしない」を選びます`, check('dncask'), { key: 'dncask', html: dncAskHtml() });
     }
+    // 3c 注意・拒否の変更のお知らせ（2026-12-23 R A さん）：区域係以外が注意・拒否を変えたとき。だれが・どこを・どう変えたか
+    const cn = typeof chgList === 'function' ? chgList() : [];
+    if (cn.length && typeof chgHtml === 'function') {
+      const top = cn.slice(0, 2).map(r => `<span>${esc(uname(r.by))}さん（${r.what === 'dnc' ? (r.act === 'del' ? '拒否を外した' : '拒否にした') : r.act === 'add' ? '注意を付けた' : r.act === 'del' ? '注意を外した' : '注意を直した'}）</span>`);
+      row('#B4470A', `注意・拒否の変更　${cn.length}件`, `${top.join('、')}${cn.length > 2 ? `<span>　ほか${cn.length - 2}件</span>` : ''}<span>。念のため内容を見て、「確認しました」を押します</span>`, check('chg'), { key: 'chg', html: chgHtml() });
+    }
     // 4 自分で受け取られた区域（その場で確認できる）
     D().territories.filter(t => t.holder && t.selfTakenAt && t.selfSeen === false).forEach(t => {
       row('#00796B', `${esc(uname(t.holder))}さんが、区域${esc(t.no)}を自分で受け取りました`, `${fmtDay(t.selfTakenAt)}に受け取り（今 ${heldCount(t.holder)}枚）`,
@@ -3028,7 +3034,7 @@ body.duemode .terr-label:not(.duelab){display:none}
   function othersDoneHtml() {
     const mine = me().id, since = Date.now() - DAY, list = [];
     D().requests.forEach(r => {
-      if (!r.decidedBy || r.decidedBy === mine || !(Date.parse(r.decidedAt) > since)) return;
+      if (r.type === 'chg' || !r.decidedBy || r.decidedBy === mine || !(Date.parse(r.decidedAt) > since)) return; // 変更のお知らせの「確認しました」は出さない
       const t = r.terrId ? terrById(r.terrId) : null;
       const what = r.type === 'delHouse' ? `家の削除の申請を${r.status === 'approved' ? '受け付けました' : '見送りました'}`
         : r.type === 'dnc' ? `${esc(uname(r.by))}さんの拒否の申し出を${r.status === 'approved' ? '拒否にしました' : r.status === 'closed' ? '閉じました' : '拒否にしないことにしました'}`

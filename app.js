@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.238';
+var APP_JS_VER = '2026.13.239';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2222,9 +2222,11 @@ async function flush(force) {
     // 留守宅カードが「区域ごとに1枚」で断られただけのとき（ほぼ同時にほかの端末が先に受け取った・2026.13.189）は、わけの分かる文にする。だれが受け取ったかは出さない
     const busyNos = rejectedList.every(r => r.c === 'awayCards' && r.why === 'terr_busy')
       ? [...new Set(rejectedList.map(r => { const c = D().awayCards.find(x => x.id === String(r.id)), t = c && terrById(c.terrId); return t ? t.no : ''; }))] : [];
+    const chgNew = rejectedList.every(r => r.c === 'requests' && r.why === 'chg_newer'); // 変更のお知らせ：見たあとに新しい変更がまとまっていた（2026-12-23・監査 M-1）
     const askOnly = rejectedList.every(r => r.c === 'dnc' && r.why === 'ask'); // すぐ拒否にできる設定が外れていたとき（2026-12-15・再監査 M-b）
     const decided = rejectedList.every(r => r.c === 'dnc' && (r.why === 'ask' || r.why === 'decided'));
-    if (askOnly) toast('拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）');
+    if (chgNew) { toast('このお知らせには新しい変更がありました。内容を見なおしてから「確認しました」を押してください'); } // 最新のお知らせはサーバーが fix で返す（全部の読みなおしはしない・再監査 M-A）
+    else if (askOnly) toast('拒否は、区域係への拒否の申し出として知らせました（区域係が確かめてから決めます）');
     else if (decided) toast('この拒否の申し出は、取り消されたか、ほかの区域係が先に決めていました。最新の状態にもどしました'); // 監査3 L3
     else if (fixed && busyNos.length === 1 && busyNos[0]) toast(`区域${busyNos[0]}の留守宅カードは、先に受け取られていました。元の状態にもどしました`);
     else toast(fixed ? `${kinds.join('・')}は受け付けられませんでした。元の状態にもどしました`
@@ -3221,6 +3223,10 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.239', items: [ // 起動時のお知らせには出さない（区域係の画面の足し・2026-12-23 R A さん）
+    ['係', '区域係ではない人が注意（！）や拒否を付けたり、直したり、外したりしたとき、区域係の画面の「今日」に「注意・拒否の変更」として、だれが・どこの・どう変えたかを出すようにしました。内容を見て「確認しました」を押します。'],
+    ['！', '注意を外せるのは、今までどおり区域係と、その注意を書いた人です。外せない注意では「注意を外す」を出さないようにしました（前は押すと受け付けられませんでした）。']
+  ] },
   { v: '2026.13.238', items: [ // 起動時のお知らせには出さない（区域係の画面の数え方の直し・2026-12-23）
     ['係', '区域係：状況の「区域カードと留守宅カード」のグラフと内訳（「分析用に書き出す」の同じ数も）で、区域カード・留守宅カードを受け取っていない人の記録のうち、同じ家をくり返し訪ねたもの（再訪問など）を数えないようにしました。おすすめから訪ねた記録は今までどおり数えます。'],
   ] },
@@ -6214,6 +6220,47 @@ function dncAskHtml() {
       <div class="actions span">${gone || done ? `<button class="btn small" data-dnccl="${esc(r.id)}">閉じる</button>`
         : `<button class="btn small danger" data-dncok="${esc(r.id)}">拒否にする</button><button class="btn small" data-dncno="${esc(r.id)}">拒否にしない</button>`}</div></article>`;
   }).join('');
+}
+/* ---------- 注意・拒否の変更のお知らせ（2026-12-23 R A さん） ----------
+   ・区域係以外が注意（！）を付けた・直した・外したとき、拒否を付けた・外したときに、サーバーが requests に type:'chg' を作る（auto の chgLog_）
+     { by, what: 'cau'|'dnc', act: 'add'|'edit'|'del', houseId, unit, terrId, label, before, after, at, lastAt, status }
+   ・区域係の「今日」に［注意・拒否の変更］として、だれが・どこの・どう変えたかを出す。念のための確認なので、「確認しました」で閉じるだけ
+   ・拒否の申し出（すぐ拒否にできない人の拒否）は、今までどおり［拒否の申し出］に出る（ここには出ない） */
+const chgList = () => D().requests.filter(r => r.type === 'chg' && r.status === 'pending').sort((a, b) => ((a.lastAt || a.at) < (b.lastAt || b.at) ? 1 : -1));
+function chgWhat(r) {
+  const q = s => (s ? `「<span data-notr>${esc(s)}</span>」` : '<span>「（文なし）」</span>'); // 文なしは訳す（監査 M-7）
+  // 動きの言葉は span に分ける（スペイン語で、注意の文とまとめて訳せないため）
+  if (r.what === 'dnc') return r.act === 'del' ? '<span>拒否を外しました</span>' : '<span>拒否にしました</span>';
+  if (r.act === 'add') return `<span>注意を付けました</span>：${q(r.after)}`;
+  if (r.act === 'del') return `<span>注意を外しました</span>：${q(r.before)}`;
+  return `<span>注意を直しました</span>：${q(r.before)} → ${q(r.after)}`;
+}
+function chgHtml() {
+  const list = chgList();
+  if (!list.length) return '';
+  return `<p class="hint">区域係ではない人が、注意（！）や拒否を付けたり、直したり、外したりしたときのお知らせです。念のため内容を見て、「確認しました」を押してください。直したいときは「地図で見る」から直せます。</p>
+    ${list.length > 1 ? `<div class="actions"><button class="btn small" data-chgall="1">${list.length}件をすべて確認しました</button></div>` : ''}` + list.map(r => {
+    const h = houseById(r.houseId), t = terrById(h ? h.terrId : r.terrId);
+    const gone = !h || (r.unit && !(h.units || []).includes(r.unit));
+    const name = esc(gone ? (r.label || '家') : dncAskLabel(h, r.unit || ''));
+    return `<article class="ritem k-new chgitem"><div>
+        <p class="who">${esc(uname(r.by))}さん</p>
+        <p class="rt"><span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span> 区域${t ? esc(t.no) : '-'}　<span data-notr>${name}</span></p>
+        <p class="chgwhat"><b>${r.what === 'dnc' ? '<i class="pin st-dnc">拒</i>' : '<i class="pin st-cau">！</i>'}</b>${chgWhat(r)}</p>
+        <p class="muted">${fmtDate(r.lastAt || r.at)}</p>
+        ${gone ? '<p class="tag-warn">この家（部屋）は、すでにありません</p>' : ''}
+      </div>${gone ? '<span></span>' : `<button class="btn small" data-go="${esc(h.id)}" data-unit="${esc(r.unit || '')}">地図で見る</button>`}
+      <div class="actions span"><button class="btn small primary" data-chgok="${esc(r.id)}">確認しました</button></div></article>`;
+  }).join('');
+}
+/* 確認しました（1件・すべて）。ほかの区域係が先に閉じていても、そのまま閉じる（同じ結果なので二重にならない） */
+function chgSeen(ids) {
+  const at = new Date().toISOString(), set = new Set(ids);
+  const list = D().requests.filter(r => r.type === 'chg' && r.status === 'pending' && set.has(r.id));
+  if (!list.length) { renderAll(); return; }
+  commitIn([], list.length > 1 ? `${list.length}件を確認しました` : '確認しました', () => {
+    list.forEach(r => Object.assign(r, { status: 'closed', decidedAt: at, decidedBy: me().id, seen: true }));
+  });
 }
 function decideDncAsk(id, ok, close) {
   // ほかの区域係と同じ申し出を二重に決めないよう、決める前に最新にする（区域カードの申し込みと同じ decide・再監査 I-2）
@@ -14296,7 +14343,7 @@ function deleteTerrData(tid, withHouses) {
     // この区域の留守宅カードは終わりにし、申し込みは「どこでもよい」に変える
     const now = new Date().toISOString();
     D().awayCards.forEach(c => { if (c.terrId === tid && !c.endedAt) c.endedAt = now; });
-    D().requests.forEach(r => { if (r.terrId === tid) r.terrId = null; });
+    D().requests.forEach(r => { if (r.terrId === tid && r.type !== 'chg') r.terrId = null; }); // 変更のお知らせは区域係が書きかえない（監査 I-1）
     D().territories = D().territories.filter(x => x.id !== tid);
     if (curTerr === tid) curTerr = null;
     if (roundTerr === tid) roundTerr = null;
@@ -18626,7 +18673,7 @@ function renderAll(skipIndex) {
 /* 人を待たせているもの（区域カードの申し込み・家の削除の申請・自分で受け取られた区域の確認・スマホの登録の申し込み）の数。
    下のタブ「係の画面」の数字と、中の「今日」の数字は、どちらもこれにそろえる（改善案A8。期限の近い区域などは数に入れず、「今日の対応」の中だけに出す） */
 function waitCount() {
-  return D().requests.filter(r => r.status === 'pending' && (!r.type || r.type === 'delHouse' || r.type === 'dnc')).length + // dnc＝拒否の申し出（2026-12-15）
+  return D().requests.filter(r => r.status === 'pending' && (!r.type || r.type === 'delHouse' || r.type === 'dnc' || r.type === 'chg')).length + // dnc＝拒否の申し出（2026-12-15）・chg＝注意・拒否の変更のお知らせ（2026-12-23）
     D().territories.filter(t => t.holder && t.selfTakenAt && t.selfSeen === false).length +
     devPending().length;
 }
@@ -18964,6 +19011,8 @@ function bindStatic() {
     else if ((x = q('[data-dncok]'))) decideDncAsk(x.dataset.dncok, true); // 拒否の申し出（2026-12-15）
     else if ((x = q('[data-dncno]'))) decideDncAsk(x.dataset.dncno, false);
     else if ((x = q('[data-dnccl]'))) decideDncAsk(x.dataset.dnccl, false, true);
+    else if ((x = q('[data-chgok]'))) chgSeen([x.dataset.chgok]); // 注意・拒否の変更のお知らせ（2026-12-23）
+    else if ((x = q('[data-chgall]'))) chgSeen(chgList().map(r => r.id));
     else if ((x = q('[data-delno]'))) { const r = D().requests.find(y => y.id === x.dataset.delno); if (r && !houseById(r.houseId)) approveDel(r.id); else declineDel(x.dataset.delno); }
     else if ((x = q('[data-takemax]'))) {
       const st = D().settings;
