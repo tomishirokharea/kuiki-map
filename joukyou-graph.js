@@ -130,6 +130,32 @@
     const skipRef = typeof o.skipRefused === 'function' ? o.skipRefused : () => '';
     const skipById = new Map();
     const bumpSkip = (id, why) => { let x = skipById.get(id); if (!x) skipById.set(id, x = { auto: 0, adm: 0, pick: 0 }); if (x[why] !== undefined) x[why]++; };
+    /* 再訪問など、カードを受け取っていない人の記録は数えない（o.outRevisit のときだけ・2026-12-23）。
+       ほかの人の再訪問の家は区域係にも見えない（「だれかが再訪問している」だけ）ので、記録から見分ける：
+       サーバーが付ける oc（区域カードを持っていない人の記録）があり、おすすめ（reco…）でも留守宅カードでもない記録のうち、
+       ・同じ人が同じ家（部屋）を、前の日〜60日前のあいだにも訪ねている（くり返し訪ねている＝再訪問。はじめの1回は数える）
+       ・自分の再訪問の記録（o.myRevisit。app.js の hjSkip と同じ見分け）
+       同じ日の記録はくり返しにしない（留守→会えたの記録しなおし・同行した人の1日の回り方を、カードを持つ人と同じ結果にする・監査 M-1）。
+       60日より前の記録は見ない（次の巡回で、係や同行の人がまた訪ねたのを再訪問にしないため・監査 H-1）。数えない拒否は前の訪問にしない（監査 M-2） */
+    const outRev = !!o.outRevisit, myRev = typeof o.myRevisit === 'function' ? o.myRevisit : null, REV_WIN = 60 * DAY;
+    const isOutRev = (v, list, i, day) => {
+      if (isReco(v)) return false;
+      if (kindOf(v, curKey, day, list, i, '') === 'card') return false;
+      if (myRev && myRev(v)) return true;
+      const t = Date.parse(v.at);
+      if (!isFinite(t) || !v.by) return false; // 人が分からない記録は、くり返しを見分けない
+      for (let j = i + 1; j < list.length; j++) { // 新しい順なので、この記録より後ろが前の記録
+        const w = list[j];
+        if (!w) continue;
+        const tw = Date.parse(w.at);
+        if (isFinite(tw) && tw < t - REV_WIN) break; // 新しい順なので、ここより後ろはもっと古い
+        if (w.by !== v.by || !isFinite(tw) || tw >= t) continue;
+        if (ymd(tw) === day) continue; // 同じ日の記録
+        if (w.result === 'refused' && skipRef(w)) continue; // 数えない拒否（実際には訪ねていない）
+        return true;
+      }
+      return false;
+    };
     let curKey = '', curList = null;
     const desc = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
     // 日・カード・結果ごとの数に1を足す。o.terr のときだけ、区域ごとの内訳（tDay：日の番号 → 区域 → 9つの数）にも足す
@@ -170,6 +196,7 @@
         if (fl === 2) break;
         // 実際に訪ねていない拒否（自動・取り込み／区域係／係がえらんだ人）は数えない。外した数だけ、理由ごとに残す（2026-11-19）
         if (v.result === 'refused') { const why = skipRef(v); if (why) { bumpSkip(id, why); continue; } }
+        if (outRev && v.oc && isOutRev(v, list, i, dayStr[id])) continue; // 再訪問など、カードの外の記録（2026-12-23）
         if (id !== cur) { if (first) bump(cur, terr, first, res, firstIdx, hm); cur = id; res = v.result; first = v; firstIdx = i; hm = 0; }
         else { if ((rank[v.result] || 0) > (rank[res] || 0)) res = v.result; first = v; firstIdx = i; } // 新しい順なので、最後に見たものが、その日の最初の訪問
         if (spanTo && dayStr[id] <= spanTo) hm |= hourBit(v);
@@ -448,7 +475,7 @@
     const d = D(), vs = d.visits || [], cs = d.awayCards || [], sc = d.schedules || [];
     const cards = cs.map(x => [x.id, x.by, x.at, x.endedAt || '', x.expiresAt || '', x.dummy ? 1 : 0, keyHash(x.keys), (x.helpers || []).map(h => h.uid + '@' + h.until).join('/')].join(',')).join(';');
     return [vs.length, vs.length ? vs[vs.length - 1].id : '', (d.houses || []).length, terrSet().size, cards, sc.map(x => x.date + x.group + x.time).join(','), d.settings && d.settings.keepMonths, ymd(Date.now()),
-      noRef().join(','), (d.users || []).map(p => p.id + (p.role === 'admin' ? '!' : '')).join(',')].join('|');
+      noRef().join(','), (d.users || []).map(p => p.id + (p.role === 'admin' ? '!' : '')).join(','), myFolSig()].join('|');
   };
   const rangeOf = (period, today) => {
     if (period === 30) return { from: addDays(today, -29), to: today, unit: 'day' };
@@ -471,7 +498,16 @@
   const inputs = () => { const d = D(); return { index: typeof IDX !== 'undefined' && IDX instanceof Map && IDX.size ? IDX.values() : null, visits: d.visits || [], terrOfHouse: hid => { const h = houseById(hid); return h && h.terrId; }, eligible: terrSet(), cards: d.awayCards || [], schedules: d.schedules || [], now: Date.now(), keepMonths: d.settings && d.settings.keepMonths,
     // 巡回の始まり：おすすめの「回り残し」「留守宅」と同じ起点（app.js の roundBounds）。完了して誰も持っていない区域は、終わった巡回から続けて見る
     roundStart: tid => { try { if (typeof roundBounds !== 'function') return ''; const b = roundBounds(tid); return (b && (b.ext ? b.ext.start : b.start)) || ''; } catch (e) { return ''; } },
-    skipRefused: skipRefusedOf(d.users || [], noRef()) }; };
+    skipRefused: skipRefusedOf(d.users || [], noRef()),
+    // 再訪問など、区域カード・留守宅カードを受け取っていない人の記録は数えない（2026-12-23）。自分の再訪問の記録は、ふり返りと同じ hjSkip で見分ける
+    outRevisit: true, myRevisit: myRevFn() }; };
+  function myRevFn() {
+    if (typeof hjSkip !== 'function' || typeof hjAll !== 'function') return null;
+    const fs = D().follows || {}; let ho = {};
+    try { ho = hjAll() || {}; } catch (e) { ho = {}; }
+    return v => { try { return hjSkip(v, fs, ho); } catch (e) { return false; } };
+  }
+  const myFolSig = () => { const fs = D().follows || {}, my = me() && me().id; let n = 0, h = 0; Object.keys(fs).forEach(k => { const f = fs[k]; if (f && f.by === my) { n++; const x = k + (f.since || ''); for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; } }); return n + ':' + h; };
   function compute(force) {
     const d = D(), sig = dataSig(), a = st.agg;
     if (a && a.sig === sig && a.vref === d.visits && a.iref === curIdx()) return a; // 記録の入れ物（配列・索引）が置きかわったときも、作り直す
@@ -525,6 +561,7 @@
   const rSwatch = c => `<svg width="24" height="18" aria-hidden="true"><rect x="1" y="1" width="22" height="16" fill="#fff" stroke="${COL[c]}" stroke-width="1.5"/><rect x="1" y="5" width="22" height="6" fill="${RFILL[c]}" stroke="${COL[c]}" stroke-width="1"/><rect x="1" y="11" width="22" height="6" fill="${MFILL[c]}" stroke="${COL[c]}" stroke-width="1"/></svg>`;
   const LEGEND = () => `<div class="jg-leg" aria-label="凡例"><span>${swatch('area')}左：区域カード（青）</span><span>${swatch('card')}右：留守宅カード（橙の斜線）</span>
 <span>枠の高さ＝訪ねた軒数・塗った部分＝会えた軒数・棒の上の数字＝会えた割合</span>
+<span>区域カード・留守宅カードを受け取っていない人が、同じ家をくり返し訪ねた記録（再訪問など）は数えません</span>
 <span>${rSwatch('area')}${rSwatch('card')}塗った部分の上側（濃い色＋白い水玉）＝おすすめから訪ねて会えた軒数。下側（無地・斜線）＝おすすめ以外で会えた軒数</span>
 <span><svg width="22" height="16" aria-hidden="true"><rect x="1" y="1" width="20" height="14" fill="#FFE9A8" stroke="#C99A00"/></svg><b data-notr>${MK()}</b> 集まりのあった日</span>
 <span><svg width="22" height="16" aria-hidden="true"><rect x="2" y="2" width="18" height="12" fill="#fff" stroke="#17324D" stroke-dasharray="3 2"/></svg>途中（今日をふくむ）</span></div>`;
