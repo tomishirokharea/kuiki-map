@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.242';
+var APP_JS_VER = '2026.13.243';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3223,6 +3223,10 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.243', items: [ // 起動時のお知らせには出さない（2026.13.242 の印の大きさの直しと、おすすめの地図をそろえただけ・2026-12-23）
+    ['留', '留守宅カードの地図の黄色い点線の印を、ふつうの家の印と同じくらいの大きさにしました（重なると下の字や区域の番号が読めなかったため）。'],
+    ['★', 'おすすめの「地図で見る」の家も、同じ黄色い点線の印にしました。最後の記録が留守の家は「留」、ほかのまだの家（まだ一度も訪ねていない家など）は字のない点線の丸です。']
+  ] },
   { v: '2026.13.242', news: 1, items: [ // 起動時のお知らせは全員に出す（文面も R A さん・2026-12-23）
     ['留', '留守宅カードの地図が見やすくなりました。これから訪ねる家は、黄色い点線の「留」で出ます。'],
     ['集', '集合住宅は「集」で出ます。右上の数字は、訪ねる部屋の数です。'],
@@ -4696,7 +4700,7 @@ function houseIcon(h, ff, locked) {
     const cau = !locked && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
     const ak = aptKind(h);
     const nameTag = ''; // 名前は、renderHouses で別の札として出す（小さな点のときも出せるように）
-    const ap = rq ? 48 : 38;
+    const ap = rq ? 40 : 38;
     return L.divIcon({ className: '', html: `<div class="pin apt${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${rq ? ' rq' : ''}${lk}">集${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${doneMark(st)}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [ap, ap], iconAnchor: [ap / 2, ap / 2] });
   }
   // 再訪問の地図（自分の再訪問だけ）は、再訪問の一覧と同じく、区域の巡回に関係なく全部の記録で決める
@@ -4707,9 +4711,9 @@ function houseIcon(h, ff, locked) {
   const hk = dispKind(h);
   const cau = !locked && s !== 'dnc' && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
   const rq = ffCard && st === 'hl' && s !== 'dnc'; // 留守宅カードの地図で、これから訪ねる家：白い地に黄色の点線の「留」（2026-12-23 案B）
-  const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : rq ? 46 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
+  const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : rq ? 36 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
   const skp = s === 'dnc' && skipAt(k); // 訪問しない：灰色の「ー」（拒否と同じ大きさ）
-  return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${rq ? ' rq' : ''}${lk}">${skp ? 'ー' : rq ? '留' : PIN_CHAR[s]}${fo}${doneMark(st)}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
+  return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${rq ? ' rq' : ''}${lk}">${skp ? 'ー' : rq ? rqChar(k) : PIN_CHAR[s]}${fo}${doneMark(st)}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
 }
 /* ---------- 一緒に回る人（グループ） ----------
    区域の担当者が、今日の終わりまで仲間を加える。データは区域の helpers に入れる：
@@ -11498,6 +11502,8 @@ function cardBldCounts(c) {
   by.forEach(v => { if (v.hl) hl++; else if (v.dim) dim++; });
   return { hl, dim };
 }
+/* 「留」の字は、最後の記録が留守の家だけ（おすすめの回り残し＝まだ一度も訪ねていない家などは、字のない点線の丸。記録にない留守を出さない・2026.13.243） */
+const rqChar = k => { const v = sum(k).last; return v && v.result === 'away' ? '留' : ''; };
 /* 帯や案内に出す小さな「留」の印 */
 const RQ_MINI = '<i class="pin mini rq">留</i>'; // 読み上げでも「留の家を…」と読めるよう、字は隠さない
 const FOCUS_RANK = ['hl', 'hl fade', '', 'later', 'tried', 'prev', 'done', 'done fade', 'dim', 'dim sp', 'refuse']; // 'fade'＝薄く（試し済みの時間帯・ほかの人が記録した家）'dim sp'＝特別区域で回る家
