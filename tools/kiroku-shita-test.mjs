@@ -220,6 +220,42 @@ async function main() {
     ok(s.open && s.visits.filter(x => x === 'met').length === 2 && s.visits.length === 4 && await room() === r0, 'KS-9h 「「会えた」で記録する」→ 会えたを記録（ふつうに押したのと同じ。同じ部屋のまま）', { s, r: await room() });
     await pg.evaluate(() => { UI.fFollow = 'on'; applyUi(); closeSheet(); });
 
+    /* ---------- KS-9i〜l 監査の直し（同じ部屋に残るようになったため） ---------- */
+    await pg.waitForTimeout(1600);
+    await pg.evaluate(k => { const [hid, u] = k.split('|'); D().visits = D().visits.filter(v => K(v.houseId, v.unit) !== k); if (typeof buildIndex === 'function') buildIndex(); openAptSeq(hid, u); }, apt);
+    await press(pg, '[data-res="away"]', 60);
+    await press(pg, '[data-res="away"]', 60);
+    s = await state(pg, apt);
+    ok(s.open && s.visits.length === 1 && await room() === r0, 'KS-9i 記録した直後の二度押しは受けない（1件だけ）', s);
+    const tst = await pg.evaluate(() => { const t = document.getElementById('toast'); return { hidden: t.hidden, html: t.innerHTML.slice(0, 200) }; });
+    if (tst.hidden || !/tact/.test(tst.html)) console.log('toast', tst);
+    await pg.evaluate(() => document.querySelector('#toast button.tact').click()); await pg.waitForTimeout(400);
+    s = await state(pg, apt);
+    ok(s.open && s.visits.length === 0 && await room() === r0, 'KS-9j 「取り消す」→ 記録は消え、同じ部屋の画面にもどる', s);
+    await pg.evaluate(() => closeSheet());
+    // 背の高い建物（40部屋・10階）：記録したあと、今の階の部屋のボタンと「会えた」が両方見える
+    const tall = await pg.evaluate(() => {
+      const h = D().houses.find(x => x.units && x.units.length >= 3 && x.terrId && terrById(x.terrId) && !x.prov);
+      const us = []; for (let f = 1; f <= 10; f++) for (let r = 1; r <= 4; r++) us.push(String(f * 100 + r));
+      h.units = us; delete h.ul; delete h.uk; D().visits = D().visits.filter(v => v.houseId !== h.id); if (typeof buildIndex === 'function') buildIndex();
+      openAptSeq(h.id, '502'); return K(h.id, '502');
+    });
+    for (let i = 0; i < 2; i++) { await press(pg, '[data-res="met"]', 60); await pg.waitForTimeout(1600); }
+    const vis = await pg.evaluate(() => {
+      const S = document.getElementById('sheet'), sr = S.getBoundingClientRect(), inV = e => { if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1; };
+      return { cur: inV(S.querySelector('.uchip.cur')), next: inV(S.querySelector('[data-jump]:not(.cur)') && [...S.querySelectorAll('.uchip')].find(b => b.textContent.includes('503'))), met: inV(S.querySelector('[data-res="met"]')) };
+    });
+    ok(vis.cur && vis.next && vis.met, 'KS-9k 40部屋の建物：記録したあとも、今の階の部屋のボタン（503）と「会えた」が画面に入っている', vis);
+    // 全部の部屋に記録 → 「すべての部屋に緑のチェック」
+    const done = await pg.evaluate(k => {
+      const [hid] = k.split('|'), h = houseById(hid);
+      h.units.forEach((u, i) => D().visits.push({ id: 'ksall' + i, houseId: hid, unit: u, result: 'away', at: new Date().toISOString(), by: me().id }));
+      if (typeof buildIndex === 'function') buildIndex(); openAptSeq(hid, '502');
+      const m = document.querySelector('#sheet .okmsg'); return m ? m.textContent : '';
+    }, tall);
+    ok(/すべての部屋に緑のチェック/.test(done) && await pg.$('#sheet [data-res="met"]'), 'KS-9l 全部の部屋を記録 →「すべての部屋に緑のチェックがつきました」（部屋の入力もできる）', done);
+    await pg.evaluate(() => closeSheet());
+
     /* ---------- KS-10 ---------- */
     h = await setupHouse(pg, 4, false);
     await pg.evaluate(hid => {

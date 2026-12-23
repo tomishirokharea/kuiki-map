@@ -20,8 +20,8 @@
    KN-14 （監査の直し）質問のあとに画面を閉じても、次に開く画面が暗くならない・枠の外の受け付けが残らない（C-1）
    KN-15 （監査の直し）タッチ：ふつうに押したあとの click が下の地図に抜けない（C-2）。長押しのあと離したときの click で質問が消えたり「再訪問する」が勝手に押されたりしない（C-3・390／1280）
    KN-16 （監査の直し）二世帯住宅：押すと記録だけ・長押しで質問・「再訪問する」（H-1）
-   KN-17 （監査の直し）集合住宅：「留守」長押し →「再訪問する」→ メモを閉じると次の部屋にもどる（I-1）。暗い部分は inert（I-2）
-   KN-18 （再監査の直し）click だけの操作（読み上げなど）でも記録できる（I-A）。タッチで押した直後の「取り消す」が効く（I-B）。メモの × でも次の部屋にもどる（M-b）。最後の部屋の留守→再訪問のあとは「最後まで進みました」（M-a）
+   KN-17 （監査の直し）集合住宅：「留守」長押し →「再訪問する」→ メモを閉じると同じ部屋にもどる（I-1・2026-12-23 から同じ部屋）。暗い部分は inert（I-2）
+   KN-18 （再監査の直し）click だけの操作（読み上げなど）でも記録できる（I-A）。タッチで押した直後の「取り消す」が効く（I-B）。メモの × でも同じ部屋にもどる（M-b）。最後の部屋の留守→再訪問のあとも同じ部屋（2026-12-23）
    ===================================================================== */
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -456,7 +456,7 @@ async function main() {
       await pg.click('[data-fol="1"]'); await pg.waitForTimeout(500);
       await pg.click('#sheet [data-close]'); await pg.waitForTimeout(400);
       const r18 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { open: !S.hidden, room: (S.querySelector('.seqroom') || {}).textContent || '' }; });
-      ok(r18.open && /^\s*\S*/.test(r18.room) && r18.room.includes(a3.units[0]), 'KN-18c メモの × で閉じても、続けての入力（同じ部屋）にもどる', r18);
+      ok(r18.open && r18.room.includes(a3.units[0]), 'KN-18c メモの × で閉じても、続けての入力（同じ部屋）にもどる', r18);
       // 最後の部屋
       const lastU = a3.units[a3.units.length - 1];
       await pg.evaluate(({ hid, u }) => openAptSeq(hid, u), { hid: a3.hid, u: lastU });

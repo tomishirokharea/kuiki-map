@@ -145,7 +145,7 @@ const followAskHtml = (res, withRef, k) => {
     <button class="btn block" data-fol="0">今回は記録だけ</button>` : `<button class="btn primary block" data-fol="m">「${RESULT_LABEL[res]}」で記録する</button>`}${ref ? refuseBtnHtml() : ''}</div>`;
 };
 /* 「留守」の長押し → 再訪問する：留守を記録して、自分の再訪問のリストに入れ、メモの画面を開く（今までの「再訪問に入れる」と同じ道） */
-function awayFollow(hid, unit, keepOpen, back) { // back：メモの画面を閉じたあとに開く画面（集合住宅：次の部屋。監査 I-1）
+function awayFollow(hid, unit, keepOpen, back) { // back：メモの画面を閉じたあとに開く画面（集合住宅：同じ部屋。監査 I-1）
   if (needTerrConfirm((houseById(hid) || {}).terrId, [K(hid, unit)])) { recGuard(hid, unit, () => awayFollow(hid, unit, keepOpen, back)); return; }
   saveVisit(hid, unit, 'away', {}, keepOpen);
   addMyFollow(K(hid, unit), back);
@@ -3221,7 +3221,7 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.239', items: [ // 起動時のお知らせ：R A さんに確認中
+  { v: '2026.13.239', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-23）
     ['記', '集合住宅の記録の画面を、一戸建てとそろえました。「拒否」は、「会えた」を長押し（少し長めに押す）すると出る枠の中に移しました（二世帯住宅も同じです）。「会えた」「留守」を押しても次の部屋へは進まず、同じ部屋のまま緑のチェックが付きます。ほかの部屋へは、上の部屋番号を押して移ります。「← 前の部屋」「とばして次へ →」のボタンと、「押すと次の部屋へ」の字はなくしました。']
   ] },
   { v: '2026.13.238', items: [ // 起動時のお知らせには出さない（区域係の画面の数え方の直し・2026-12-23）
@@ -7850,7 +7850,11 @@ const UST_GLYPH = { met: '会', away: '留', refused: '拒', dnc: '拒', skip: '
 function seqShowRoom(S) {
   const room = S && S.querySelector('.seqroom'), nav = S && S.querySelector('.seqend');
   if (!room || !nav) return;
-  const sr = S.getBoundingClientRect(), top = room.getBoundingClientRect().top, bot = nav.getBoundingClientRect().bottom;
+  const sr = S.getBoundingClientRect(), bot = nav.getBoundingClientRect().bottom;
+  // 今の部屋の階（見出しと部屋のボタンの列）も入るなら、そこから見せる。前・次のボタンをなくしたので、となりの部屋をすぐ押せるように（2026-12-23・監査 M2）
+  const cur = S.querySelector('.uchip.cur'), strip = cur && cur.closest('.unitstrip'), lab = strip && strip.previousElementSibling && strip.previousElementSibling.classList.contains('ugrp') ? strip.previousElementSibling : strip;
+  const ft = lab ? lab.getBoundingClientRect().top : Infinity;
+  const top = ft < room.getBoundingClientRect().top && bot - ft <= sr.height - 28 ? ft : room.getBoundingClientRect().top;
   if (bot <= sr.bottom - 4 && top >= sr.top) return; // もう見えている
   // 見出しを上の端から少し下に。入りきらないときは、見出しを上の端に。
   // 文字を大きくしているとき（画面の zoom）は、見た目の長さと scrollTop の長さがちがうので、その比で直す
@@ -7888,7 +7892,10 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   };
   // 記録したあとも同じ部屋のまま（次の部屋へ自動で進まない。部屋の移動は上の部屋番号を押す・R A さん・2026-12-23）
   const stay = u => { const j = (houseById(hid) || h0).units.indexOf(u); go(j < 0 ? idx : j); };
-  const save = (result, extra) => { const i = idx, u = houseById(hid).units[i]; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true); stay(u); }); }; // ほかの人の区域の確認は記録のときだけ（2026.13.196）
+  // 記録した直後（1.5秒）の同じ部屋の「会えた」「留守」は、二度押しとして受けない（同じ部屋に残るようになったため・監査 M1）。
+  // 「取り消す」は、閉じたあと同じ部屋の画面を開き直す（監査 L5）
+  let lastRec = null;
+  const save = (result, extra) => { const i = idx, u = houseById(hid).units[i]; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true, () => setTimeout(() => openAptSeq(hid, u), 0)); lastRec = { u, at: Date.now() }; stay(u); }); }; // ほかの人の区域の確認は記録のときだけ（2026.13.196）
 
   const paint = () => {
     const h = houseById(hid); if (!h) { closeSheet(); return; }
@@ -7921,6 +7928,8 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     } else {
       const u = h.units[idx], k = K(hid, u), last = visitsOf(k)[0];
       const uk2 = dispUnitKind(h, u);
+      // 自動で次へ進まなくなったので、全部の部屋（自分の範囲）を回り終えたら、ここで知らせる（2026-12-23・監査 L1）
+      if (mine ? mn && mc === mn : need && cnt === need) b += `<div class="okmsg"><b>${mine ? 'あなたの範囲の' : 'すべての'}部屋に緑のチェックがつきました。</b></div>`;
       b += `<p class="seqroom"><b>${esc(uName(h, u))}</b>${/\d$/.test(uName(h, u)) ? '号室' : ''}${uk2 !== 'home' ? ` <span class="kindtag">${kindBadge(uk2, K(hid, u))}${kindName(uk2)}</span>` : ''} <span class="muted">（${idx + 1} / ${n}）</span></p>`;
       const pvNow = roundOnly && last && !visitedSince(k, since) && prevRes(k, statusOf(k));
       // 前回より前の記録も2回分まで出す（前の留守の日時が見えず「消えた」と思われた・こまったこと ag8jam・2026-12-19 R A さんの決め）
@@ -7929,9 +7938,9 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       b += `<p class="muted prevrec">${last ? `前回：<span>${fmtWhenV(last)}</span>　${RESULT_LABEL[last.result] || ''}${pvNow ? '<span class="pvtag">受け取る前</span>' : ''}${older}` : 'はじめて訪ねる部屋'}</p>`;
       if (window.fixLineHtml) b += window.fixLineHtml(k); // 今日つけた記録を直す（naoshi.js。不具合C：2026-11-04まで、この画面には出ていなかった）
       b += recentOtherHtml(k);
-      if (dncSkip(k)) b += skipNoteHtml('部屋', false).replace('ほかは訪ねられます。', '次の部屋へ進んでください。');
-      else if (!D().dnc[k] && langNo(k)) b += langNoteHtml('部屋', k).replace('</div>', '次の部屋へ進んでください。</div>');
-      else if (D().dnc[k]) b += `<div class="notice refnote"><b>拒否の部屋です。</b>訪問しないで、次の部屋へ進んでください。</div>`;
+      if (dncSkip(k)) b += skipNoteHtml('部屋', false).replace('ほかは訪ねられます。', '上の部屋番号を押して、ほかの部屋へ進んでください。');
+      else if (!D().dnc[k] && langNo(k)) b += langNoteHtml('部屋', k).replace('</div>', '上の部屋番号を押して、ほかの部屋へ進んでください。</div>');
+      else if (D().dnc[k]) b += `<div class="notice refnote"><b>拒否の部屋です。</b>訪問しないで、上の部屋番号を押して、ほかの部屋へ進んでください。</div>`;
       else b += dncAskNote(k) + seqStepsHtml(st, k); // 拒否の申し出（2026-12-15）
       // 「← 前の部屋」「とばして次へ →」は置かない。部屋の移動は上の部屋番号を押す（R A さん・2026-12-23）。seqend：今の部屋の入力の終わり（seqShowRoom の目印）
       b += `<div class="seqend"></div>
@@ -7946,6 +7955,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     $$('[data-jump]', S).forEach(x => x.onclick = () => go(Number(x.dataset.jump)));
     bindAskOutside(S, st, paint);
     bindResultPress(S, (r, long) => {
+      if (!long && lastRec && lastRec.u === h.units[idx] && Date.now() - lastRec.at < 1500) return; // 二度押し（監査 M1）
       if (r === 'refused') { st.step = 'dnc'; paint(); }
       else if (resultPress(st, k, r, long, save, !recIntOn())) paint();
     });
