@@ -7895,7 +7895,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   // 記録した直後（1.5秒）の同じ部屋の「会えた」「留守」は、二度押しとして受けない（同じ部屋に残るようになったため・監査 M1）。
   // 「取り消す」は、閉じたあと同じ部屋の画面を開き直す（監査 L5）
   let lastRec = null;
-  const save = (result, extra) => { const i = idx, u = houseById(hid).units[i]; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true, () => setTimeout(() => openAptSeq(hid, u), 0)); lastRec = { u, at: Date.now() }; stay(u); }); }; // ほかの人の区域の確認は記録のときだけ（2026.13.196）
+  const save = (result, extra) => { const i = idx, u = houseById(hid).units[i]; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true, () => setTimeout(() => openAptSeq(hid, u), 0)); lastRec = { u, r: result, at: Date.now() }; stay(u); }); }; // ほかの人の区域の確認は記録のときだけ（2026.13.196）
 
   const paint = () => {
     const h = houseById(hid); if (!h) { closeSheet(); return; }
@@ -7955,7 +7955,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     $$('[data-jump]', S).forEach(x => x.onclick = () => go(Number(x.dataset.jump)));
     bindAskOutside(S, st, paint);
     bindResultPress(S, (r, long) => {
-      if (!long && lastRec && lastRec.u === h.units[idx] && Date.now() - lastRec.at < 1500) return; // 二度押し（監査 M1）
+      if (!long && lastRec && lastRec.u === h.units[idx] && lastRec.r === r && Date.now() - lastRec.at < 1500) return; // 同じボタンの二度押し（監査 M1）。押しまちがえて別のボタンを押し直すのは受ける
       if (r === 'refused') { st.step = 'dnc'; paint(); }
       else if (resultPress(st, k, r, long, save, !recIntOn())) paint();
     });
