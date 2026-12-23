@@ -236,14 +236,14 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     const rq = [...document.querySelectorAll('.uchip.rqc')].map(b => (b.querySelector('.ust') || {}).textContent || '');
     const off = document.querySelectorAll('.uchip.st-off').length;
     const head = (document.querySelector('#sheet') || document.body).textContent;
-    const curRq = !!document.querySelector('.uchip.rqc.cur'); // はじめにえらばれる部屋は、これから訪ねる部屋（監査 M1）
+    const curRq = !document.querySelector('.uchip.cur') && !document.querySelector('#sheet [data-res]') && !!document.querySelector('#sheet .pickroom'); // はじめは、どの部屋もえらばれていない（部屋番号を押してから記録・2026.13.246）
     return { before, pins, rq, off, n, curRq, head: /これから訪ねる部屋 あと 2 室/.test(head) };
   }, info);
   ok(r.pins.length >= 1 && r.pins.every(([apt, w]) => apt ? w <= 36 : w <= 32), 'RC-12 印はもう少し小さく（30px・集合住宅34px）', r.pins);
   ok(r.before.rq === 0 && r.before.off === 0, 'RC-12 ふつうに開いた集合住宅の部屋は今までどおり', r.before);
   ok(JSON.stringify(r.rq) === JSON.stringify(['留', '留']) && r.off === r.n - 2, 'RC-12 おすすめの地図から開くと、訪ねる2部屋は点線の「留」、ほかはうすい灰色', r);
   ok(r.head, 'RC-12 見出しは「これから訪ねる部屋 あと 2 室」');
-  ok(r.curRq, 'RC-12 はじめにえらばれる部屋は、これから訪ねる部屋');
+  ok(r.curRq, 'RC-12 はじめは、どの部屋もえらばれていない（部屋番号を押してください）');
   ok(!errs.length, 'RC-12 画面のエラーなし', errs);
   await ctx.close();
 }

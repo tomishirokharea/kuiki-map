@@ -59,7 +59,7 @@ async function run(vp, tag) {
       D().awayCards.push(c);
     }
     focusCard = card && card !== 'nofocus' ? 'chi' : null;
-    openAptSeq(h.id);
+    openAptSeq(h.id, h.units[0]); // 部屋を決めて開く（決めずに開くと、どの部屋もえらばれない・2026.13.246）
     const ch = [...document.querySelectorAll('#sheet .uchip')].slice(0, 4);
     return { st: ch.map(c => (c.className.match(/st-(\w+)/) || [])[1]).join(','), done: ch.map(c => c.classList.contains('donec') ? 1 : 0).join(''),
       head: document.querySelector('#sheet').textContent.slice(0, 120),

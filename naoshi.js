@@ -15,7 +15,7 @@
    ・1つの建物に丸印は1つ。中は「部屋が2つ（3つ）の集合住宅」として記録する（部屋＝世帯）
    ・分かれ方：上下（2階・1階／3階・2階・1階）・左右（道から玄関を見て左・右）・前後（奥・表）
    ・地図の印：丸を分かれ方に合わせて分け、世帯ごとの状態で塗る。右上に世帯の数
-   ・記録の画面：建物と同じ並びで世帯を出し、1つ記録しても閉じずに次の世帯へ
+   ・記録の画面：建物と同じ並びで世帯を出す。世帯を押してから記録し、記録しても同じ世帯のまま（2026.13.246）
    ・くわしい表示の人なら、だれでも「二世帯住宅にする」を使える。1軒にもどすのは区域係
    ・世帯の名前は場所だけ（表札の名前・続柄は使わない）
 
@@ -131,6 +131,7 @@
     const ask0 = cur.by === me().id && cur.result === 'met' && action !== 'met' && typeof dncAskMine === 'function' ? dncAskMine(k) : null;
     const askT = ask0 ? Date.parse(ask0.at) : 0;
     const askNow = !!ask0 && Math.abs(Date.parse(cur.at) - askT) < 30 * 60000 && !D().visits.some(x => x.id !== cur.id && x.houseId === cur.houseId && (x.unit || '') === (cur.unit || '') && x.result === 'met' && x.by === me().id && Math.abs(Date.parse(x.at) - askT) < 30 * 60000);
+    // 記録を取り消しても、再訪問のリストはそのまま残す（外すのは、再訪問のタブの「リストから外す」だけ・R A さんの決め・2026-12-24）
     const msg = (nv ? `「${RESULT_LABEL[action]}」に直しました` : (dropDnc ? '記録を取り消し、拒否の印も外しました' : '記録を取り消しました')) + (askNow ? '（拒否の申し出も取り消しました）' : '');
     const fn = () => {
       D().visits = D().visits.filter(x => x.id !== cur.id);
@@ -161,16 +162,17 @@
   function openFixVisit(v, back, done) { // done：直したあと（なければ back）
     if (!canFixVisit(v)) { toast(denyMsg(v)); return; }
     const mine = v.by === me().id;
+    const today = isToday(v.at) || !!hjBand(v) || !isAdmin(); // 前の日の記録を区域係が開いたときだけ、取り消しだけにする（結果を変えると、記録した人が区域係に変わるため）
     setSheet(headHtml(null, '記録を直す', `${isToday(v.at) ? '今日 ' + hhmmV(v) : hjBand(v) ? fmtWhenV(v) : fmtDate(v.at) + ' ' + hhmm(v.at)}　${RESULT_LABEL[v.result]}`) + `
       <p>${placeOf(v)}</p>
       ${mine ? '' : '<p class="hint-must">グループの記録です（だれの記録かは出ません）</p>'}
       <div class="fixacts">
-        ${v.result === 'away' ? '<button class="btn primary block" data-fx="met">「会えた」に変える</button>' : ''}
-        ${v.result === 'met' ? '<button class="btn primary block" data-fx="away">「留守」に変える</button>' : ''}
+        ${v.result === 'away' && today ? '<button class="btn primary block" data-fx="met">「会えた」に変える</button>' : ''}
+        ${v.result === 'met' && today ? '<button class="btn primary block" data-fx="away">「留守」に変える</button>' : ''}
         <button class="btn danger block" data-fx="cancel">${v.result === 'refused' ? '拒否の記録を取り消す' : 'この記録を取り消す'}</button>
         <button class="btn block" id="fxBack">もどる</button>
       </div>
-      <p class="hint-must">記録した時刻は、元のまま残ります。直せるのは、その日のうちです。</p>`);
+      <p class="hint-must">${today ? '記録した時刻は、元のまま残ります。直せるのは、その日のうちです。' : '前の日の記録です。取り消しだけできます。'}</p>`);
     $$('[data-fx]', $('#sheet')).forEach(b => b.onclick = async () => {
       const a = b.dataset.fx;
       if (a === 'cancel' && !await ask(`${isToday(v.at) ? hhmmV(v) : fmtWhenV(v)}の「${RESULT_LABEL[v.result]}」の記録を取り消します。よろしいですか？`)) return;
@@ -368,7 +370,10 @@
 
   function fixLineHtml(k) {
     const v = visitsOf(k).find(x => isToday(x.at) && canFixVisit(x));
-    if (!v) return '';
+    if (!v) { // 区域係：前の日の記録（いちばん新しいもの）も、ここから取り消せる。集合住宅の部屋には、前の日の記録を消す入口がなかった（こまったこと yuog37・2026-12-24）。名前は出さない
+      const o = isAdmin() ? visitsOf(k)[0] : null;
+      return o ? `<div class="fixline"><span><b>最後の記録</b>：${fmtWhenV(o)}　${RESULT_LABEL[o.result] || ''}<small class="fxlater">区域係は、前の日の記録も取り消せます。</small></span><button type="button" class="btn small" data-fxline="${esc(o.id)}">直す</button></div>` : '';
+    }
     // 地図の印（pinState）と、ここに出す記録が食い違うときは、わけを書く（こまったこと yakq2v・9e0blc・2026.13.150）。名前は出さない
     const last = visitsOf(k)[0];
     let note = '';
@@ -519,11 +524,11 @@
     const since = unitDoneSince(h0);
     const isRef = u => !!dncAt(K(hid, u));
     const doneNow = u => !isRef(u) && visitedSince(K(hid, u), since);
-    const firstTodo = () => { const h = houseById(hid); if (!h) return null; const cf = typeof cardRoomFn === 'function' ? cardRoomFn(h) : null; // 留守宅カード・おすすめの地図からは、これから訪ねる世帯を先に（監査 M1）
-      return (cf && h.units.find(u => cf(K(hid, u)) === 'hl')) || h.units.find(u => !doneNow(u) && !isRef(u)) || null; };
-    const st = { unit: selUnit || firstTodo(), step: 'result', age: null, interest: null, override: false };
+    // 世帯を自分でえらぶまで、どちらもえらばない（集合住宅の部屋と同じ。えらばれていた世帯にそのまま記録して、別の世帯の記録・再訪問になるのを防ぐ・こまったこと yuog37・2026-12-24）
+    const st = { unit: selUnit || null, step: 'result', age: null, interest: null, override: false };
+    let lastRec = null; // 記録した直後（1.5秒）の同じ世帯の同じボタンは、二度押しとして受けない（同じ世帯に残るようになったため。集合住宅と同じ）
     const pick = u => { Object.assign(st, { unit: u, step: 'result', age: null, interest: null, override: false }); paint(); };
-    const save = (result, extra) => { const u = st.unit; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true); pick(firstTodo()); }); }; // ほかの人の区域の確認は記録のときだけ（app.js・2026.13.196）
+    const save = (result, extra) => { const u = st.unit; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true); lastRec = { u, r: result, at: Date.now() }; pick(u); }); }; // 記録したあとも同じ世帯のまま（集合住宅と同じ・次の世帯へ自動で進まない・2026-12-24） // ほかの人の区域の確認は記録のときだけ（app.js・2026.13.196）
 
     const paint = () => {
       const h = houseById(hid); if (!isDuplex(h)) { closeSheet(); return; }
@@ -541,10 +546,12 @@
       b += `<div class="dupx ${cols}">${h.units.map(cell).join('')}</div>`;
       if (!st.unit) {
         const all = h.units.every(u => doneNow(u) || isRef(u));
+        if (window.chuiNotice) b += window.chuiNotice(h, '', { all: true }); // 注意（！）は、世帯をえらぶ前から見せる（建物と両方の世帯）
         b += `<div class="okmsg"><b>${all ? 'すべての世帯を訪ねました。' : '世帯を押すと、その世帯を記録できます。'}</b></div>
           <button class="btn primary block" data-close>閉じる</button>`;
       } else {
         const u = st.unit, k = K(hid, u), last = visitsOf(k)[0]; // ほかの人の再訪問では止めない（再訪問は本人だけのリスト・2026-11-17）
+        if (!cf && h.units.some(x => !isRef(x)) && h.units.every(x => doneNow(x) || isRef(x))) b += '<div class="okmsg"><b>すべての世帯を訪ねました。</b></div>'; // 同じ世帯に残るので、ここで知らせる
         b += `<p class="seqroom"><b>${esc(sideName(u))}</b></p>`;
         b += `<p class="muted">${last ? `前回：${fmtWhenV(last)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる世帯'}</p>`;
         b += fixLineHtml(k);
@@ -570,6 +577,7 @@
       $$('[data-du]', S).forEach(x => x.onclick = () => pick(x.dataset.du));
       bindAskOutside(S, st, paint); // 長押しの質問：ほかは暗く・枠の外でもどる（2026.13.200）
       bindResultPress(S, (r, long) => { // ふつうに押す＝記録だけ・長押し＝また訪ねるか
+        if (!long && lastRec && lastRec.u === st.unit && lastRec.r === r && Date.now() - lastRec.at < 1500) return; // 同じボタンの二度押し
         if (r === 'refused') { st.step = 'dnc'; paint(); }
         else if (resultPress(st, k, r, long, save, !recIntOn())) paint(); // 拒否は「会えた」の長押しの枠に（一戸建て・集合住宅と同じ・2026-12-23）
       });
@@ -584,12 +592,12 @@
         const r = st.ask || 'met';
         if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; paint(); if (metNext(st, k, save)) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ
         if (x.dataset.fol !== '1') save(r, {});
-        else if (r === 'away') { const u = st.unit; awayFollow(hid, u, true, () => openDuplex(hid, firstTodo())); } // 留守を記録して再訪問に。メモを閉じると次の世帯にもどる
+        else if (r === 'away') { const u = st.unit; awayFollow(hid, u, true, () => openDuplex(hid, u)); } // 留守を記録して再訪問に。メモを閉じると同じ世帯にもどる（2026-12-24）
         else { st.step = 'memo'; paint(); }
       });
       $$('[data-memosave]', S).forEach(x => x.onclick = () => {
         const u = st.unit, text = $('#stepMemo').value, nx = readNext('stepNext');
-        recGuard(hid, u, () => { saveFollowVisit(hid, u, text, true, nx); pick(firstTodo()); }); // ほかの人の区域の確認（2026.13.196）
+        recGuard(hid, u, () => { saveFollowVisit(hid, u, text, true, nx); pick(u); }); // ほかの人の区域の確認（2026.13.196）
       });
       $$('[data-refok]', S).forEach(x => x.onclick = () => save('refused', { age: st.age, dnc: true }));
       $$('[data-back]', S).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });
