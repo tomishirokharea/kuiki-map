@@ -17,6 +17,8 @@
 .peekbar{position:absolute;left:10px;right:10px;bottom:22px;z-index:650;background:var(--paper);border:3px solid #E8590C;border-radius:var(--r);padding:10px 12px;box-shadow:0 4px 12px #0004}
 .peekbar .pk-t{margin:0;font-size:17px;line-height:1.4}
 .peekbar .pk-s{margin:2px 0 0;font-size:15px;color:var(--ink2);line-height:1.4}
+.peekbar .pk-s .pin.mini.rq{vertical-align:-6px;margin-right:2px}
+.peekbar .pk-m{margin:2px 0 0;font-size:14px;color:var(--ink2);line-height:1.4}
 .peekbar .pk-row{display:flex;gap:8px;margin-top:8px}
 .peekbar .pk-row .btn{flex:1 1 0;min-height:52px}
 body.peeking #cardBar{display:none!important}
@@ -78,13 +80,23 @@ body.peeking #cardBar{display:none!important}
     lay.clearLayers();
     const poly = okPoly(t.polygon) ? t.polygon : null;
     const hs = isSpecial(t) ? housesOf(t.id) : [];
-    const pts = o.pts && o.pts.length ? o.pts : hs.map(h => [h.lat, h.lng]);
-    if (poly && !(isSpecial(t) && spIds(t))) L.polygon(poly, { color: '#E8590C', weight: 6, fillColor: '#E8590C', fillOpacity: 0.12, interactive: false }).addTo(lay);
-    pts.forEach(p => L.marker(p, { icon: L.divIcon({ className: '', html: '<div class="pk-pt"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }), interactive: false, keyboard: false, zIndexOffset: 1500 }).addTo(lay));
+    // 留守宅カード（o.keys）：オレンジの点を重ねず、受け取ったあとと同じ描き方（まだの家は白い地に黄色の点線の「留」）で家の印を出す（2026-12-23 案B）
+    const card = !!(o.keys && o.keys.length && typeof setPeekCard === 'function');
+    if (card) setPeekCard(t.id, o.keys);
+    const kpts = card ? o.keys.map(k => houseById(parseKey(k)[0])).filter(h => h && h.lat != null && h.lng != null).map(h => [h.lat, h.lng]) : [];
+    const pts = card ? kpts : o.pts && o.pts.length ? o.pts : hs.map(h => [h.lat, h.lng]);
+    if (poly && !(isSpecial(t) && spIds(t))) L.polygon(poly, { color: '#E8590C', weight: 6, fillColor: '#E8590C', fillOpacity: card ? 0 : 0.12, fill: !card, interactive: false }).addTo(lay); // 留守宅カードは線だけ（印が見やすいように）
+    if (!card) pts.forEach(p => L.marker(p, { icon: L.divIcon({ className: '', html: '<div class="pk-pt"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }), interactive: false, keyboard: false, zIndexOffset: 1500 }).addTo(lay));
     const n = terrStats(t, 0).n, dist = myPos && poly ? distM(myPos, center(poly)) : null;
+    let subHtml = esc(o.sub || `${n}軒・部屋`), more = '';
+    if (card) { // 軒数は、地図に出る「留」の数（建物ごと）と同じにする
+      const bc = cardBldCounts(peekCard);
+      subHtml = bc.hl ? `${RQ_MINI}<span>の家を訪ねてください（${bc.hl}軒）</span>` : !kpts.length ? `このカードの家は、地図に場所がありません（${o.keys.length}軒・部屋）` : '今の時間に訪ねる家はありません';
+      if (bc.dim) more = `<p class="pk-m">ほか${bc.dim}軒は、最近や同じ時間に訪ねたので、薄くしています</p>`;
+    }
     const b = bar();
     b.innerHTML = `<p class="pk-t"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span> <b>${esc(o.title || t.name || '区域' + t.no)}</b></p>
-      <p class="pk-s">${esc(o.sub || `${n}軒・部屋`)}${dist != null ? `　ここから約${fmtDist(dist)}` : ''}</p>
+      <p class="pk-s">${subHtml}${dist != null ? (card ? `<span>　ここから約${fmtDist(dist)}</span>` : `　ここから約${fmtDist(dist)}`) : ''}</p>${more}
       <div class="pk-row">${o.take ? `<button type="button" class="btn primary" data-pk="take">${esc(o.takeLabel || '受け取る')}</button>` : ''}<button type="button" class="btn" data-pk="back">一覧にもどる</button></div>`;
     b.hidden = false;
     document.body.classList.add('peeking');
@@ -93,10 +105,12 @@ body.peeking #cardBar{display:none!important}
     setTimeout(() => {
       map.invalidateSize();
       if (bb && bb.isValid()) map.fitBounds(bb, { paddingTopLeft: [20, 70], paddingBottomRight: [20, (b.offsetHeight || 140) + 30], maxZoom: 17, animate: false });
+      if (card && PK && typeof renderHouses === 'function') renderHouses(); // カードの描き方で家の印を出し直す（地図が動かなかったときも）
     }, 80);
   }
   function end() {
     if (lay) lay.clearLayers();
+    if (typeof setPeekCard === 'function') setPeekCard(null);
     const b = $('#peekBar'); if (b) b.hidden = true;
     document.body.classList.remove('peeking');
     PK = null;

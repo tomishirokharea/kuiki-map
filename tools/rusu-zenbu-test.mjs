@@ -84,7 +84,7 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   ok(/まだ会えていない家/.test(head) && !/平日|土日/.test(head), `${tag}：カードの見出しは「まだ会えていない家」（時間帯を出さない）`, head);
   // 地図の帯
   const bar = await pg.evaluate(() => { const c = activeCards()[0]; openAwayCard(c.id); barHidden = false; renderCardBar(); /* 案内は「?」で出す（2026.13.212） */ const el = document.querySelector('#cardBar'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : '(帯なし)'; });
-  ok(simple || (!/に訪ねてください/.test(bar) && /まだの家/.test(bar)), `${tag}：地図の帯に「○○に訪ねてください」を出さない（今まだの家・訪ねた家は出す）`, bar);
+  ok(simple || (!/に訪ねてください/.test(bar) && /これから訪ねる家 \d+軒/.test(bar)), `${tag}：地図の帯に「○○に訪ねてください」を出さない（これから訪ねる家・訪ねた家は出す。2026.13.242 から「今まだの家」は「これから訪ねる家 ○軒」）`, bar);
   // 地図の表示：今の時間帯で決まる（カードの時間帯ではない）
   const st = await pg.evaluate(() => { const c = activeCards()[0]; const r = cardStates(c); return { hl: r.hl, tried: r.tried, total: c.keys.length, cur: r.cur }; });
   ok(st.hl + st.tried <= st.total && st.hl >= 0, `${tag}：地図の家は今の時間帯（${st.cur}）でまだの家 ${st.hl}・試し済み ${st.tried}`, st);
