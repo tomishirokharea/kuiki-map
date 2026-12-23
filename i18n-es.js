@@ -3701,4 +3701,6 @@ window.KUIKI_I18N.es = {
 "。念のため内容を見て、「確認しました」を押します": ". Revise el contenido y toque «Revisado»",
 "閉じる ▲": "Cerrar ▲",
 "確かめる ▼": "Revisar ▼",
+"「（文なし）」": "(sin texto)",
+"このお知らせには新しい変更がありました。内容を見なおしてから「確認しました」を押してください": "Hubo un cambio nuevo en este aviso. Revise el contenido otra vez y toque «Revisado».",
 };
