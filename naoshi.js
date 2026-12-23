@@ -501,7 +501,7 @@
     if (!isDuplex(h)) return _houseIcon.apply(this, arguments);
     // 留守宅カードの地図で、これから訪ねる部屋がある二世帯住宅は、ほかの家と同じ白い地に黄色の点線の「留」（帯の軒数と数をそろえる・2026.13.242）
     if (!locked && ff && typeof ffCard !== 'undefined' && ffCard && h.units.some(u => ff(K(h.id, u)) === 'hl'))
-      return L.divIcon({ className: '', html: `<div class="pin rq" title="二世帯住宅（${LAY_NAME[h.mu]}）">${h.units.some(u => ff(K(h.id, u)) === 'hl' && rqChar(K(h.id, u))) ? '留' : ''}</div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+      return L.divIcon({ className: '', html: `<div class="pin rq" title="二世帯住宅（${LAY_NAME[h.mu]}）">${h.units.some(u => ff(K(h.id, u)) === 'hl' && rqChar(K(h.id, u))) ? '留' : ''}${typeof roundNums !== 'undefined' && roundNums && roundNums.has(h.id) ? `<s>${roundNums.get(h.id)}</s>` : ''}</div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
     const since = periodStart(h);
     const sts = h.units.map(u => unitState(h, u, ff, since, locked));
     const allDim = !locked && ff && sts.every(x => x === 'faint');

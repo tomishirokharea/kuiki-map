@@ -211,11 +211,13 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     KGReco.openKF({ keys: [K(hs[2], ''), K(fresh.id, '')] });
     await new Promise(r => setTimeout(r, 700));
     const kf = [...document.querySelectorAll('#map .leaflet-marker-pane .pin.rq')].map(p => (p.firstChild && p.firstChild.nodeType === 3 ? p.firstChild.textContent : ''));
+    document.querySelector('#legendBtn').click(); await new Promise(r => setTimeout(r, 300)); // 下の案内は「?」で出す
     const bar = (document.querySelector('#cardBar') || {}).textContent || '';
     return { sz, kf: kf.sort(), bar };
   }, info);
   ok(r.sz.length === 7 && r.sz.every(([apt, w]) => apt ? w <= 42 : w <= 38), 'RC-11 印はふつうの家と同じくらい（36px・集合住宅40px）', r.sz);
   ok(JSON.stringify(r.kf) === JSON.stringify(['', '留']), 'RC-11 おすすめの地図も同じ印：最後が留守の家は「留」、まだ訪ねていない家は字なし', r.kf);
+  ok(/留守だった家 1/.test(r.bar) && /まだの家 1/.test(r.bar), 'RC-11 おすすめの帯も地図と同じ2つの印（留守だった家・まだの家）', r.bar);
   ok(!errs.length, 'RC-11 画面のエラーなし', errs);
   await ctx.close();
 }
