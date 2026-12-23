@@ -551,7 +551,7 @@
           <button class="btn primary block" data-close>閉じる</button>`;
       } else {
         const u = st.unit, k = K(hid, u), last = visitsOf(k)[0]; // ほかの人の再訪問では止めない（再訪問は本人だけのリスト・2026-11-17）
-        if (h.units.every(x => doneNow(x) || isRef(x))) b += '<div class="okmsg"><b>すべての世帯を訪ねました。</b></div>'; // 同じ世帯に残るので、ここで知らせる
+        if (!cf && h.units.some(x => !isRef(x)) && h.units.every(x => doneNow(x) || isRef(x))) b += '<div class="okmsg"><b>すべての世帯を訪ねました。</b></div>'; // 同じ世帯に残るので、ここで知らせる
         b += `<p class="seqroom"><b>${esc(sideName(u))}</b></p>`;
         b += `<p class="muted">${last ? `前回：${fmtWhenV(last)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる世帯'}</p>`;
         b += fixLineHtml(k);
