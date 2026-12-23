@@ -1346,10 +1346,9 @@ button.ktag{cursor:pointer}
         // 受け取る前に、地図でこのカードの家を見る（nozoku.js。2026.13.156）。「一覧にもどる」で、同じ一覧（集まり・時間帯・並べ方・もっと見る・位置）にもどる
         $$('[data-apeek]', S).forEach(b => b.onclick = () => {
           const x = list[Number(b.dataset.apeek)]; if (!x || !window.nozoku) return;
-          const U0 = reqUse, slot0 = awayGroupSlot, y0 = S.scrollTop, seen = new Set();
-          const pts = x.keys.map(k => houseById(parseKey(k)[0])).filter(h => h && h.lat != null && h.lng != null && !seen.has(h.id) && seen.add(h.id)).map(h => [h.lat, h.lng]);
-          window.nozoku.peek(x.t.id, { pts, title: '留守宅カード',
-            sub: `会えていない家 ${x.keys.length}軒${pts.length ? '（オレンジの点）' : ''}`, // 家の場所がわからないときは、点のことを書かない（監査 L4）。カードには区域の留守宅が全部入る（2026.13.190）
+          const U0 = reqUse, slot0 = awayGroupSlot, y0 = S.scrollTop;
+          // 受け取ったあとと同じ描き方で見せる（まだの家は白い地に黄色の点線の「留」・軒数は地図の「留」の数。nozoku.js・2026-12-23）
+          window.nozoku.peek(x.t.id, { keys: x.keys, title: '留守宅カード',
             back: () => { reqUse = U0; awayGroupSlot = slot0; window.openAwayPick(G, true); sheetTo(y0); },
             take: full ? null : () => { reqUse = U0; awayGroupSlot = slot0; return takeAwayCard(x.t.id, x.slot, G); } }); // 受け取ったかを返す（やめたら地図の帯にもどす・nozoku.js） // 持てる枚数に届いているときは「受け取る」を出さない
         });

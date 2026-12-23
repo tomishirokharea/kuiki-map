@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.241';
+var APP_JS_VER = '2026.13.242';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3223,6 +3223,11 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.242', news: 1, items: [ // 起動時のお知らせは全員に出す（文面も R A さん・2026-12-23）
+    ['留', '留守宅カードの地図が見やすくなりました。これから訪ねる家は、黄色い点線の「留」で出ます。'],
+    ['集', '集合住宅は「集」で出ます。右上の数字は、訪ねる部屋の数です。'],
+    ['✓', '訪ねた家は薄くなり、緑のチェックが付きます。']
+  ] },
   { v: '2026.13.241', items: [ // 起動時のお知らせには出さない（建物の編集の中の小さな直し・2026-12-23）
     ['集', '建物の編集で部屋を押したときのボタン「種別・記録」を「種別・印」にしました。押すと、この部屋の印・種別・部屋の名前を直す画面がすぐ出ます（訪問の結果のボタンやこれまでの記録は出しません。ふだんの記録の画面は今までどおりです）。'],
   ] },
@@ -4684,13 +4689,15 @@ function houseIcon(h, ff, locked) {
       const ks = targets(h).map(u => K(h.id, u)).filter(k => !dncAt(k));
       if (ks.length && ks.every(k => pinState(k, since) !== 'plain')) st = 'done';
     }
-    const left = aptTodo(h, since);
+    const rq = ffCard && st === 'hl'; // 留守宅カードの地図で、まだの部屋がある建物（白い地に黄色の点線・数字はカードのまだの部屋）
+    const left = ffCard && ff && !locked ? targets(h).filter(u => ff(K(h.id, u)) === 'hl').length : aptTodo(h, since);
     const rj = targets(h).some(u => { const k = K(h.id, u); return D().dnc[k] && !dncSkip(k); }) ? '<b class="rj">拒</b>' : '';
     const sk = targets(h).some(u => skipAt(K(h.id, u))) ? '<b class="sk" title="訪問しない">ー</b>' : ''; // 訪問しない部屋（灰色の「ー」）
     const cau = !locked && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
     const ak = aptKind(h);
     const nameTag = ''; // 名前は、renderHouses で別の札として出す（小さな点のときも出せるように）
-    return L.divIcon({ className: '', html: `<div class="pin apt${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}">集${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${doneMark(st)}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+    const ap = rq ? 48 : 38;
+    return L.divIcon({ className: '', html: `<div class="pin apt${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${rq ? ' rq' : ''}${lk}">集${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${doneMark(st)}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [ap, ap], iconAnchor: [ap / 2, ap / 2] });
   }
   // 再訪問の地図（自分の再訪問だけ）は、再訪問の一覧と同じく、区域の巡回に関係なく全部の記録で決める
   // （一度でも会えた→会・会えていない→留・記録なし→白。2026.13.177・こまったこと pn2o9o）
@@ -4699,9 +4706,10 @@ function houseIcon(h, ff, locked) {
   const st = locked ? null : ff ? ff(k) : (s === 'met' || s === 'away') ? (otherDone(h, k, since) ? 'prev' : 'done') : (s === 'plain' && recentMet(k) ? 'prev' : null);
   const hk = dispKind(h);
   const cau = !locked && s !== 'dnc' && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
-  const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
+  const rq = ffCard && st === 'hl' && s !== 'dnc'; // 留守宅カードの地図で、これから訪ねる家：白い地に黄色の点線の「留」（2026-12-23 案B）
+  const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : rq ? 46 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
   const skp = s === 'dnc' && skipAt(k); // 訪問しない：灰色の「ー」（拒否と同じ大きさ）
-  return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}">${skp ? 'ー' : PIN_CHAR[s]}${fo}${doneMark(st)}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
+  return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${rq ? ' rq' : ''}${lk}">${skp ? 'ー' : rq ? '留' : PIN_CHAR[s]}${fo}${doneMark(st)}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
 }
 /* ---------- 一緒に回る人（グループ） ----------
    区域の担当者が、今日の終わりまで仲間を加える。データは区域の helpers に入れる：
@@ -4840,6 +4848,7 @@ function openTerrIds() {
   D().territories.forEach(t => { if (!t.holder && isFree(t)) s.add(t.id); }); // 「自由に受け取ってよい」区域も、地図でえらべる
   const c = focusCard ? activeCards().find(x => x.id === focusCard) : null;
   if (c) s.add(c.terrId);
+  if (peekCard) s.add(peekCard.terrId); // 受け取る前に見ている留守宅カードの区域も、家を薄い鍵の印にしない（監査 H1）
   return s;
 }
 /* 「地図で見る」で目印を付けた家（その家だけは、ほかの区域でもタップできる） */
@@ -4958,6 +4967,7 @@ function onTerrTap(t, e, keep) {
   // 家を足しているときは、区域の中をタップしたら家を足す（念のため。setMode で線を描き直すので、ふつうはここに来ない。
   // 前は、ふだんの画面で描いた区域の線がタップを受け取り、区域のえらび直しになって家が足せなかった・2026-11-18）
   if (mode === 'add') { if (e && e.latlng) addAt(e.latlng, false); return; }
+  if (peekCard) return; // 受け取る前に留守宅カードを見ている間は、区域をえらび直さない（持っているカードの表示を外さないように・再監査）
   const cur = selTerrId();
   // まだだれも持っていない区域は、もう一度押しても外さず、くわしい情報の画面をまた出す（閉じたあとに押し直す人のため）
   if (t.id === cur && !isAdmin() && !myTerr(t) && !t.holder && window.openTerrPick && window.openTerrPick(t.id)) return;
@@ -4979,7 +4989,7 @@ let mapLock = null, mapLockKind = null;
 function setMapLock(ids, kind) { mapLock = ids && ids.length ? new Set(ids) : null; mapLockKind = mapLock ? kind : null; }
 /* 入った区域だけの決まりが、今も効いているか（もう効かないときは外す） */
 function lockLive() {
-  if (!mapLock) return false;
+  if (!mapLock || peekCard) return false; // 受け取る前に見ている間は、入った区域の決まりを外さずに休ませる
   const sel = selTerrId(), t = sel ? terrById(sel) : null;
   const live = !!t && mapLock.has(sel) && (mapLockKind === 'kf' ? !!kfOnTerrs() : mapLockKind === 'card' ? !!focusCard : myTerr(t));
   if (!live) setMapLock(null);
@@ -4990,6 +5000,7 @@ function lockLive() {
 let terrTaps = [], longPressAt = 0;
 function terrTapAt(e) {
   if (Date.now() - longPressAt < 800) return false; // 長押し（道順）のあとに来るタップ
+  if (peekCard) return true; // 受け取る前に留守宅カードを見ている間は、区域をえらび直さない（onTerrTap と同じ）
   for (let i = terrTaps.length - 1; i >= 0; i--) {
     const t = terrTaps[i];
     if (t && okPoly(t.polygon) && inPoly(e.latlng.lat, e.latlng.lng, t.polygon)) {
@@ -5079,6 +5090,7 @@ function inSelTerr(h, sel, more) {
 }
 /* 今えらんでいる区域（選んでいないときは null） */
 function selTerrId() {
+  if (peekCard) return peekCard.terrId; // 受け取る前に地図で見ている留守宅カードの区域（ほかの区域をえらんでいても、その区域の家を出す・監査 C1）
   const c = focusCard ? activeCards().find(x => x.id === focusCard) : null;
   if (c) return c.terrId;
   if (roundTerr) return roundTerr;
@@ -5134,22 +5146,28 @@ function renderHouses() {
   if (window.renderChuiPins) window.renderChuiPins(); // 場所だけの注意の印（chui.js）
   if (window.renderTochiKugiri) window.renderTochiKugiri(); // 土地の区切り（tochi-kugiri.js・2026-11-13）
   const fkeys = followMap ? new Set(myFollowKeys()) : null;
+  ffCard = false;
   const ff = fkeys ? (k => (fkeys.has(k) ? 'hl' : 'dim')) : focusFn();
   renderCardBar();
   if ((mode === 'draw' && drawTap === 'line' && !drawShowHouses) || mode === 'sen' || mode === 'tok') { setZoomHint(false); houseNameLabels(null, false); return; } // 線引き中は写真が見えるように家の印を隠す（特別区域の分け方では、分け方の印だけを出す）
-  const fade = fkeys ? 1 : iconFade();
+  let fade = fkeys ? 1 : iconFade();
+  // 留守宅カードの地図では、縮めて家の印が消える大きさでも、カードの家だけは出す（前のオレンジの点と同じく、どこを回るかが見える・2026-12-23）
+  const cardLow = !fkeys && ffCard && fade <= 0.05 && !!ffCardHids;
+  if (cardLow) fade = 1;
   const b = map.getBounds().pad(0.2), vis = rotVisTest(0.2); // vis：地図を回しているときの、画面に入っているかの確かめ
   const sel = mode === 'normal' ? selTerrId() : null; // 区域をえらんでいるときは、その区域の家だけ
   const selMore = sel ? kfOnTerrs() : null; // おすすめの家を地図で見ているときは、入っている区域ぜんぶの家（inSelTerr）
   const list = fkeys
     ? D().houses.filter(h => targets(h).some(u => fkeys.has(K(h.id, u)))) // 再訪問を地図で見る：自分の再訪問だけ
+    : cardLow
+      ? [...ffCardHids].map(houseById).filter(h => h && h.lat != null && b.contains([h.lat, h.lng]) && (!vis || vis(h.lat, h.lng)))
     : fade > 0.05
       ? D().houses.filter(h => (!sel || inSelTerr(h, sel, selMore)) && b.contains([h.lat, h.lng]) && (!vis || vis(h.lat, h.lng)))
       : null;
   const show = !!list && list.length <= 4000; // 小さな点なら多くても軽い。それ以上は拡大してから出す
   setZoomHint(!show);
   if (!show) { houseNameLabels(null, false); return; }
-  const mine = myPlaces(), dimOthers = !sel && !isAdmin(); // 何も選んでいないときは、自分の区域以外を薄く
+  const mine = myPlaces(), dimOthers = !sel && !isAdmin() && !peekCard; // 何も選んでいないときは、自分の区域以外を薄く（受け取る前に見ている留守宅カードは、カードの描き方で薄くするので重ねない）
   const okT = lockOn() && mode === 'normal' ? openTerrIds() : null;
   // 家が混んでいるとき（印を並べると画面の半分近くをおおうとき）は、小さな点で出す
   const sz = map.getSize(), pinPx = 36 * pinScale();
@@ -5157,10 +5175,11 @@ function renderHouses() {
   const dense = !fkeys && map.getZoom() < (UI.mode !== 'detail' ? 18 : 19) && (list.length > 800 || list.length * pinPx * pinPx > sz.x * sz.y * 0.45);
   for (const h of list) {
     const allowed = !okT || canTapHouse(h, okT, mine);
-    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) ? 0.4 : 1);
+    const hlH = !!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl');
+    // 留守宅カードのこれから訪ねる家は、地図の大きさで薄めない（受け取る前と受け取ったあとで同じ濃さ・監査 H2）
+    const op = (ffCard && hlH ? 1 : fade) * (allowed && dimOthers && !isMyHouse(h, mine) ? 0.4 : 1);
     // 混んでいても大きく出す家：おすすめの番号・「地図で見る」でえらんだ家・留守宅カードの家
-    const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) ||
-      (!!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl'));
+    const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) || hlH;
     if (!big) {
       const st = dotStyle(h, ff, !allowed);
       const d = L.circleMarker([h.lat, h.lng], Object.assign({
@@ -5175,7 +5194,7 @@ function renderHouses() {
       icon: houseIcon(h, ff, !allowed), title: h.label || '',
       opacity: op,
       interactive: allowed, keyboard: allowed,
-      zIndexOffset: roundNums && roundNums.has(h.id) ? 1000 : 0
+      zIndexOffset: roundNums && roundNums.has(h.id) ? 1000 : ffCard && hlH ? 800 : 0 // 留守宅カードのまだの家は、重なっても上に
     });
     if (allowed) m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
     m.addTo(houseLayer);
@@ -11460,6 +11479,27 @@ function openAwayCard(id) {
 }
 /* 地図の目立たせ方（留守宅カード／自分の区域カードを回るとき） */
 const visitedSince = (k, iso) => { const s = sum(k); return !!s.last && s.last.at >= iso; };
+/* 留守宅カードの地図（2026-12-23 R A さん・案B）：
+   peekCard＝受け取る前に「地図」で見ているカード（受け取ってはいない。nozoku.js が入れて、閉じると null にもどす）。
+   ffCard＝今の地図が留守宅カードの地図か（renderHouses のたびに focusFn が決める）。true のときだけ、まだの家（hl）を
+   白い地に黄色の点線の「留」（.pin.rq）にする。再訪問の地図・分担・おすすめの hl は今までどおり */
+let peekCard = null, ffCard = false, ffCardHids = null; // ffCardHids：今の留守宅カードの家（建物）の id
+function setPeekCard(tid, keys) { peekCard = tid ? { id: 'peek:' + tid, terrId: tid, keys: keys.slice(), at: new Date().toISOString(), rl: awayRule(), peek: 1 } : null; }
+/* カードの地図で、まだの家（hl）がある建物の数と、薄くしている（今は訪ねなくてよい）だけの建物の数。部屋は建物ごとに1軒と数える */
+function cardBldCounts(c) {
+  const r = cardStates(c), by = new Map();
+  for (const k of c.keys) {
+    const hid = parseKey(k)[0], h = houseById(hid); if (!h || h.lat == null) continue;
+    const st = String(r.map.get(k) || ''), cur = by.get(hid) || { hl: false, dim: false };
+    if (st === 'hl') cur.hl = true; else if (st === 'dim' || st === 'tried') cur.dim = true;
+    by.set(hid, cur);
+  }
+  let hl = 0, dim = 0;
+  by.forEach(v => { if (v.hl) hl++; else if (v.dim) dim++; });
+  return { hl, dim };
+}
+/* 帯や案内に出す小さな「留」の印 */
+const RQ_MINI = '<i class="pin mini rq">留</i>'; // 読み上げでも「留の家を…」と読めるよう、字は隠さない
 const FOCUS_RANK = ['hl', 'hl fade', '', 'later', 'tried', 'prev', 'done', 'done fade', 'dim', 'dim sp', 'refuse']; // 'fade'＝薄く（試し済みの時間帯・ほかの人が記録した家）'dim sp'＝特別区域で回る家
 const todayIso = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 /* 緑のチェックの基準：自分の区域なら受け取ってから、それ以外は今日 */
@@ -11680,7 +11720,7 @@ function setCardView(c, v) {
 let CST_MEMO = null;
 function cardStates(c) {
   const nowD = new Date(), cur = slotOf(nowD), view = cardView(c), mid = me().id;
-  const key = [c.id, D().visits.length, nowD.getDay(), Math.floor(minOfDay(nowD) / 5), view, mid, c.mode || '', JSON.stringify(c.parts || '')].join('|'); // 「同じ時間」は1時間以内で決まるので、5分ごとに数え直す
+  const key = [c.id, c.at, c.keys.length, JSON.stringify(c.rl || ''), D().visits.length, nowD.getDay(), Math.floor(minOfDay(nowD) / 5), view, mid, c.mode || '', JSON.stringify(c.parts || '')].join('|'); // 「同じ時間」は1時間以内で決まるので、5分ごとに数え直す
   if (CST_MEMO && CST_MEMO.key === key && CST_MEMO.src === D().visits) return CST_MEMO.r;
   // 控えのない古いカードは、これまでどおり（上限・間隔では外さない）。今の時間帯の判定だけ使う
   const rl = c.rl || { cap: 15, gap: 0, nr: 1, sc: 0 }, now = Date.now();
@@ -11728,9 +11768,12 @@ function setCardMode(cid, mode) {
 /* 家ごとの表示を返す関数（目立たせていないときは null） */
 function focusFn() {
   roundNums = null;
-  const c = focusCard ? activeCards().find(x => x.id === focusCard) : null;
-  if (focusCard && !c) focusCard = null;
+  // 受け取る前に地図で見ている留守宅カード（peekCard・nozoku.js）も、受け取ったあとと同じ描き方にする（2026-12-23）
+  const c = peekCard || (focusCard ? activeCards().find(x => x.id === focusCard) : null);
+  if (focusCard && !peekCard && !c) focusCard = null;
   if (c) {
+    ffCard = true; // まだの家（hl）を、白い地に黄色の点線の「留」で出す（houseIcon）
+    ffCardHids = new Set(c.keys.map(k => parseKey(k)[0]));
     const r = cardStates(c);
     return k => r.map.get(k) || (dncAt(k) ? 'refuse' : 'dim');
   }
@@ -11771,11 +11814,11 @@ function renderCardBar() {
   else {
     const t = terrById(c.terrId), p = cardProgress(c);
     const key = (cls, mark, label) => `<span><i class="pin mini st-plain${cls}">${mark}</i>${label}</span>`;
-    const r = cardStates(c), cv = cardView(c);
+    const r = cardStates(c), cv = cardView(c), bc = cardBldCounts(c);
     bar.hidden = false; bar.classList.remove('mini');
     bar.innerHTML = `<p><b>留守宅カード　区域${t ? esc(t.no) : '-'}</b>${c.all ? '' : `　${slotText(c.slot)}に訪ねてください`}</p>
       ${t ? fellowsHtml(t, c) : ''}
-      <p class="keys">${key(' hl', '', `今（${r.curText}）まだの家 ${r.hl}`)}${key(' done', '<u>✓</u>', `訪ねた家 ${p.done}`)}${r.tried && cv === 'all' ? key(' tried', CLOCK_MARK, `${r.curDow}のこの時間に留守だった家 ${r.tried}`) : ''}</p>
+      <p class="keys"><span>${RQ_MINI}<span>これから訪ねる家 ${bc.hl}軒</span></span>${key(' done', '<u>✓</u>', `訪ねた家 ${p.done}`)}${r.tried && cv === 'all' ? key(' tried', CLOCK_MARK, `${r.curDow}のこの時間に留守だった家 ${r.tried}`) : ''}</p>
       ${r.wait ? '<p class="hint-strong">司会者から範囲をわたされるまで、家は出ません。</p>' : ''}
       ${r.tried ? `<p class="muted">${cv === 'all'
         ? `時計の印の家は、この一巡で、${r.curDow}のこの時間（前後1時間をふくむ）にも留守でした。ほかの曜日や時間帯に訪ねると、会えることがあります`
@@ -11979,7 +12022,7 @@ function renderAwayRules() {
   if (extBox) extBox.innerHTML = extSetHtml(rrow, stpd);
   if (awayBox) awayBox.innerHTML = `<p class="q"><b>留守宅訪問のルール</b></p>` +
     rrow('留守宅として訪ねる上限回数', '今回の巡回で留守だった日の数です（同じ日は1回）。届いた家は、次の巡回が始まるまで留守宅カードに入りません', stp('awayCap', rl.cap, '回', '上限回数')) +
-    rrow('この日数以内に訪ねた家は、地図で目立たせない', '同じ家を次に訪ねるまでの最短の間隔です。カードには入り、この日数がたつと、地図で「今（時間帯）まだの家」として目立ちます。0にすると、間隔をあけません', stp('awayRecentDays', rl.gap, '日', '最短間隔')) +
+    rrow('この日数以内に訪ねた家は、地図で目立たせない', '同じ家を次に訪ねるまでの最短の間隔です。カードには入り、この日数がたつと、地図で「これから訪ねる家」（黄色い点線の「留」）として目立ちます。0にすると、間隔をあけません', stp('awayRecentDays', rl.gap, '日', '最短間隔')) +
     rrow('同じ家に同じ時間帯を重ねない', 'オンのときは、同じ家を、同じ曜日の同じ時間帯（例：金曜の夕方。前の留守から1時間以内も同じとみなします）では、地図で目立たせません。曜日がちがえば、同じ時間帯でも目立ちます', two('awayNoRepeat', rl.nr, [1, 'オン'], [0, 'オフ'])) +
     rrow('試した時間帯の数え方', 'どの時間帯を「試した」とみなすかだけが変わります。留守宅になる家の範囲は変わりません（今回の巡回で会えていない家です）', two('awayScope', rl.sc, [0, '今回の巡回だけ'], [1, '前回の巡回も含める'])) +
     `<p class="hint">設定を変えても、今出ているカードには反映されません。次に受け取るカードから変わります。</p>

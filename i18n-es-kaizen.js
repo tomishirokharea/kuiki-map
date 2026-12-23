@@ -9,7 +9,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 /* 留守宅カードを受け取ると区域の留守宅が全部入る（2026.13.190・2026-12-04） */
 "（今まだ訪ねていない家 {0}軒）": " ({0} aún no visitadas ahora)",
 "この日数以内に訪ねた家は、地図で目立たせない": "No resaltar en el mapa las casas visitadas dentro de estos días",
-"同じ家を次に訪ねるまでの最短の間隔です。カードには入り、この日数がたつと、地図で「今（時間帯）まだの家」として目立ちます。0にすると、間隔をあけません": "Es el intervalo mínimo hasta volver a la misma casa. La casa entra en la tarjeta y, pasados estos días, se resalta en el mapa como «Pendientes ahora». Con 0 no hay intervalo",
+"同じ家を次に訪ねるまでの最短の間隔です。カードには入り、この日数がたつと、地図で「これから訪ねる家」（黄色い点線の「留」）として目立ちます。0にすると、間隔をあけません": "Es el intervalo mínimo hasta volver a la misma casa. La casa entra en la tarjeta y, pasados estos días, se resalta en el mapa como «casa por visitar» (la marca «A» con borde amarillo punteado). Con 0 no hay intervalo",
 "留守宅カードは、まだ会えていない家を、前とちがう曜日・時間帯に訪ねるためのカードです。": "La tarjeta de ausentes sirve para visitar, en otro día u horario, las casas donde aún no se ha encontrado a nadie.",
 "留守宅カードを受け取ると、その区域のまだ会えていない家が全部入るようにしました（時間帯で分けず、軒数の上限もありません）。地図では、今の時間帯にまだ訪ねていない家を目立たせます。「留守宅カードをえらぶ」は区域ごとに1行です。前に受け取ったカードは、終わるまで今までどおり使えます。": "Al recibir una tarjeta de ausentes, ahora entran todas las casas del territorio donde aún no se ha encontrado a nadie (sin dividir por horario y sin límite de casas). En el mapa se resaltan las casas aún no visitadas en el horario actual. «Elegir tarjeta de ausentes» muestra una fila por territorio. Las tarjetas recibidas antes siguen igual hasta que terminen.",
 "区域係：設定の「1枚のカードに入れる家の数」はなくしました（カードには区域のまだ会えていない家が全部入るため）。": "Encargado: se quitó el ajuste «Casas por tarjeta» (la tarjeta ahora incluye todas las casas del territorio donde aún no se ha encontrado a nadie).",
@@ -409,4 +409,14 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "土曜のこの時間に留守だった家 {0}": "Ausentes el sábado a esta hora: {0}",
 "土曜のこの時間（前後1時間をふくむ）に留守だった家 {0}軒は、薄くしています": "Las {0} casas ausentes el sábado a esta hora (±1 hora) se muestran atenuadas",
 "時計の印の家は、この一巡で、土曜のこの時間（前後1時間をふくむ）にも留守でした。ほかの曜日や時間帯に訪ねると、会えることがあります": "Las casas con el reloj ya estaban ausentes el sábado a esta hora (±1 hora) en esta vuelta. Visitarlas otro día u otra franja puede ayudar a encontrar a alguien",
+"の家を訪ねてください（{0}軒）": "Visite las casas con esta marca ({0})",
+"ほか{0}軒は、最近や同じ時間に訪ねたので、薄くしています": "Otras {0} casas aparecen atenuadas porque se visitaron hace poco o a esta misma hora",
+"このカードの家は、地図に場所がありません（{0}軒・部屋）": "Las casas de esta tarjeta no tienen ubicación en el mapa ({0} casas o apartamentos)",
+"今の時間に訪ねる家はありません": "No hay casas para visitar a esta hora",
+"これから訪ねる家 {0}軒": "Casas por visitar: {0}",
+"留守宅カードで、これから訪ねる家": "Tarjeta de ausentes: casas por visitar",
+"　ここから約{0}": "　Desde aquí, aprox. {0}",
+"留守宅カードの地図が見やすくなりました。これから訪ねる家は、黄色い点線の「留」で出ます。": "El mapa de la tarjeta de ausentes ahora es más fácil de leer. Las casas por visitar aparecen con la marca «A» y borde amarillo punteado.",
+"集合住宅は「集」で出ます。右上の数字は、訪ねる部屋の数です。": "Los edificios de apartamentos aparecen con la marca «Ed». El número de arriba a la derecha es la cantidad de apartamentos por visitar.",
+"訪ねた家は薄くなり、緑のチェックが付きます。": "Las casas ya visitadas se atenúan y llevan una marca verde.",
 });

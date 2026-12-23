@@ -134,9 +134,10 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true], [1280, true
     const want = await pg.evaluate(() => { const b = document.querySelectorAll('#sheet [data-apeek]')[9]; const a = b.closest('article'); return { no: a.querySelector('.stamp, .kp-head b').textContent.replace('区域', '').trim(), slot: a.querySelector('[data-slot]').dataset.slot }; });
     await clk(pg, '#sheet [data-apeek="9"]');
     await pg.waitForTimeout(500);
-    const pk = await pg.evaluate(() => { const b = document.querySelector('#peekBar'); return { view: currentView, bar: !!b && !b.hidden, txt: b ? b.textContent : '', pts: document.querySelectorAll('.pk-pt').length, take: !!(b && b.querySelector('[data-pk="take"]')), back: !!(b && b.querySelector('[data-pk="back"]')) }; });
+    const pk = await pg.evaluate(() => { const b = document.querySelector('#peekBar'); return { view: currentView, bar: !!b && !b.hidden, txt: b ? b.textContent : '', pts: document.querySelectorAll('#map .pin.rq').length, take: !!(b && b.querySelector('[data-pk="take"]')), back: !!(b && b.querySelector('[data-pk="back"]')) }; });
     ok(pk.view === 'map' && pk.bar && pk.take && pk.back && pk.txt.includes(want.no) && /留守宅カード/.test(pk.txt), `${tag}：留守宅カードの「地図」で地図が開き、帯に区域${want.no}・「受け取る」「一覧にもどる」`, pk);
-    ok(pk.pts >= 1, `${tag}：カードの家に点が出る`, pk.pts);
+    // 2026.13.242 から、受け取ったあとと同じ描き方。ここの候補は試験用に作った家（区域の留守宅ではない）なので「留」は出ないことがある。帯に、軒数か「今の時間に訪ねる家はありません」が出ればよい
+    ok(/の家を訪ねてください（\d+軒）|今の時間に訪ねる家はありません/.test(pk.txt), `${tag}：帯にカードの家の案内が出る`, pk.txt);
     await clk(pg, '#peekBar [data-pk="back"]');
     await pg.waitForTimeout(300);
     const bk = await pg.evaluate(() => ({ title: (document.querySelector('#sheet h2') || {}).textContent, open: !document.querySelector('#sheet').hidden, y: document.querySelector('#sheet').scrollTop }));
@@ -236,7 +237,7 @@ for (const simple of [false, true]) for (const who of ['p', 'grp', 'all']) {
     const n0 = await pg.evaluate(() => D().awayCards.length);
     await clk(pg, '#sheet [data-apeek="0"]');
     await pg.waitForTimeout(400);
-    const pts = await pg.evaluate(() => document.querySelectorAll('.pk-pt').length);
+    const pts = await pg.evaluate(() => document.querySelectorAll('#map .pin.rq').length); // 2026.13.242 から、オレンジの点ではなく、まだの家を黄色い点線の「留」で出す
     await clk(pg, '#peekBar [data-pk="take"]');
     await pg.waitForTimeout(700); // 2026.13.213 から、受け取る前に確かめが出る（開いてすぐの押しは受けない）
     await clk(pg, '#askBox [data-askyes]');
@@ -265,7 +266,7 @@ for (const simple of [false, true]) for (const who of ['p', 'grp', 'all']) {
   await clk(pg, '#sheet [data-apeek="0"]');
   await pg.waitForTimeout(500);
   const sub = await pg.evaluate(() => (document.querySelector('#peekBar .pk-s') || {}).textContent || '');
-  ok(/casas \(puntos naranjas\)/.test(sub) && !/[\u3040-\u30ff]/.test(sub), 'スペイン語：地図の帯の説明が訳される', sub);
+  ok(/Visite las casas con esta marca \(\d+\)|No hay casas para visitar a esta hora/.test(sub) && !/[\u3040-\u30ff]/.test(sub), 'スペイン語：地図の帯の説明が訳される', sub);
   await pg.screenshot({ path: '/tmp/es-peek.png' });
   ok(await over(pg) <= 0, 'スペイン語：横にはみ出さない', await over(pg));
   ok(!errs.length, 'スペイン語：JS のエラーなし', errs);

@@ -499,6 +499,9 @@
   const _houseIcon = window.houseIcon;
   window.houseIcon = function (h, ff, locked) {
     if (!isDuplex(h)) return _houseIcon.apply(this, arguments);
+    // 留守宅カードの地図で、これから訪ねる部屋がある二世帯住宅は、ほかの家と同じ白い地に黄色の点線の「留」（帯の軒数と数をそろえる・2026.13.242）
+    if (!locked && ff && typeof ffCard !== 'undefined' && ffCard && h.units.some(u => ff(K(h.id, u)) === 'hl'))
+      return L.divIcon({ className: '', html: `<div class="pin rq" title="二世帯住宅（${LAY_NAME[h.mu]}）">留</div>`, iconSize: [46, 46], iconAnchor: [23, 23] });
     const since = periodStart(h);
     const sts = h.units.map(u => unitState(h, u, ff, since, locked));
     const allDim = !locked && ff && sts.every(x => x === 'faint');

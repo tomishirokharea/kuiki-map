@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.241"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.242"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -399,6 +399,11 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .pin.mini{width:22px;height:22px;font-size:11px;border-width:2px;vertical-align:middle;box-shadow:none}
 .pin.mini.hl{box-shadow:0 0 0 3px var(--draw)}
 .pin.mini u{width:14px;height:14px;font-size:9px;left:-6px;top:-6px;border-width:1px}
+/* 留守宅カードの地図で、これから訪ねる家（2026-12-23 R A さん・案B）：白い地に濃い字の「留」、ふちは留守の黄色の点線。
+   仮の家（紺の点線・字なし）・同じ時間に留守だった家（灰の点線・時計の印）と、大きさ・ふちの色・字で見分けられる。外側の細い濃い輪は、明るい地図の上でもふちが見えるように */
+.pin.rq{width:46px;height:46px;background:#fff;color:var(--ink);border:4px dashed var(--away);box-shadow:0 0 0 1.5px #8A6D00,0 2px 5px #0005;font-size:22px;font-weight:900;box-sizing:border-box}
+.pin.apt.rq{width:48px;height:48px;border-radius:10px;font-size:22px}
+.pin.mini.rq{width:26px;height:26px;font-size:13px;border-width:2.5px;box-shadow:0 0 0 1px #8A6D00;display:inline-grid;font-style:normal}
 .cardbar .keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px;margin:6px 0}
 .cardbar .keys span{display:inline-flex;align-items:center;gap:5px}
 .keyhelp summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
@@ -1958,6 +1963,7 @@ body.renshu #btnUpd{display:none!important}
         <details class="keyhelp" id="legendKeys"><summary>印の見かた</summary>
         <div class="legendgrid">
           <span><i class="pin st-plain"></i>まだ訪ねていない家</span>
+          <span><i class="pin rq">留</i>留守宅カードで、これから訪ねる家</span>
           <span><i class="pin st-met done">会<u>✓</u></i>訪ねて、会えた家</span>
           <span><i class="pin st-away done">留<u>✓</u></i>訪ねて、留守だった家</span>
           <span><i class="pin st-plain prev"><u class="b">✓</u></i>最近会えた家・ほかの人が会えた家（青いチェック。とばしてよい）</span>

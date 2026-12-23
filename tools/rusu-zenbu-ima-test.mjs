@@ -112,7 +112,7 @@ async function page(w, lang = 'ja') {
   // 係の設定の文
   const adm = await pg.evaluate(async () => { const ad = D().users.find(u => u.role === 'admin'); if (ad) { D().currentUser = ad.id; Store.save(); } renderAll(); try { showView('admin'); } catch (e) { /* */ } try { renderAwayRules(); } catch (e) { /* */ }
     await new Promise(r => setTimeout(r, 300));
-    const h = document.body.textContent; return { label: h.includes('No resaltar en el mapa las casas visitadas dentro de estos días'), hint: h.includes('se resalta en el mapa como «Pendientes ahora»'), jaLeft: h.includes('地図で目立たせない') }; });
+    const h = document.body.textContent; return { label: h.includes('No resaltar en el mapa las casas visitadas dentro de estos días'), hint: h.includes('se resalta en el mapa como «casa por visitar»'), jaLeft: h.includes('地図で目立たせない') }; });
   ok(adm.label && adm.hint && !adm.jaLeft, 'es：係の設定の文（最短の間隔）が訳される', adm);
   ok(errs.length === 0, 'es：画面のエラーなし', errs);
   await ctx.close();
