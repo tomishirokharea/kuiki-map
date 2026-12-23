@@ -3706,4 +3706,16 @@ window.KUIKI_I18N.es = {
 "「！注意」は訪問の結果ではありません。訪ねる前に気をつけることを、みんなに知らせる印です。": "«¡Aviso» no es un resultado de visita. Es una marca para avisar a todos de lo que hay que tener en cuenta antes de visitar.",
 "建物の編集で部屋を押したときのボタン「種別・記録」を「種別・印」にしました。押すと、この部屋の印・種別・部屋の名前を直す画面がすぐ出ます（訪問の結果のボタンやこれまでの記録は出しません。ふだんの記録の画面は今までどおりです）。": "En la edición del edificio, el botón que aparece al tocar un departamento ahora se llama «Tipo y marca» (antes «Tipo y registros»). Al tocarlo se abre enseguida la pantalla para corregir la marca, el tipo y el nombre del departamento (no se muestran los botones de resultado de visita ni los registros anteriores; la pantalla normal de registro sigue igual).",
 "建物の編集にもどる": "Volver a editar edificio",
+"名前を変える": "Cambiar nombre",
+"名前を変える（今の名前：{0}）": "Cambiar nombre (nombre actual: {0})",
+"再訪問のリストに出す名前": "Nombre que se muestra en la lista de revisitas",
+"再訪問のリストなど、あなたの画面に出る名前だけが変わります。地図や区域の家の名前は変わりません。": "Solo cambia el nombre que usted ve (por ejemplo, en la lista de revisitas). El nombre de la casa en el mapa y en el territorio no cambia.",
+"名前は本人の端末だけに残ります（係やほかの人には見えません）。住んでいる人の名前・電話番号は書かないでください。": "El nombre se guarda solo en sus dispositivos (el encargado y los demás no lo ven). No escriba nombres ni teléfonos de los residentes.",
+"名前はこのスマホだけに残ります（係やほかの人には見えません）。住んでいる人の名前・電話番号は書かないでください。": "El nombre se guarda solo en este teléfono (el encargado y los demás no lo ven). No escriba nombres ni teléfonos de los residentes.",
+"元の名前にもどす": "Volver al nombre original",
+"名前を変えました": "Se cambió el nombre",
+"元の名前にもどしました": "Se volvió al nombre original",
+"名前は、自分の再訪問だけ変えられます": "Solo puede cambiar el nombre de sus propias revisitas",
+"この家は、もう再訪問のリストにありません": "Esta casa ya no está en la lista de revisitas",
+"再訪問のリストで、家の名前を自分で変えられるようにしました。カードの名前（✎の印）を押すと変えられます。変えた名前はあなたの画面にだけ出て、地図や区域の家の名前は変わりません。": "Ahora puede cambiar el nombre de las casas en su lista de revisitas. Toque el nombre de la tarjeta (con el símbolo ✎). El nuevo nombre solo aparece en su pantalla; el nombre de la casa en el mapa y en el territorio no cambia."
 };

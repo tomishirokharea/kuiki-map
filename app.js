@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.244';
+var APP_JS_VER = '2026.13.245';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3223,6 +3223,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.245', items: [ // 起動時のお知らせに出すかは R A さんに確かめ中（2026-12-23）
+    ['✎', '再訪問のリストで、家の名前を自分で変えられるようにしました。カードの名前（✎の印）を押すと変えられます。変えた名前はあなたの画面にだけ出て、地図や区域の家の名前は変わりません。']
+  ] },
   { v: '2026.13.244', items: [ // 起動時のお知らせには出さない（2026-12-23 R A さんの OK・前回と同じ意味の印のため）
     ['留', '留守宅カード・おすすめの地図の黄色い点線の印を、もう少し小さくしました。'],
     ['集', '留守宅カード・おすすめの地図から集合住宅や二世帯住宅を開いたとき、これから訪ねる部屋を地図と同じ黄色い点線で出すようにしました。今回訪ねた部屋は色と緑のチェック、今回は訪ねなくてよい部屋はうすい灰色です。']
@@ -6385,10 +6388,10 @@ const memoOf = k => memoAll()[k] || null;
 const MEMO_GRACE_MS = 10 * 60000;
 const memoLostKey = () => MEMO_PREFIX + 'lost_' + me().id; // 名前が kuiki_memo_ で始まるので、端末の情報を消すときに一緒に消える
 function purgeMemos() {
-  const o = memoAll(), p = pinsAll(), now = Date.now(), gone = [];
+  const o = memoAll(), p = pinsAll(), nk = nicksAll(), now = Date.now(), gone = [];
   let lost = {};
   try { lost = JSON.parse(lsGet(memoLostKey()) || '{}') || {}; } catch (e) { lost = {}; }
-  let lc = false, oc = false, pc = false;
+  let lc = false, oc = false, pc = false, nc = false;
   // 消してよいか：受け持ちが外れてから猶予がたった家だけ（受け持ちにもどったら、外れた時刻を忘れる）
   const expired = k => {
     const f = fol(k);
@@ -6398,10 +6401,12 @@ function purgeMemos() {
   };
   Object.keys(o).forEach(k => { if (expired(k)) { delete o[k]; oc = true; gone.push(k); } });
   [...p].forEach(k => { if (expired(k)) { p.delete(k); pc = true; if (gone.indexOf(k) < 0) gone.push(k); } });
-  // 消し終えた家・メモもピンもない家の「外れた時刻」は、もういらない
-  Object.keys(lost).forEach(k => { if (!(k in o) && !p.has(k)) { delete lost[k]; lc = true; } });
+  Object.keys(nk).forEach(k => { if (expired(k)) { delete nk[k]; nc = true; if (gone.indexOf(k) < 0) gone.push(k); } }); // 呼び名も、メモと同じく消す
+  // 消し終えた家・メモもピンも呼び名もない家の「外れた時刻」は、もういらない
+  Object.keys(lost).forEach(k => { if (!(k in o) && !p.has(k) && !(k in nk)) { delete lost[k]; lc = true; } });
   if (oc) memoSaveRaw(o);
   if (pc) pinsSaveRaw(p);
+  if (nc) nicksSaveRaw(nk);
   if (lc) { if (Object.keys(lost).length) lsSet(memoLostKey(), JSON.stringify(lost)); else lsDel(memoLostKey()); }
   // 受け持ちが終わった家は、ほかの端末と合わせる記録からも外す（サーバーのメモは、サーバーが消す）
   if (gone.length) MemoSync.forget(gone);
@@ -6568,30 +6573,36 @@ function mergeMemoText(a, b) {
   if (!a || b.indexOf(a) >= 0) return b;
   return (a + '\n―― 別の端末で書いた内容 ――\n' + b).slice(0, 3000);
 }
-/* 家1件分の中身（メモ・約束・📌）。何もなければ null */
-function memoPl(memos, pins, k) {
-  const m = memos[k], p = pins.has(k);
-  if (!m && !p) return null;
-  return { t: m ? String(m.text || '') : '', at: m ? String(m.at || '') : '', n: m && m.next ? m.next : null, p: p ? 1 : 0 };
+/* 家1件分の中身（メモ・約束・📌・呼び名）。何もなければ null。
+   nicks（呼び名・2026.13.245）は省けるが、省いたときは呼び名を合わせない（呼び名が無い家と同じ） */
+function memoPl(memos, pins, k, nicks) {
+  const m = memos[k], p = pins.has(k), nm = nicks ? nickClean(nicks[k]) : '';
+  if (!m && !p && !nm) return null;
+  const pl = { t: m ? String(m.text || '') : '', at: m ? String(m.at || '') : '', n: m && m.next ? m.next : null, p: p ? 1 : 0 };
+  if (nm) pl.nm = nm;
+  return pl;
 }
 function memoPlHash(pl) {
   if (!pl) return '';
-  const s = JSON.stringify([pl.t, pl.at, pl.n, pl.p]);
+  const s = JSON.stringify(pl.nm ? [pl.t, pl.at, pl.n, pl.p, pl.nm] : [pl.t, pl.at, pl.n, pl.p]); // 呼び名が無いときは前の版と同じ印（全部を送り直さないため）
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
   return h.toString(36) + '.' + s.length;
 }
-function memoPlApply(memos, pins, k, pl) {
+function memoPlApply(memos, pins, k, pl, nicks) {
   if (pl && (pl.t || pl.n)) {
     memos[k] = { text: pl.t, at: pl.at || new Date().toISOString() };
     if (pl.n) memos[k].next = pl.n;
   } else delete memos[k];
   if (pl && pl.p) pins.add(k); else pins.delete(k);
+  if (nicks) { if (pl && pl.nm) nicks[k] = pl.nm; else delete nicks[k]; }
 }
 function memoPlMerge(a, b) {
   const an = Date.parse(a.at) || 0, bn = Date.parse(b.at) || 0;
   const nw = an >= bn ? a : b, od = nw === a ? b : a;
-  return { t: mergeMemoText(nw.t, od.t), at: nw.at || od.at, n: nw.n || od.n || null, p: a.p || b.p ? 1 : 0 };
+  const r = { t: mergeMemoText(nw.t, od.t), at: nw.at || od.at, n: nw.n || od.n || null, p: a.p || b.p ? 1 : 0 };
+  const nm = nw.nm || od.nm; if (nm) r.nm = nm; // 呼び名は、新しいほう（無ければもう一方）
+  return r;
 }
 const mB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const mUnB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -6610,7 +6621,9 @@ async function memoDecRaw(key, k, s) {
 async function memoDec(key, k, s) {
   const o = await memoDecRaw(key, k, s);
   const n = o.n && /^\d{4}-\d{2}-\d{2}$/.test(String(o.n.date || '')) ? { date: String(o.n.date), time: /^\d{1,2}:\d{2}$/.test(String(o.n.time || '')) ? String(o.n.time) : '' } : null;
-  return { t: String(o.t || '').slice(0, 3000), at: String(o.at || ''), n, p: o.p ? 1 : 0 };
+  const r = { t: String(o.t || '').slice(0, 3000), at: String(o.at || ''), n, p: o.p ? 1 : 0 };
+  const nm = nickClean(o.nm); if (nm) r.nm = nm; // 呼び名（2026.13.245）
+  return r;
 }
 /* ---------- 自分の記録（奉仕時間・計画・自分の予定・目標・タイマーなど）も、同じ人のほかの端末と合わせる（2026.13.173） ----------
    ・再訪問メモと同じ暗号化のしくみ（MemoSync・サーバーは memo.gs）に相乗りする。鍵は my| で始まる：
@@ -6796,9 +6809,9 @@ const MemoSync = {
     const myKeys = Object.keys(fs).filter(k => fs[k] && fs[k].by === uid);
     const myOn = !!st.my; // サーバーが my|（自分の記録）に対応していると分かってから送る
     const full = myKeys.some(k => st.checked.indexOf(k) < 0) || !st.since || (myOn && !st.myChecked);
-    const memos = memoAll(), pins = pinsAll();
+    const memos = memoAll(), pins = pinsAll(), nicks = nicksAll();
     const myMap = myOn ? myPlAll() : {};
-    const all = new Set(Object.keys(memos).concat([...pins], Object.keys(st.rows), Object.keys(myMap)));
+    const all = new Set(Object.keys(memos).concat([...pins], Object.keys(nicks), Object.keys(st.rows), Object.keys(myMap)));
     const win = myWin();
     const winDel = { lo: ymd(new Date(Date.now() - (MY_WIN_DAYS - 2) * 864e5)), hi: win.hi }; // 受け取った「消した」にだけ使う、2日せまい窓
     const items = [], sent = {};
@@ -6824,7 +6837,7 @@ const MemoSync = {
         } else if (r && !r.del && st.myChecked) { items.push({ k, base: r.v, del: 1 }); sent[k] = ''; } // この端末で消した（初回の取り込みがすむ前は消したと判断しない）
         continue;
       }
-      const pl = memoPl(memos, pins, k), h = memoPlHash(pl);
+      const pl = memoPl(memos, pins, k, nicks), h = memoPlHash(pl);
       const f = fs[k], mine = !!(f && f.by === uid);
       if (pl) {
         if (r && !r.del && r.h === h) continue;           // 前回合わせたときから変わっていない
@@ -6846,7 +6859,7 @@ const MemoSync = {
     st.my = j.my ? 1 : 0; // サーバーが my|（自分の記録）に対応しているか
     const conf = new Set(j.conflicts || []);
     (j.gone || []).forEach(k => { delete st.rows[k]; delete st.pend[k]; }); // ほかの人の受け持ちになった・もうない家
-    const memos2 = memoAll(), pins2 = pinsAll(); // 返事を待つあいだに書きかえたかもしれないので、読み直す
+    const memos2 = memoAll(), pins2 = pinsAll(), nicks2 = nicksAll(); // 返事を待つあいだに書きかえたかもしれないので、読み直す
     const my2 = myData();
     let touched = false, touchedMy = false, again = conf.size > 0;
     if (st.my && !myOn) again = true; // 対応していると分かった：次の回から自分の記録も合わせる
@@ -6877,16 +6890,16 @@ const MemoSync = {
       }
       let srv = null;
       if (!del) { try { srv = await memoDec(key, k, data); } catch (e) { continue; } } // 読めない（鍵が合わない）ものはとばす
-      const r = st.rows[k], lp = memoPl(memos2, pins2, k);
+      const r = st.rows[k], lp = memoPl(memos2, pins2, k, nicks2);
       const same = r ? (r.del ? !lp : r.h === memoPlHash(lp)) : !lp; // この端末は、前回合わせたときから変わっていない
       if (same) {
-        memoPlApply(memos2, pins2, k, srv); touched = true;
+        memoPlApply(memos2, pins2, k, srv, nicks2); touched = true;
       } else if (srv && lp) { // 両方で変わった：どちらも消さずに合わせ、次の回に送る
-        memoPlApply(memos2, pins2, k, memoPlMerge(lp, srv)); touched = true; again = true;
+        memoPlApply(memos2, pins2, k, memoPlMerge(lp, srv), nicks2); touched = true; again = true;
       } else again = true; // 片方で消し、片方で書いた：書いたほうを残して、次の回に送る
       st.rows[k] = { v, h: memoPlHash(srv), del: del ? 1 : 0 };
     }
-    if (touched) { memoSaveRaw(memos2); pinsSaveRaw(pins2); }
+    if (touched) { memoSaveRaw(memos2); pinsSaveRaw(pins2); nicksSaveRaw(nicks2); }
     const myOk = touchedMy ? mySave(my2) !== false : true; // 保存に失敗したら、全部を取り込めた印は立てない（「消した」と誤解しないため）
     st.since = Number(j.now) || st.since;
     if (full) { st.checked = myKeys; if (myOn && myOk) st.myChecked = 1; }
@@ -6968,7 +6981,7 @@ function openMemo(k, back) {
     else toast(`メモを保存しました（${memoScope()}）`);
     rerender();
   };
-  setSheet(headHtml(terrById(h.terrId), 'メモ・記録', targetName(h, unit)) + `
+  setSheet(headHtml(terrById(h.terrId), 'メモ・記録', followTitle(h, unit)) + `
     <div class="hjrow"><span>訪ねた時間：<b id="hjTxt">いま</b></span><button type="button" class="btn small" id="hjChg" aria-expanded="false" aria-controls="hjPick">変える</button></div>
     <div class="hjpick" id="hjPick" hidden></div>
     <div class="stamps"><button type="button" class="choice c-met" data-stamp="met"><i class="pin st-met">会</i>会えた</button>
@@ -7149,15 +7162,16 @@ function backupPayload() {
   const fs = D().follows || {};
   // リストに出ている再訪問だけ（家が消えたものは入れない）
   const mine = Object.keys(fs).filter(k => fs[k] && fs[k].by === me().id && houseById(parseKey(k)[0]));
-  const set = new Set(mine), mo = memoAll(), memos = {}, houses = {};
+  const set = new Set(mine), mo = memoAll(), memos = {}, houses = {}, nk = nicksAll(), nicks = {};
   Object.keys(mo).forEach(k => { if (set.has(k)) memos[k] = mo[k]; });
+  Object.keys(nk).forEach(k => { const v = nickClean(nk[k]); if (set.has(k) && v) nicks[k] = v; }); // 呼び名（2026.13.245）
   mine.forEach(k => {
     const [hid, unit] = parseKey(k), h = houseById(hid);
     const t = terrById(h.terrId);
     houses[k] = { n: h.type === 'apt' ? `${h.label || '集合住宅'} ${uName(h, unit)}` : (h.label || '家'), t: t ? t.no : '', lat: h.lat, lng: h.lng };
   });
   return { app: 'kuiki-map', kind: BK_KIND, v: 2, uid: me().id, name: me().name, at: new Date().toISOString(),
-    memos, pins: [...pinsAll()].filter(k => set.has(k)), follows: mine, houses };
+    memos, pins: [...pinsAll()].filter(k => set.has(k)), follows: mine, houses, nicks };
 }
 const bkFileName = at => { const d = new Date(at); return `${BK_PREFIX}${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.json`; };
 /* 件数：再訪問の家の数と、そのうちメモ（または約束）がある家の数 */
@@ -7383,7 +7397,8 @@ function checkRestore(b) {
   if (!b || b.kind !== BK_KIND || typeof b.memos !== 'object') { infoSheet('このファイルは戻せません', 'ファイルの中身が読めませんでした。'); return; }
   if (b.uid && b.uid !== me().id) { infoSheet('ほかの人のバックアップです', `このファイルは${esc(b.name || 'ほかの人')}さんのバックアップです。本人のバックアップだけ戻せます。`); return; }
   const fs = D().follows || {};
-  const keys = Object.keys(b.memos || {}).concat(b.pins || [], b.follows || []).filter((k, i, a) => a.indexOf(k) === i);
+  const bNicks = b.nicks && typeof b.nicks === 'object' && !Array.isArray(b.nicks) ? b.nicks : {};
+  const keys = Object.keys(b.memos || {}).concat(b.pins || [], b.follows || [], Object.keys(bNicks)).filter((k, i, a) => a.indexOf(k) === i);
   const mine = keys.filter(k => fs[k] && fs[k].by === me().id);
   const free = keys.filter(k => !(fs[k] && fs[k].by === me().id) && houseById(parseKey(k)[0]) && !D().dnc[k]); // 自分の再訪問から外れている家（ほかの人の再訪問があってもよい・2026-11-17）
   const other = keys.length - mine.length - free.length;
@@ -7414,7 +7429,9 @@ function checkRestore(b) {
       n++;
     });
     (b.pins || []).forEach(k => { if (ok.has(k)) p.add(k); });
-    memoSaveAll(o); pinsSave(p);
+    const nk = nicksAll(); // 呼び名：今の名前が無い家だけ、バックアップの名前を戻す（今の名前は変えない）
+    Object.keys(bNicks).forEach(k => { const v = nickClean(bNicks[k]); if (ok.has(k) && v && !nickClean(nk[k])) nk[k] = v; });
+    memoSaveAll(o); pinsSave(p); nicksSaveRaw(nk);
     renderAll();
     toast(`戻しました（メモ ${n}件${revive.length ? `・再訪問にもどした家 ${revive.length}件` : ''}）`);
   };
@@ -7483,7 +7500,7 @@ async function followAction(act, k) {
 function openReleaseSheet(k, onlyStop) {
   const [hid, unit] = parseKey(k);
   const h = houseById(hid); if (!h) return;
-  setSheet(headHtml(terrById(h.terrId), 'リストから外します', targetName(h, unit)) + `
+  setSheet(headHtml(terrById(h.terrId), 'リストから外します', followTitle(h, unit)) + `
     <div class="choices">
       <button class="choice wide" data-rel="lost">リストから外す<small>もう訪ねない（関心がない・引っ越した など）</small></button>
     </div>
@@ -9885,6 +9902,49 @@ const pinKey = () => 'kuiki_pins_' + me().id;
 function pinsAll() { try { return new Set(JSON.parse(lsGet(pinKey()) || '[]')); } catch (e) { return new Set(); } }
 function pinsSaveRaw(p) { if (!p.size) { lsDel(pinKey()); return true; } return lsSet(pinKey(), JSON.stringify([...p])); }
 function pinsSave(p) { const r = pinsSaveRaw(p); MemoSync.soon(); return r; }
+/* 再訪問の呼び名（2026.13.245・R A さんの声「再訪問の名前を、各奉仕者が書き換えられるように」）
+   ・再訪問のリストなど、自分の再訪問を出すところで、家の名前（建物名＋部屋）のかわりに出す、本人だけの名前
+   ・家の名前そのもの（地図・区域・ほかの人の画面）は変えない
+   ・メモ・📌と同じく本人の端末だけ（会衆の設定で、暗号化して同じ人のほかの端末と合わせる。サーバー・係・シートでは読めない）
+   ・名前が kuiki_memo_ で始まるので、「この端末から消す」で一緒に消える。受け持ちが終わると、メモと同じく猶予（10分）のあと消える */
+const NICK_MAX = 30;
+const nickKey = () => MEMO_PREFIX + 'nick_' + me().id;
+function nicksAll() { try { const o = JSON.parse(lsGet(nickKey()) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+function nicksSaveRaw(o) { if (!Object.keys(o).length) { lsDel(nickKey()); return true; } return lsSet(nickKey(), JSON.stringify(o)); }
+function nicksSave(o) { const r = nicksSaveRaw(o); MemoSync.soon(); return r; }
+function nickClean(v) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, NICK_MAX); }
+/* 自分の再訪問の家の呼び名（無ければ ''）。自分の再訪問でない家には出さない */
+function nickOf(k) { const f = fol(k); return f && f.by === me().id ? nickClean(nicksAll()[k]) : ''; }
+/* 自分の再訪問を出すところの名前（HTML）。呼び名があれば呼び名、無ければ家の名前 */
+function followTitle(h, unit) { const n = nickOf(K(h.id, unit)); return n ? esc(n) : targetName(h, unit); }
+/* 呼び名を変える画面（再訪問のカードの名前を押したとき） */
+function openNickSheet(k) {
+  const [hid, unit] = parseKey(k), h = houseById(hid);
+  if (!h) return;
+  const f = fol(k);
+  if (!f || f.by !== me().id) { toast('名前は、自分の再訪問だけ変えられます'); return; }
+  const cur = nickOf(k), orig = targetName(h, unit);
+  setSheet(headHtml(terrById(h.terrId), '名前を変える', orig) + `
+    <label class="field"><span>再訪問のリストに出す名前</span><input type="text" id="nickIn" maxlength="${NICK_MAX}" value="${esc(cur)}" placeholder="${orig}" autocomplete="off"></label>
+    <p class="hint">再訪問のリストなど、あなたの画面に出る名前だけが変わります。地図や区域の家の名前は変わりません。<br>名前は${esc(memoScope())}に残ります（係やほかの人には見えません）。住んでいる人の名前・電話番号は書かないでください。</p>
+    <button class="btn primary block" id="nickSave">保存する</button>
+    ${cur ? '<button class="btn block" id="nickReset">元の名前にもどす</button>' : ''}
+    <button class="btn block" data-close>やめる</button>`);
+  const put = (v, msg) => {
+    const g = fol(k);
+    if (!g || g.by !== me().id) { closeSheet(); toast('この家は、もう再訪問のリストにありません'); return; }
+    const o = nicksAll(), before = nickClean(o[k]);
+    if (v) o[k] = v; else delete o[k];
+    if (nicksSave(o) === false) { toast('このスマホに保存できませんでした'); return; }
+    closeSheet();
+    if (currentView === 'follow') renderFollowList(); else renderAll();
+    if (before !== v) toast(msg, () => { const o2 = nicksAll(); if (before) o2[k] = before; else delete o2[k]; nicksSave(o2); if (currentView === 'follow') renderFollowList(); else renderAll(); });
+  };
+  const inp = $('#nickIn');
+  $('#nickSave').onclick = () => { const v = nickClean(inp.value); put(v, v ? '名前を変えました' : '元の名前にもどしました'); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#nickSave').click(); } });
+  if ($('#nickReset')) $('#nickReset').onclick = () => put('', '元の名前にもどしました');
+}
 function togglePin(k) {
   const p = pinsAll();
   if (p.has(k)) p.delete(k); else p.add(k);
@@ -9924,7 +9984,7 @@ function renderFollowList() {
     const q = followQ.toLowerCase();
     list = list.filter(([k]) => {
       const [hid, unit] = parseKey(k), h = houseById(hid), t = terrById(h.terrId), m = memoOf(k);
-      return [h.label, unit, uName(h, unit), t && t.no, t && t.name, m && m.text].some(v => v && String(v).toLowerCase().includes(q));
+      return [h.label, unit, uName(h, unit), t && t.no, t && t.name, m && m.text, nickOf(k)].some(v => v && String(v).toLowerCase().includes(q));
     });
   }
   const pos = k => { const h = houseById(parseKey(k)[0]); return [h.lat, h.lng]; };
@@ -9955,7 +10015,7 @@ function renderFollowList() {
 }
 function followCard(k, f, pinned) {
   const [hid, unit] = parseKey(k), h = houseById(hid), t = terrById(h.terrId);
-  const stg = followStage(f), d = followIdle(f), met = sum(k).met, memo = memoOf(k);
+  const stg = followStage(f), d = followIdle(f), met = sum(k).met, memo = memoOf(k), nick = nickOf(k);
   const state = stg === 2 ? '（確認が必要）' : stg === 1 ? '（しばらく訪問なし）' : '';
   const A = (act, label, cls) => `<button class="btn small ${cls || ''}" data-fact="${act}" data-key="${esc(k)}">${label}</button>`;
   let acts = A('memo', 'メモ・記録を開く', 'primary') + `<button class="btn small" data-go="${esc(hid)}" data-unit="${esc(unit)}" data-route="1">地図で見る</button>`;
@@ -9964,7 +10024,7 @@ function followCard(k, f, pinned) {
   const memoLines = memo ? memo.text.split('\n').slice(0, 3).join('\n') : '';
   return `<article class="fcard f-s${stg}${pinned ? ' pinned' : ''}" data-fk="${esc(k)}">
     <div class="fhead"><button type="button" class="pinbtn" data-pin="${esc(k)}" aria-pressed="${pinned}" aria-label="${pinned ? 'ピン留めを外す' : 'いつも上に表示する'}">📌</button>
-      <span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span><b>${targetName(h, unit)}</b>${met ? '' : '<span class="rusubadge">留守のまま</span>'}</div>
+      <span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span><button type="button" class="fname" data-fnick="${esc(k)}" aria-label="名前を変える（今の名前：${nick ? esc(nick) : targetName(h, unit)}）"><b>${nick ? esc(nick) : targetName(h, unit)}<span class="fnedit">${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')}</span></b>${nick ? `<small class="forig">${targetName(h, unit)}</small>` : ''}</button>${met ? '' : '<span class="rusubadge">留守のまま</span>'}</div>
     ${met ? `<p class="metline">前回 会えた日：${fmtAtV(met)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
     <p class="muted">最後の記録から ${d}日${state}${myPos ? `　ここから約${fmtDist(distM(myPos, [h.lat, h.lng]))}` : ''}</p>
     <div class="stamps"><button type="button" class="choice c-met" data-fstamp="met" data-key="${esc(k)}"><i class="pin mini st-met">会</i>会えた</button>
@@ -15732,7 +15792,7 @@ function dayPanelHtml(o, date) {
     const x = it.x, ev = x.kind === 'ev';
     return `<button type="button" class="kc-row" ${ev ? `data-evopen="${esc(x.e.id)}"` : `data-apmemo="${esc(x.a.k)}"`}>
       ${tm(x.time, '', '—')}<span class="kc-bar mine"></span>
-      <span class="kc-tt">${ev ? esc(x.title) : targetName(x.a.h, x.a.unit)}<span class="kc-sub"><span class="kc-tag mine">${ev ? '自分の予定' : '再訪問の約束'}</span>${esc(memoScope())}</span></span>
+      <span class="kc-tt">${ev ? esc(x.title) : followTitle(x.a.h, x.a.unit)}<span class="kc-sub"><span class="kc-tag mine">${ev ? '自分の予定' : '再訪問の約束'}</span>${esc(memoScope())}</span></span>
       <span class="chev" aria-hidden="true">›</span></button>`;
   }).join('');
   const evRows = cevOn(date).map(e => `<button type="button" class="kc-row" data-cevopen="${esc(e.id)}">
@@ -16303,7 +16363,7 @@ function todayTodoHtml(todays) {
   });
   apptsOn(today).forEach(a => {
     h += `<div class="todo appt"><span class="tico">${ICO_RE}</span>
-      <div class="tbody2"><small>再訪問の約束</small><b>${a.next.time ? esc(a.next.time) + '　' : ''}${targetName(a.h, a.unit)}</b></div>
+      <div class="tbody2"><small>再訪問の約束</small><b>${a.next.time ? esc(a.next.time) + '　' : ''}${followTitle(a.h, a.unit)}</b></div>
       <div class="tbtns2"><button type="button" class="btn" data-apmemo="${esc(a.k)}">メモ・記録</button>
         <button type="button" class="btn" data-apdone="${esc(a.k)}">済み</button></div></div>`;
   });
@@ -18878,6 +18938,7 @@ function bindStatic() {
     if ((x = q('[data-go]'))) { followAnchor = K(x.dataset.go, x.dataset.unit || ''); goTo(x.dataset.go, x.dataset.unit, x.dataset.route === '1'); } // もどったときに、このカードを同じ高さに置く
     else if ((x = q('[data-fact]'))) followAction(x.dataset.fact, x.dataset.key);
     else if ((x = q('[data-pin]'))) togglePin(x.dataset.pin);
+    else if ((x = q('[data-fnick]'))) openNickSheet(x.dataset.fnick);
     else if ((x = q('[data-fstamp]'))) stampFollow(x.dataset.key, x.dataset.fstamp, null, renderFollowList);
   });
   $('#adS13').onclick = () => openS13();
