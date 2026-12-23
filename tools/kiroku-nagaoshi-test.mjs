@@ -409,7 +409,8 @@ async function main() {
     await tap(pg, '#sheet [data-res="met"]');
     s = await state(pg, `${du.hid}|上`);
     const sel = await pg.evaluate(() => (document.querySelector('#sheet .du.sel b') || {}).textContent || '');
-    ok(s.open && s.visits.join() === 'met' && !s.fol && sel.startsWith('下'), 'KN-16c 二世帯：「会えた」を押す → 記録して次の世帯へ', { s, sel });
+    ok(s.open && s.visits.join() === 'met' && !s.fol && sel.startsWith('上'), 'KN-16c 二世帯：「会えた」を押す → 記録して同じ世帯のまま（2026.13.246）', { s, sel });
+    await pg.click('#sheet .du:not(.sel)'); await pg.waitForTimeout(250);
     await long(pg, '#sheet [data-res="away"]');
     s = await state(pg, `${du.hid}|下`);
     ok(s.open && s.asking && s.askCls.includes('ask-away') && s.visits.length === 0, 'KN-16d 二世帯：長押し → 質問の枠', s);

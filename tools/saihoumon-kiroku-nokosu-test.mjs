@@ -138,7 +138,7 @@ async function run(vp, tag, touch) {
     ok(JSON.stringify(await keys()) === JSON.stringify(k0), `SK-11b [${tag}] 取り消したら元の場所にもどる`, await keys());
     const nk = await pg.evaluate(() => { const h = D().houses.filter(x => x.type !== 'apt' && x.terrId && !hasSkip(x))[20]; const k = K(h.id, ''); D().follows[k] = { by: me().id, since: new Date().toISOString(), touchedAt: new Date(Date.now() - 99 * 864e5).toISOString() }; Store.save(); renderAll(); return k; });
     const kk = await keys();
-    ok(kk[kk.length - 1] === nk && JSON.stringify(kk.slice(0, -1)) === JSON.stringify(k0), `SK-11c [${tag}] 新しく入った家は下に足す`, kk);
+    ok(kk[0] === nk && JSON.stringify(kk.slice(1)) === JSON.stringify(k0), `SK-11c [${tag}] 新しく入った家（24時間以内）はいちばん上に足す（前の並びはそのまま・2026.13.246）`, kk);
   }
 
   // SK-13：カードの［地図で見る］→ 地図で記録 → 再訪問のタブにもどる：並びも高さも変わらない（監査 I1）

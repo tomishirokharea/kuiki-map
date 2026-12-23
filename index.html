@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.245"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.246"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -230,6 +230,7 @@ details.all>summary,details.more>summary{min-height:52px;display:flex;align-item
 @keyframes askup{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 .ask-met{--c:var(--met);--cs:#D6E4F7;--ct:#fff} .ask-away{--c:var(--away);--cs:#FFF0BF;--ct:#1F1A00}
 .askbox .q{margin:0 0 4px;font-size:21px;line-height:1.35}
+.askroom{display:block;width:fit-content;font-size:19px;font-weight:800;color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:0 10px;margin:0 0 8px;background:#fff}/* どの部屋の質問・メモか（2026.13.246） */
 .askbox .q .pin{width:30px;height:30px;font-size:15px;vertical-align:-7px;margin-right:6px}
 .askbox .btn{min-height:64px;font-size:20px;flex-direction:column;line-height:1.25;border-color:var(--c);color:var(--ink)}
 .askbox .btn small{font-size:13px;font-weight:400}
@@ -431,6 +432,7 @@ fieldset.lowpick label span{min-width:0;overflow-wrap:anywhere}
 .cardbar.mini .fold{display:none}
 .cardbar .next{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
 .okmsg{background:#E3F2EC;border-radius:10px;padding:6px 10px;margin-top:6px}
+.notice.pickroom{font-size:17px;margin-top:10px}/* 集合住宅：部屋番号を押すまで（2026.13.246） */
 .seg{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden;margin:8px 0 2px}
 .seg button{min-height:46px;padding:0 16px;border:0;background:#fff;font-weight:700;font-size:16px}
 .seg button+button{border-left:2px solid var(--ink)}
@@ -740,6 +742,7 @@ body.strong .pin.st-plain{border-width:4px}
 .subtabs .cnt{position:absolute;top:6px;right:10px;min-width:24px;height:24px;border-radius:99px;background:var(--danger);color:#fff;font-size:13px;display:grid;place-items:center;padding:0 5px;border:2px solid #fff}
 .subtabs button[aria-pressed="true"] .cnt{border-color:var(--brand-ink)}
 .metline{font-weight:700;color:var(--met)}
+.fnew{margin:2px 0}.fnew span{display:inline-block;font-size:13px;font-weight:700;color:var(--met);border:1.5px solid var(--met);border-radius:6px;padding:0 7px;background:#fff}/* 新しく入れた再訪問（24時間・2026.13.246） */
 .iconprev{display:flex;align-items:center;gap:14px;margin-top:8px}
 .iconprev canvas{width:76px;height:76px;border-radius:18px;box-shadow:0 2px 8px #0003;background:#eee}
 .iconpick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}

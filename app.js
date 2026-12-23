@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.245';
+var APP_JS_VER = '2026.13.246';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -137,10 +137,14 @@ function bindAskOutside(S, st, paint) {
 /* 長押しのあと：また訪ねるか（res：met／away。枠の色はそれぞれの色） */
 /* withRef（家の画面の「会えた」）：いちばん下に「拒否」も出す。たまにしか使わないので、ふだんの画面には置かない（2026-12-15 R A さんの決め）。
    再訪問を使えないとき（再訪問を使わない設定・自分の再訪問の家）は、「会えた」で記録するか拒否かだけを聞く */
+/* 部屋のある建物（集合住宅・二世帯）では、どの部屋の質問・メモかを字で出す。開いたときにえらばれている部屋のまま記録して、
+   別の部屋の再訪問になった（こまったこと yuog37・2026-12-24）ため。一戸建ては出さない */
+const askRoomName = k => { const [hid, unit] = parseKey(String(k || '|')), h = unit ? houseById(hid) : null; return h ? unitTitle(h, unit) : ''; };
+const askRoomHtml = k => { const n = askRoomName(k); return n ? `<span class="askroom" data-notr>${esc(n)}</span>` : ''; };
 const followAskHtml = (res, withRef, k) => {
   const ref = withRef && res === 'met';
   const fol = !ref || (featFollow() && canFollow(k) && !dncAt(k));
-  return `<div class="askbox ask-${res}" role="group" aria-labelledby="askQ"><p class="q" id="askQ"><i class="pin st-${res}" aria-hidden="true">${ST_CHAR[res]}</i>${fol ? `「${RESULT_LABEL[res]}」の家を、また訪ねますか？` : `「${RESULT_LABEL[res]}」で記録しますか？`}</p>
+  return `<div class="askbox ask-${res}" role="group" aria-labelledby="askQ"><p class="q" id="askQ">${askRoomHtml(k)}<i class="pin st-${res}" aria-hidden="true">${ST_CHAR[res]}</i>${fol ? `「${RESULT_LABEL[res]}」の家を、また訪ねますか？` : `「${RESULT_LABEL[res]}」で記録しますか？`}</p>
     ${fol ? `<button class="btn primary block" data-fol="1">再訪問する<small>メモを残して、再訪問のタブに入ります</small></button>
     <button class="btn block" data-fol="0">今回は記録だけ</button>` : `<button class="btn primary block" data-fol="m">「${RESULT_LABEL[res]}」で記録する</button>`}${ref ? refuseBtnHtml() : ''}</div>`;
 };
@@ -153,7 +157,7 @@ function awayFollow(hid, unit, keepOpen, back) { // back：メモの画面を閉
 /* 再訪問のメモ（このスマホの中だけ） */
 function memoStepHtml(k) {
   const m = memoOf(k);
-  return `<p class="q">メモ <span class="muted" style="font-size:15px">（${memoScope()}）</span></p>
+  return `<p class="q">${askRoomHtml(k)}メモ <span class="muted" style="font-size:15px">（${memoScope()}）</span></p>
     <label class="field"><textarea id="stepMemo" rows="5" maxlength="1000" placeholder="例：次は土曜の午前に。前回の話の続きから">${esc(m ? m.text : '')}</textarea></label>
     ${nextInputsHtml('stepNext', m && m.next)}
     <p class="hint">住んでいる人の名前・電話番号は書かないでください。${memoPrivacyNote()}</p>
@@ -3223,6 +3227,13 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.246', items: [ // 起動時のお知らせには出さない（行きちがいを防ぐ小さな直し・こまったこと yuog37・2026-12-24）
+    ['記', '集合住宅を開いたとき、はじめは部屋がえらばれていません。上の部屋番号を押すと、その部屋の「会えた」「留守」が出ます（別の部屋に記録しないように）。'],
+    ['再', '集合住宅で「会えた」を長押ししたときの質問と、メモの画面に、部屋番号を出すようにしました。'],
+    ['再', '新しく入れた再訪問は、1日のあいだ、再訪問のリストのいちばん上に「新しく入れました」と出ます。'],
+    ['記', '集合住宅で部屋番号を押してえらんだあと、画面を閉じて開き直しても、えらんだ部屋から始まるようにしました。'],
+    ['係', '区域係は、集合住宅の部屋の、前の日の記録も取り消せるようになりました（部屋の画面の「最後の記録」の［直す］）。']
+  ] },
   { v: '2026.13.245', items: [ // 起動時のお知らせには出さない（2026-12-23 R A さんの決め）
     ['✎', '再訪問のリストで、家の名前を自分の覚えやすい呼び方に変えられるようになりました（例：「角の青い屋根の家」）。'],
     ['✎', 'カードの名前の横の✎を押すと変えられます。変えた名前はあなたにだけ見えます（係やほかの人には見えません）。']
@@ -7980,6 +7991,10 @@ function seqShowRoom(S) {
   const z = S.clientHeight ? sr.height / S.clientHeight : 1;
   S.scrollTop += Math.min(top - sr.top - 12, Math.max(0, bot - sr.bottom + 16)) / (z > 0 ? z : 1);
 }
+/* 部屋番号を押してえらんだ部屋（まだ今日の記録がないもの）を覚えておく。画面を閉じて同じ建物を開き直しても、その部屋から始める
+   （開き直すと最初の部屋にもどり、そのまま記録して別の部屋に入るのを防ぐ・こまったこと yuog37・2026-12-24）。30分・この端末を開いている間だけ */
+let seqPicked = null; // { hid, unit, at }
+const SEQ_PICK_MS = 30 * 60000;
 function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋まで進んだ画面で開く（2026.13.200）
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
@@ -8000,14 +8015,20 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   })();
   const isMine = u => !mine || mine.has(u);
   const cf0 = startUnit ? null : cardRoomFn(h0); // 留守宅カード・おすすめの地図から開いたときは、はじめに、これから訪ねる部屋をえらぶ（監査 M1）
+  // 前に自分でえらんだ部屋（まだ今日の記録がない・拒否でない）があれば、そこから。記録した部屋は覚えない（次に開いたら、今までどおり、まだの最初の部屋）
+  if (!startUnit && !finished && !cf0 && seqPicked && seqPicked.hid === hid && Date.now() - seqPicked.at < SEQ_PICK_MS && h0.units.includes(seqPicked.unit) && !doneToday(seqPicked.unit) && !isRef(seqPicked.unit)) startUnit = seqPicked.unit;
   let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : cf0 && h0.units.some(u => cf0(K(hid, u)) === 'hl') ? h0.units.findIndex(u => cf0(K(hid, u)) === 'hl') : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
   if (finished) idx = h0.units.length; // 「最後の部屋まで進みました」の画面
   if (idx < 0) idx = h0.units.length; // すべて入力済み
-  const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length };
+  // 部屋を自分でえらぶまで、どの部屋もえらばない（「会えた」「留守」も出さない）。はじめの部屋がえらばれたまま記録して、
+  // 別の部屋の記録・再訪問になった（こまったこと yuog37・R A さんの決め・2026-12-24）。部屋を決めて開いたとき（startUnit）・前にえらんだ部屋があるときは、その部屋
+  const hint = !startUnit && !finished && idx < h0.units.length; // まだの部屋があるのに、部屋を決めずに開いた
+  if (hint) idx = h0.units.length;
+  const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length, none: hint };
   const go = i => {
     const n = (houseById(hid) || h0).units.length;
     idx = Math.max(0, i);
-    Object.assign(st, { step: 'result', age: null, interest: null, override: false, finished: idx >= n });
+    Object.assign(st, { step: 'result', age: null, interest: null, override: false, finished: idx >= n, none: false });
     paint();
   };
   // 記録したあとも同じ部屋のまま（次の部屋へ自動で進まない。部屋の移動は上の部屋番号を押す・R A さん・2026-12-23）
@@ -8044,9 +8065,11 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       ? `<div class="ustrips">${groups.map(([g, us]) => `<p class="ugrp">${esc(g || 'そのほか')}</p>${us.length ? `<div class="unitstrip">${us.map(chip).join('')}</div>` : '<p class="muted ufnone">部屋なし</p>'}`).join('')}</div>`
       : `<div class="unitstrip">${h.units.map(chip).join('')}</div>`;
     b += banNotice(h) + bldMemoHtml(h);
-    if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx], { all: true, cur: st.finished ? '' : h.units[idx], back: st.step !== 'result' ? null : () => openAptSeq(hid, (houseById(hid) || h).units[idx], st.finished) }); // 注意（！）。行を押すと直す・外す
+    if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx], { all: true, cur: st.finished ? '' : h.units[idx], back: st.step !== 'result' ? null : st.none ? () => openAptSeq(hid) : () => openAptSeq(hid, (houseById(hid) || h).units[idx], st.finished) }); // 注意（！）。行を押すと直す・外す
     if (st.finished) {
-      b += `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
+      b += st.none
+        ? `<div class="notice pickroom" role="status"><b>部屋番号を押してください。</b>押した部屋の「会えた」「留守」が出ます。</div>${navLink(h)}${isSimple() ? '' : '<button class="btn block" id="seqBack">建物の編集</button>'}`
+        : `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
         <button class="btn primary block" data-close>閉じる</button>
         ${isSimple() ? '' : '<button class="btn block" id="seqBack">建物の編集</button>'}`;
     } else {
@@ -8076,7 +8099,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     const S = $('#sheet'), k = st.finished ? null : K(hid, h.units[idx]);
     seqShowRoom(S); // 部屋の一覧が長いときも、今の部屋の「会えた・留守」が見えるところまで動かす（点検④U2）
     if (!st.finished && window.bindFixLine) window.bindFixLine(S, () => openAptSeq(hid, h.units[idx])); // 不具合C：直したあとも同じ部屋にもどる
-    $$('[data-jump]', S).forEach(x => x.onclick = () => go(Number(x.dataset.jump)));
+    $$('[data-jump]', S).forEach(x => x.onclick = () => { const j = Number(x.dataset.jump), uj = h.units[j]; seqPicked = uj != null ? { hid, unit: uj, at: Date.now() } : null; go(j); });
     bindAskOutside(S, st, paint);
     bindResultPress(S, (r, long) => {
       if (!long && lastRec && lastRec.u === h.units[idx] && lastRec.r === r && Date.now() - lastRec.at < 1500) return; // 同じボタンの二度押し（監査 M1）。押しまちがえて別のボタンを押し直すのは受ける
@@ -10019,11 +10042,17 @@ function renderFollowList() {
     metold: (a, b) => (metAt(a[0]) < metAt(b[0]) ? -1 : 1),
     terr: (a, b) => cmpNo((terrById(houseById(parseKey(a[0])[0]).terrId) || {}).no || '', (terrById(houseById(parseKey(b[0])[0]).terrId) || {}).no || '')
   };
-  list.sort((a, b) => (pins.has(b[0]) ? 1 : 0) - (pins.has(a[0]) ? 1 : 0) || (cmp[sort] || cmp.idle)(a, b)); // ピン留めはいつも上
+  // 新しく入れた家（24時間以内）は、どの並び順でも上に（ピン留めの下・新しい順）。「入れたのに出ない」と思わないように（こまったこと yuog37・2026-12-24）
+  const newAt = e => (followIsNew(e[1]) ? Date.parse(e[1].since) : 0);
+  list.sort((a, b) => (pins.has(b[0]) ? 1 : 0) - (pins.has(a[0]) ? 1 : 0) || newAt(b) - newAt(a) || (cmp[sort] || cmp.idle)(a, b)); // ピン留めはいつも上
   if (followHold) { // タブにいるあいだは、前に表示した順のまま。新しく入った家は下に足す（外して取り消した家は元の場所にもどる）
     const at = new Map(followHold.map((k, i) => [k, i])), big = followHold.length;
-    list = list.map((e, i) => [e, at.has(e[0]) ? at.get(e[0]) : big + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
-    followHold = followHold.concat(list.map(e => e[0]).filter(k => !at.has(k)));
+    // タブにいるあいだに新しく入った家：いま入れた家（24時間以内）はいちばん上、ほかは下に足す
+    // （ピン留めの家は並びの頭にあるので、その下。外した家の場所は覚えたままにする）
+    const n0 = list.length, pinN = followHold.filter(k => pins.has(k)).length;
+    list = list.map((e, i) => [e, at.has(e[0]) ? at.get(e[0]) : followIsNew(e[1]) ? pinN - 0.5 + i / (2 * n0 + 2) : big + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    const add = list.map(e => e[0]).filter(k => !at.has(k)), addNew = add.filter(k => followIsNew(D().follows[k]));
+    followHold = followHold.slice(0, pinN).concat(addNew, followHold.slice(pinN), add.filter(k => !addNew.includes(k)));
   } else followHold = list.map(e => e[0]);
   const ancOf = () => (followAnchor ? [...box.querySelectorAll('.fcard[data-fk]')].find(c => c.dataset.fk === followAnchor) : null);
   const anc = ancOf(), ar = anc ? anc.getBoundingClientRect() : null;
@@ -10035,6 +10064,7 @@ function renderFollowList() {
   if (anc2) { const d = anc2.getBoundingClientRect().top - ancTop, sc = $('#view-follow'); if (Math.abs(d) >= 1) sc.scrollTop += d; }
   paintFollowBk();
 }
+const followIsNew = f => { const t = f && Date.parse(f.since); return !!t && Date.now() - t < DAY && Date.now() - t > -10 * 60000; };
 function followCard(k, f, pinned) {
   const [hid, unit] = parseKey(k), h = houseById(hid), t = terrById(h.terrId);
   const stg = followStage(f), d = followIdle(f), met = sum(k).met, memo = memoOf(k), nick = nickOf(k);
@@ -10048,7 +10078,7 @@ function followCard(k, f, pinned) {
     <div class="fhead"><button type="button" class="pinbtn" data-pin="${esc(k)}" aria-pressed="${pinned}" aria-label="${pinned ? 'ピン留めを外す' : 'いつも上に表示する'}">📌</button>
       <span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span><button type="button" class="fname" data-fnick="${esc(k)}"><b>${nick ? `<span data-notr>${esc(nick)}</span>` : targetName(h, unit)}<span class="vh">（名前を変える）</span><span class="fnedit" aria-hidden="true">${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')}</span></b>${nick ? `<small class="forig">${targetName(h, unit)}</small>` : ''}</button>${met ? '' : '<span class="rusubadge">留守のまま</span>'}</div>
     ${met ? `<p class="metline">前回 会えた日：${fmtAtV(met)}（${slotShort(slotOf(new Date(met.at)))}）</p>` : '<p class="muted">まだ会えた記録はありません</p>'}
-    <p class="muted">最後の記録から ${d}日${state}${myPos ? `　ここから約${fmtDist(distM(myPos, [h.lat, h.lng]))}` : ''}</p>
+    ${followIsNew(f) ? '<p class="fnew"><span>新しく入れました</span></p>' : ''}<p class="muted">最後の記録から ${d}日${state}${myPos ? `　ここから約${fmtDist(distM(myPos, [h.lat, h.lng]))}` : ''}</p>
     <div class="stamps"><button type="button" class="choice c-met" data-fstamp="met" data-key="${esc(k)}"><i class="pin mini st-met">会</i>会えた</button>
       <button type="button" class="choice c-away" data-fstamp="away" data-key="${esc(k)}"><i class="pin mini st-away">留</i>留守</button></div>
     ${memo && memo.next ? `<p class="nextline">次の約束：${esc(fmtNext(memo.next))}</p>` : ''}
