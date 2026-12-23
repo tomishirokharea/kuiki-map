@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.244"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.245"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -792,6 +792,11 @@ button.appverbtn{display:block;width:100%;min-height:44px;margin:12px 0 0;paddin
 .fcard.pinned{box-shadow:0 0 0 3px var(--terr)}
 .fhead{display:flex;align-items:center;gap:8px}
 .fhead b{font-size:19px;flex:1;min-width:0;overflow-wrap:anywhere}
+.fname{flex:1;min-width:0;min-height:44px;display:block;border:0;background:none;padding:2px 0;text-align:left;color:inherit;font:inherit;cursor:pointer} /* 再訪問の名前（押すと名前を変える・2026.13.245） */
+.fname b{display:block;font-size:19px;overflow-wrap:anywhere}
+.fname .fnedit{display:inline-grid;place-items:center;width:30px;height:30px;margin-left:6px;vertical-align:-6px;border-radius:50%;border:1.5px solid var(--line);color:var(--ink2)}
+.fname .fnedit svg{width:17px;height:17px}
+.fname .forig{display:block;font-size:14px;font-weight:400;color:var(--ink2)}
 .pinbtn{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:20px;filter:grayscale(1);opacity:.55}
 .pinbtn[aria-pressed="true"]{filter:none;opacity:1;border-color:var(--terr);background:var(--terr-soft)}
 .stamps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}
