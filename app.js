@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.247';
+var APP_JS_VER = '2026.13.248';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2470,7 +2470,7 @@ async function logout() {
       ? 'この端末から、区域マップの情報と招待リンクを消します。よろしいですか？（送り終えた奉仕時間・自分の予定・再訪問のメモは、もう一度登録すると戻ります）'
       : 'この端末から、区域マップの情報と招待リンクを消します。奉仕時間、自分の予定（このスマホだけの記録）も消えます。よろしいですか？';
   if (!await ask(q)) return;
-  [TOKEN_KEY, QUEUE_KEY, OLD_CACHE_KEY, SYNC_KEY, PENDING_KEY, JOIN_KEY, FAILED_KEY, ME_KEY, ORPHAN_KEY, HF_KEY, AR_KEY, SYNC_NOTE_KEY].forEach(lsDel); // 取っておいた変更も消す（監査5 M-2）
+  [TOKEN_KEY, QUEUE_KEY, OLD_CACHE_KEY, SYNC_KEY, PENDING_KEY, JOIN_KEY, FAILED_KEY, ME_KEY, ORPHAN_KEY, HF_KEY, AR_KEY, SYNC_NOTE_KEY, SEQ_PICK_KEY].forEach(lsDel); seqPicked = null; // 取っておいた変更も消す（監査5 M-2）
   clearAllMemos(true);
   clearTimeout(Store.cacheTimer);
   Store.inactive = true; // このあと保存し直さないように
@@ -3227,6 +3227,10 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.248', items: [ // 起動時のお知らせには出さない（不具合の直し・R A さん 2026-12-24）
+    ['直', '集合住宅・二世帯：自分でえらんだ部屋（世帯）を30分おぼえ、画面が開き直されても（地図の建物をもう一度押す・建物の編集からもどる・アプリの読み直し）、最初の部屋にだまってもどらないようにしました。'],
+    ['記', '集合住宅・二世帯を開いたとき、今までどおり、まだ訪ねていない最初の部屋（世帯）がえらばれた形にもどしました。']
+  ] },
   { v: '2026.13.247', items: [ // 起動時のお知らせには出さない（案内の字を消すだけ・R A さん・2026-12-24）
     ['記', '集合住宅を開いたときの「部屋番号を押してください」の案内の字をなくしました（部屋番号を押すと、今までどおり「会えた」「留守」が出ます）。二世帯の「世帯を押すと…」の字も同じです。']
   ] },
@@ -7994,10 +7998,20 @@ function seqShowRoom(S) {
   const z = S.clientHeight ? sr.height / S.clientHeight : 1;
   S.scrollTop += Math.min(top - sr.top - 12, Math.max(0, bot - sr.bottom + 16)) / (z > 0 ? z : 1);
 }
-/* 部屋番号を押してえらんだ部屋（まだ今日の記録がないもの）を覚えておく。画面を閉じて同じ建物を開き直しても、その部屋から始める
-   （開き直すと最初の部屋にもどり、そのまま記録して別の部屋に入るのを防ぐ・こまったこと yuog37・2026-12-24）。30分・この端末を開いている間だけ */
+/* 自分でえらんだ部屋・世帯（部屋番号を押した・記録した）を30分おぼえておく。画面が開き直されても（地図の建物をもう一度押す・建物の編集からもどる・
+   アプリの読み直し）、システムがだまって最初の部屋にえらび直さない（えらんだ 102 が 301 にもどり、301 に記録が入った・こまったこと yuog37・R A さん 2026-12-24）。
+   読み直しのあとも残るように、この端末に置く（家の番号と部屋番号だけ） */
+const SEQ_PICK_MS = 30 * 60000, SEQ_PICK_KEY = 'kuiki_seq_pick';
 let seqPicked = null; // { hid, unit, at }
-const SEQ_PICK_MS = 30 * 60000;
+function seqPickSet(hid, unit) {
+  seqPicked = unit != null && unit !== '' ? { hid, unit, at: Date.now() } : null;
+  if (seqPicked) lsSet(SEQ_PICK_KEY, JSON.stringify(seqPicked)); else lsDel(SEQ_PICK_KEY); // 置けなくても、開いている間はおぼえている。ログアウトで消す
+}
+function seqPickGet(hid, units) { // おぼえている部屋（この建物・30分以内・今もある部屋）。なければ null
+  if (!seqPicked) { try { const o = JSON.parse(lsGet(SEQ_PICK_KEY) || 'null'); if (o && typeof o.hid === 'string' && typeof o.unit === 'string' && typeof o.at === 'number') seqPicked = o; } catch (e) { /* こわれていたら使わない */ } }
+  const p = seqPicked, dt = p ? Date.now() - p.at : -1;
+  return p && p.hid === hid && dt >= 0 && dt < SEQ_PICK_MS && units.includes(p.unit) ? p.unit : null;
+}
 function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋まで進んだ画面で開く（2026.13.200）
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
@@ -8018,24 +8032,20 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   })();
   const isMine = u => !mine || mine.has(u);
   const cf0 = startUnit ? null : cardRoomFn(h0); // 留守宅カード・おすすめの地図から開いたときは、はじめに、これから訪ねる部屋をえらぶ（監査 M1）
-  // 前に自分でえらんだ部屋（まだ今日の記録がない・拒否でない）があれば、そこから。記録した部屋は覚えない（次に開いたら、今までどおり、まだの最初の部屋）
-  if (!startUnit && !finished && seqPicked && seqPicked.hid === hid && Date.now() - seqPicked.at < SEQ_PICK_MS && h0.units.includes(seqPicked.unit) && !visitedSince(K(hid, seqPicked.unit), todayIso()) && !isRef(seqPicked.unit)) startUnit = seqPicked.unit;
+  // 前に自分でえらんだ部屋（30分以内）があれば、そこから。なければ今までどおり、まだの最初の部屋（留守宅カード・おすすめの地図では、これから訪ねる最初の部屋）
+  if (!startUnit && !finished) startUnit = seqPickGet(hid, h0.units) || undefined;
   let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : cf0 && h0.units.some(u => cf0(K(hid, u)) === 'hl') ? h0.units.findIndex(u => cf0(K(hid, u)) === 'hl') : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
   if (finished) idx = h0.units.length; // 「最後の部屋まで進みました」の画面
   if (idx < 0) idx = h0.units.length; // すべて入力済み
-  // 部屋を自分でえらぶまで、どの部屋もえらばない（「会えた」「留守」も出さない）。はじめの部屋がえらばれたまま記録して、
-  // 別の部屋の記録・再訪問になった（こまったこと yuog37・R A さんの決め・2026-12-24）。部屋を決めて開いたとき（startUnit）・前にえらんだ部屋があるときは、その部屋
-  const hint = !startUnit && !finished && idx < h0.units.length; // まだの部屋があるのに、部屋を決めずに開いた
-  if (hint) idx = h0.units.length;
-  const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length, none: hint };
+  const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length };
   const go = i => {
     const n = (houseById(hid) || h0).units.length;
     idx = Math.max(0, i);
-    Object.assign(st, { step: 'result', age: null, interest: null, override: false, finished: idx >= n, none: false });
+    Object.assign(st, { step: 'result', age: null, interest: null, override: false, finished: idx >= n });
     paint();
   };
   // 記録したあとも同じ部屋のまま（次の部屋へ自動で進まない。部屋の移動は上の部屋番号を押す・R A さん・2026-12-23）
-  const stay = u => { const j = (houseById(hid) || h0).units.indexOf(u); go(j < 0 ? idx : j); };
+  const stay = u => { seqPickSet(hid, u); const j = (houseById(hid) || h0).units.indexOf(u); go(j < 0 ? idx : j); };
   // 記録した直後（1.5秒）の同じ部屋の「会えた」「留守」は、二度押しとして受けない（同じ部屋に残るようになったため・監査 M1）。
   // 「取り消す」は、閉じたあと同じ部屋の画面を開き直す（監査 L5）
   let lastRec = null;
@@ -8068,11 +8078,9 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       ? `<div class="ustrips">${groups.map(([g, us]) => `<p class="ugrp">${esc(g || 'そのほか')}</p>${us.length ? `<div class="unitstrip">${us.map(chip).join('')}</div>` : '<p class="muted ufnone">部屋なし</p>'}`).join('')}</div>`
       : `<div class="unitstrip">${h.units.map(chip).join('')}</div>`;
     b += banNotice(h) + bldMemoHtml(h);
-    if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx], { all: true, cur: st.finished ? '' : h.units[idx], back: st.step !== 'result' ? null : st.none ? () => openAptSeq(hid) : () => openAptSeq(hid, (houseById(hid) || h).units[idx], st.finished) }); // 注意（！）。行を押すと直す・外す
+    if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx], { all: true, cur: st.finished ? '' : h.units[idx], back: st.step !== 'result' ? null : () => openAptSeq(hid, (houseById(hid) || h).units[idx], st.finished) }); // 注意（！）。行を押すと直す・外す
     if (st.finished) {
-      b += st.none
-        ? `<p class="vh pickroom" role="status">部屋番号を押してください。</p>${navLink(h)}${isSimple() ? '' : '<button class="btn block" id="seqBack">建物の編集</button>'}`
-        : `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
+      b += `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
         <button class="btn primary block" data-close>閉じる</button>
         ${isSimple() ? '' : '<button class="btn block" id="seqBack">建物の編集</button>'}`;
     } else {
@@ -8102,7 +8110,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
     const S = $('#sheet'), k = st.finished ? null : K(hid, h.units[idx]);
     seqShowRoom(S); // 部屋の一覧が長いときも、今の部屋の「会えた・留守」が見えるところまで動かす（点検④U2）
     if (!st.finished && window.bindFixLine) window.bindFixLine(S, () => openAptSeq(hid, h.units[idx])); // 不具合C：直したあとも同じ部屋にもどる
-    $$('[data-jump]', S).forEach(x => x.onclick = () => { const j = Number(x.dataset.jump), uj = h.units[j]; seqPicked = uj != null ? { hid, unit: uj, at: Date.now() } : null; go(j); });
+    $$('[data-jump]', S).forEach(x => x.onclick = () => { const j = Number(x.dataset.jump), uj = h.units[j]; if (uj != null) seqPickSet(hid, uj); go(j); });
     bindAskOutside(S, st, paint);
     bindResultPress(S, (r, long) => {
       if (!long && lastRec && lastRec.u === h.units[idx] && lastRec.r === r && Date.now() - lastRec.at < 1500) return; // 同じボタンの二度押し（監査 M1）。押しまちがえて別のボタンを押し直すのは受ける
@@ -8120,7 +8128,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
       const r = st.ask || 'met';
       if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; paint(); if (metNext(st, k, save)) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ（2026-12-23）
       if (x.dataset.fol !== '1') save(r, {});
-      else if (r === 'away') { const i = idx, u2 = houseById(hid).units[i]; awayFollow(hid, u2, true, () => openAptSeq(hid, u2)); } // 留守を記録して再訪問に。メモを閉じると同じ部屋にもどる（次へは自動で進まない・2026-12-23）
+      else if (r === 'away') { const i = idx, u2 = houseById(hid).units[i]; seqPickSet(hid, u2); awayFollow(hid, u2, true, () => openAptSeq(hid, u2)); } // 留守を記録して再訪問に。メモを閉じると同じ部屋にもどる（次へは自動で進まない・2026-12-23）
       else { st.step = 'memo'; paint(); }
     });
     $$('[data-memosave]', S).forEach(x => x.onclick = () => {
