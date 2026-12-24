@@ -90,7 +90,7 @@ async function main() {
     // AS-1・AS-2
     await pg.evaluate(hid => openAptSeq(hid), A.hid); await w();
     const r0 = await pg.evaluate(() => { const S = document.getElementById('sheet'); return { room: (S.querySelector('.seqroom b') || {}).textContent || '', cur: !!S.querySelector('.uchip.cur'), res: !!S.querySelector('[data-res]'), msg: (S.querySelector('.pickroom') || {}).textContent || '', box: !!S.querySelector('.notice.pickroom'), chips: S.querySelectorAll('.uchip').length }; });
-    ok(!r0.room && !r0.cur && !r0.res && !r0.box && r0.chips === 4, 'AS-0 開いたとき：どの部屋もえらばれていない・会えた／留守は出ない・案内の字の枠も出ない（2026.13.247）', r0);
+    ok(A.units.includes(r0.room) && r0.cur && r0.res && !r0.box && !r0.msg && r0.chips === 4, 'AS-0 開いたとき：今までどおり、まだの最初の部屋がえらばれている・案内の字は出ない（2026.13.248）', r0);
     await click(`#sheet .uchip[data-jump="3"]`);
     await press('#sheet [data-res="met"]', 850);
     const a1 = await pg.evaluate(() => { const a = document.querySelector('#sheet .askbox .askroom'); return a ? a.textContent : null; });
@@ -153,18 +153,28 @@ async function main() {
     await pg.evaluate(() => closeSheet()); await w();
     await pg.evaluate(hid => onHouseTap ? openAptSeq(hid) : 0, A.hid); await w();
     const r2 = (await loc(k3)).room;
-    ok(r1 === '' && r2 === A.units[2], 'AS-6a 部屋番号を押して閉じ、開き直す → えらんだ部屋から', { r1, r2 });
+    ok(r2 === A.units[2], 'AS-6a 部屋番号を押して閉じ、開き直す → えらんだ部屋から', { r1, r2 });
     await press('#sheet [data-res="away"]', 60); await yes();
     await pg.evaluate(() => closeSheet()); await w();
     await pg.evaluate(hid => openAptSeq(hid), A.hid); await w();
     const r3 = (await loc(k3)).room;
-    ok(r3 === '', 'AS-6b 記録した部屋は覚えない（えらばれていない形で開く）', { r3 });
+    ok(r3 === A.units[2], 'AS-6b 記録したあとに開き直しても、記録した部屋のまま（最初の部屋にだまってもどらない・2026.13.248）', { r3 });
+    // AS-6e：アプリの読み直しのあと（開いている間の覚えが消えても、端末に置いた覚えから）
     await click(`#sheet .uchip[data-jump="1"]`);
-    await pg.evaluate(() => { closeSheet(); seqPicked.at = Date.now() - 31 * 60000; }); await w();
+    await pg.evaluate(() => { closeSheet(); seqPicked = null; }); await w();
     await pg.evaluate(hid => openAptSeq(hid), A.hid); await w();
-    ok((await loc(k3)).room === '', 'AS-6c 30分たったら、えらばれていない形で開く', await loc(k3));
+    ok((await loc(k3)).room === A.units[1], 'AS-6e 読み直しのあとも、えらんだ部屋から（端末に置いた覚え）', await loc(k3));
+    // AS-6f：建物の編集からもどっても、えらんだ部屋のまま
+    await pg.evaluate(hid => { openBuilding(hid); }, A.hid); await w();
+    await pg.evaluate(hid => openAptSeq(hid), A.hid); await w();
+    ok((await loc(k3)).room === A.units[1], 'AS-6f 建物の編集を開いてもどっても、えらんだ部屋のまま', await loc(k3));
+    await click(`#sheet .uchip[data-jump="1"]`);
+    await pg.evaluate(() => { closeSheet(); seqPicked.at = Date.now() - 31 * 60000; lsSet(SEQ_PICK_KEY, JSON.stringify(seqPicked)); }); await w();
+    await pg.evaluate(hid => openAptSeq(hid), A.hid); await w();
+    { const r = (await loc(k3)).room, first = await pg.evaluate(hid => { const h = houseById(hid), s0 = unitDoneSince(h); return h.units.find(u => !dncAt(K(hid, u)) && !visitedSince(K(hid, u), s0)) || ''; }, A.hid);
+      ok(r !== '' && r === first, 'AS-6c 30分たったら、今までどおり、まだの最初の部屋', { r, first }); }
     const other = await pg.evaluate(hid => { const o = D().houses.find(x => x.type === 'apt' && x.id !== hid && x.units && x.units.length >= 2 && x.terrId && !Object.keys(D().dnc).some(k => k.indexOf(x.id + '|') === 0)); if (!o) return null; seqPicked = { hid, unit: 'x', at: Date.now() }; closeSheet(); openAptSeq(o.id); return o.id; }, A.hid); await w();
-    ok(!other || await pg.evaluate(() => !document.getElementById('sheet').hidden && !document.querySelector('#sheet .seqroom b') && !!document.querySelector('#sheet .pickroom')), 'AS-6d ほかの建物・もうない部屋の覚えは使わない（ふつうに開く）', other);
+    ok(!other || await pg.evaluate(oid => { const b = document.querySelector('#sheet .seqroom b'); return !document.getElementById('sheet').hidden && !!b && b.textContent !== 'x' && houseById(oid).units.some(u => uName(houseById(oid), u) === b.textContent); }, other), 'AS-6d ほかの建物・もうない部屋の覚えは使わない（ふつうに開く）', other);
 
     // AS-7：前の日の記録だけの部屋（ほかの人の記録）
     const u1 = A.units[1], k1 = `${A.hid}|${u1}`;
@@ -212,7 +222,7 @@ async function main() {
       const S = document.getElementById('sheet');
       return { hid: h.id, sel: !!S.querySelector('.du.sel'), res: !!S.querySelector('[data-res]'), msg: (S.querySelector('.okmsg') || {}).textContent || '' };
     }, A.hid); await w();
-    ok(!du.sel && !du.res && du.msg === '', 'AS-10a 二世帯：開いたとき、どちらの世帯もえらばれていない・会えた／留守は出ない・案内の字の枠も出ない（2026.13.247）', du);
+    ok(du.sel && du.res && du.msg === '', 'AS-10a 二世帯：開いたとき、今までどおり、まだの最初の世帯がえらばれている（2026.13.248）', du);
     await click('#sheet .du[data-du="下"]');
     await press('#sheet [data-res="met"]', 850);
     const d1 = await pg.evaluate(() => (document.querySelector('#sheet .askbox .askroom') || {}).textContent || '');

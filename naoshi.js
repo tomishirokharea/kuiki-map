@@ -524,10 +524,13 @@
     const since = unitDoneSince(h0);
     const isRef = u => !!dncAt(K(hid, u));
     const doneNow = u => !isRef(u) && visitedSince(K(hid, u), since);
-    // 世帯を自分でえらぶまで、どちらもえらばない（集合住宅の部屋と同じ。えらばれていた世帯にそのまま記録して、別の世帯の記録・再訪問になるのを防ぐ・こまったこと yuog37・2026-12-24）
-    const st = { unit: selUnit || null, step: 'result', age: null, interest: null, override: false };
+    // はじめは、前に自分でえらんだ世帯（30分以内・app.js seqPickGet）。なければ、まだ訪ねていない最初の世帯（留守宅カード・おすすめの地図からは、これから訪ねる世帯を先に）。
+    // 画面が開き直されても、えらんだ世帯からだまって別の世帯にもどらない（こまったこと yuog37・R A さん 2026-12-24）
+    const firstTodo = () => { const h = houseById(hid); if (!h) return null; const cf = typeof cardRoomFn === 'function' ? cardRoomFn(h) : null;
+      return (cf && h.units.find(u => cf(K(hid, u)) === 'hl')) || h.units.find(u => !doneNow(u) && !isRef(u)) || null; };
+    const st = { unit: selUnit || (typeof seqPickGet === 'function' && seqPickGet(hid, h0.units)) || firstTodo(), step: 'result', age: null, interest: null, override: false };
     let lastRec = null; // 記録した直後（1.5秒）の同じ世帯の同じボタンは、二度押しとして受けない（同じ世帯に残るようになったため。集合住宅と同じ）
-    const pick = u => { Object.assign(st, { unit: u, step: 'result', age: null, interest: null, override: false }); paint(); };
+    const pick = u => { if (u && typeof seqPickSet === 'function') seqPickSet(hid, u); Object.assign(st, { unit: u, step: 'result', age: null, interest: null, override: false }); paint(); };
     const save = (result, extra) => { const u = st.unit; recGuard(hid, u, () => { saveVisit(hid, u, result, extra, true); lastRec = { u, r: result, at: Date.now() }; pick(u); }); }; // 記録したあとも同じ世帯のまま（集合住宅と同じ・次の世帯へ自動で進まない・2026-12-24） // ほかの人の区域の確認は記録のときだけ（app.js・2026.13.196）
 
     const paint = () => {
@@ -593,7 +596,7 @@
         const r = st.ask || 'met';
         if (x.dataset.fol === 'm') { st.step = 'result'; st.ask = null; paint(); if (metNext(st, k, save)) paint(); return; } // 「会えた」で記録する：ふつうに押したのと同じ
         if (x.dataset.fol !== '1') save(r, {});
-        else if (r === 'away') { const u = st.unit; awayFollow(hid, u, true, () => openDuplex(hid, u)); } // 留守を記録して再訪問に。メモを閉じると同じ世帯にもどる（2026-12-24）
+        else if (r === 'away') { const u = st.unit; if (typeof seqPickSet === 'function') seqPickSet(hid, u); awayFollow(hid, u, true, () => openDuplex(hid, u)); } // 留守を記録して再訪問に。メモを閉じると同じ世帯にもどる（2026-12-24）
         else { st.step = 'memo'; paint(); }
       });
       $$('[data-memosave]', S).forEach(x => x.onclick = () => {

@@ -107,13 +107,13 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
   await shot('2-uketotta-ato');
   const cb = await pg.evaluate(() => { barHidden = false; renderHouses(); const b = document.querySelector('#cardBar'); return b && !b.hidden ? b.textContent.replace(/\s+/g, ' ') : ''; });
   ok(simple || /これから訪ねる家 7軒/.test(cb), `${tag}：RC-4 「?」の案内も「これから訪ねる家 7軒」`, cb);
-  { // RC-13（2026.13.246）：留守宅カードの地図から集合住宅を開く → はじめは部屋がえらばれていない。これから訪ねる部屋を押すと、その部屋の会えた・留守が出る
+  { // RC-13：留守宅カードの地図から集合住宅を開く → はじめは、これから訪ねる最初の部屋。ほかの、これから訪ねる部屋を押すと、その部屋の会えた・留守が出る
     const o = await pg.evaluate(async apt => { const wait = ms => new Promise(r => setTimeout(r, ms)); openAptSeq(apt); await wait(300);
-    const S = document.getElementById('sheet'), o = { noCur: !S.querySelector('.uchip.cur'), noRes: !S.querySelector('[data-res]') };
-    const c = S.querySelector('.uchip.rqc'); o.unit = houseById(apt).units[Number(c.dataset.jump)]; c.click(); await wait(300);
+    const S = document.getElementById('sheet'), o = { cur0: !!S.querySelector('.uchip.rqc.cur'), res0: !!S.querySelector('[data-res="met"]') };
+    const cs = [...S.querySelectorAll('.uchip.rqc')], c = cs[cs.length - 1]; o.unit = houseById(apt).units[Number(c.dataset.jump)]; c.click(); await wait(300);
     o.room = (S.querySelector('.seqroom b') || {}).textContent || ''; o.res = !!S.querySelector('[data-res="met"]') && !!S.querySelector('[data-res="away"]'); o.cur = !!S.querySelector('.uchip.rqc.cur');
     closeSheet(); return o; }, info.apt);
-    ok(o.noCur && o.noRes && o.room === o.unit && o.res && o.cur, `${tag}：RC-13 留守宅カードの地図：部屋はえらばれていない → 押した部屋の会えた・留守が出る`, o);
+    ok(o.cur0 && o.res0 && o.room === o.unit && o.res && o.cur, `${tag}：RC-13 留守宅カードの地図：はじめは、これから訪ねる部屋 → 押した部屋の会えた・留守が出る`, o);
   }
   // 2軒訪ねる（h0 また留守・h1 会えた）と集合住宅の1部屋（会えた）
   await pg.evaluate(({ hs, apt, aptUnits }) => {
@@ -244,25 +244,25 @@ for (const [w, simple] of [[390, false], [1280, false], [390, true]]) {
     const rq = [...document.querySelectorAll('.uchip.rqc')].map(b => (b.querySelector('.ust') || {}).textContent || '');
     const off = document.querySelectorAll('.uchip.st-off').length;
     const head = (document.querySelector('#sheet') || document.body).textContent;
-    const curRq = !document.querySelector('.uchip.cur') && !document.querySelector('#sheet [data-res]') && !!document.querySelector('#sheet .pickroom'); // はじめは、どの部屋もえらばれていない（部屋番号を押してから記録・2026.13.246）
+    const curRq = !!document.querySelector('.uchip.rqc.cur'); // はじめにえらばれる部屋は、これから訪ねる部屋（監査 M1・2026.13.248 で元にもどした）
     return { before, pins, rq, off, n, curRq, head: /これから訪ねる部屋 あと 2 室/.test(head) };
   }, info);
   ok(r.pins.length >= 1 && r.pins.every(([apt, w]) => apt ? w <= 36 : w <= 32), 'RC-12 印はもう少し小さく（30px・集合住宅34px）', r.pins);
   ok(r.before.rq === 0 && r.before.off === 0, 'RC-12 ふつうに開いた集合住宅の部屋は今までどおり', r.before);
   ok(JSON.stringify(r.rq) === JSON.stringify(['留', '留']) && r.off === r.n - 2, 'RC-12 おすすめの地図から開くと、訪ねる2部屋は点線の「留」、ほかはうすい灰色', r);
   ok(r.head, 'RC-12 見出しは「これから訪ねる部屋 あと 2 室」');
-  ok(r.curRq, 'RC-12 はじめは、どの部屋もえらばれていない（部屋番号を押してください）');
+  ok(r.curRq, 'RC-12 はじめにえらばれる部屋は、これから訪ねる部屋');
   { // RC-13：おすすめの地図でも同じ。押した部屋で「留守」を押すと、その部屋に記録される
     const o = await pg.evaluate(async apt => { const wait = ms => new Promise(r => setTimeout(r, ms)); openAptSeq(apt); await wait(300);
-    const S = document.getElementById('sheet'), o = { noCur: !S.querySelector('.uchip.cur'), noRes: !S.querySelector('[data-res]') };
-    const c = S.querySelector('.uchip.rqc'); o.unit = houseById(apt).units[Number(c.dataset.jump)]; c.click(); await wait(300);
+    const S = document.getElementById('sheet'), o = { cur0: !!S.querySelector('.uchip.rqc.cur'), res0: !!S.querySelector('[data-res="met"]') };
+    const cs = [...S.querySelectorAll('.uchip.rqc')], c = cs[cs.length - 1]; o.unit = houseById(apt).units[Number(c.dataset.jump)]; c.click(); await wait(300);
     o.room = (S.querySelector('.seqroom b') || {}).textContent || ''; o.res = !!S.querySelector('[data-res="met"]') && !!S.querySelector('[data-res="away"]'); o.cur = !!S.querySelector('.uchip.rqc.cur');
     closeSheet(); return o; }, info.apt);
     const rec = await pg.evaluate(async ({ apt, unit }) => { const wait = ms => new Promise(r => setTimeout(r, ms)); const n0 = D().visits.length; openAptSeq(apt, unit); await wait(300);
       const b = document.querySelector('#sheet [data-res="away"]'); b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); await wait(300);
       const y = document.querySelector('#askBox [data-askyes]'); if (y && !document.getElementById('askBox').hidden) { y.click(); await wait(300); }
       const v = D().visits.filter(x => x.houseId === apt && Date.now() - Date.parse(x.at) < 5000); return { n: D().visits.length - n0, units: v.map(x => x.unit + ':' + x.result).join() }; }, { apt: info.apt, unit: o.unit });
-    ok(o.noCur && o.noRes && o.room === o.unit && o.res && o.cur && rec.n === 1 && rec.units === o.unit + ':away', 'RC-13 おすすめの地図：部屋はえらばれていない → 押した部屋に記録される', { o, rec });
+    ok(o.cur0 && o.res0 && o.room === o.unit && o.res && o.cur && rec.n === 1 && rec.units === o.unit + ':away', 'RC-13 おすすめの地図：はじめは、これから訪ねる部屋 → 押した部屋に記録される', { o, rec });
   }
   ok(!errs.length, 'RC-12 画面のエラーなし', errs);
   await ctx.close();
