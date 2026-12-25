@@ -10928,7 +10928,7 @@ function finalizePools() {
       done.forEach(([t, p, at]) => {
         t.completedAt = at; t.completedPct = p.pct;
         const r = D().returns.find(x => x.id === t.poolRetId);
-        if (r) Object.assign(r, { completed: true, at, pct: p.pct });
+        if (r) Object.assign(r, { ra: r.ra || r.at, completed: true, at, pct: p.pct }); // ra＝本当に返した時（状況のグラフが使う・2026-12-25）
         t.awayPoolAt = null; t.poolRetId = null;
       });
     });

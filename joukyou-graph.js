@@ -146,7 +146,7 @@
       if (kindOf(v, curKey, day, list, i, '') === 'card') return false;
       if (myRev && myRev(v)) return true;
       const t = Date.parse(v.at);
-      if (heldAt && isFinite(t) && !heldAt(v.t || terr, t)) return true; // だれもカードを持っていない区域の記録（区域は記録した時の区域 v.t。線を引き直して家が移っても、その時の区域で見る）
+      if (heldAt && isFinite(t) && !heldAt(terr, t)) return true; // だれもカードを持っていない区域の記録
       if (!isFinite(t) || !v.by) return false; // 人が分からない記録は、くり返しを見分けない
       for (let j = i + 1; j < list.length; j++) { // 新しい順なので、この記録より後ろが前の記録
         const w = list[j];
@@ -372,24 +372,35 @@
   /* 区域ごとの「カードを受け取っていたあいだ」（2026-12-25）。次のものから作る：
      ・返却の記録の受け取り（lentAt）〜返却（ra＝本当に返した時。留守宅カードで回り終えると at が回り終えた日に書きかわるため、ra があればそちらを使う）
      ・今持っている人（lentAt〜）。受け取った時が分からない持ち主は、いつでも持っていたと見る（外しすぎないため）
-     ・紙の記録（S-13）の貸し出し：割り当てた日の0時〜返した日の終わり（返していなければ今まで）。今の紙の貸し出し（paperLentAt）も同じ
+     ・紙の記録（S-13）の貸し出し：割り当てた日の0時〜返した日の終わり。今の紙の貸し出し（paperLentAt）は、貸した日の0時から今まで
      スマホの時計のずれを考えて、前後に10分の余裕をみる */
-  function heldFrom(returns, territories, s13) {
+  function heldFrom(returns, territories, s13, special) {
     const G = 10 * 60 * 1000, m = new Map();
     const add = (tid, s, e) => { if (!tid) return; let a = m.get(tid); if (!a) m.set(tid, a = []); a.push([s - G, e + G]); };
     const day0 = v => { const x = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return x ? new Date(+x[1], +x[2] - 1, +x[3]).getTime() : NaN; };
-    (returns || []).forEach(r => { if (!r) return; const s = Date.parse(r.lentAt), e = Date.parse(r.ra || r.at); if (isFinite(s) && isFinite(e)) add(String(r.terrId), s, e); });
+    (returns || []).forEach(r => {
+      if (!r) return;
+      const s = Date.parse(r.lentAt);
+      let e = Date.parse(r.ra || r.at);
+      // ra のない、留守宅カードで回り終えた古い記録（2026.13.250 より前）：at は回り終えた日なので、1回目を終えた日（firstAt）の終わりまでと見る
+      if (!r.ra && r.pool && r.completed && r.firstAt) { const f = new Date(r.firstAt); if (!isNaN(f)) e = Math.min(e, new Date(f.getFullYear(), f.getMonth(), f.getDate() + 1).getTime() - 1); }
+      if (isFinite(s) && isFinite(e)) add(String(r.terrId), s, e);
+    });
     (territories || []).forEach(t => {
       if (!t) return;
       if (t.holder) { const s = Date.parse(t.lentAt); add(String(t.id), isFinite(s) ? s : -Infinity, Infinity); }
       else if (t.paperLentAt) { const s = day0(t.paperLentAt); if (isFinite(s)) add(String(t.id), s, Infinity); }
     });
-    (s13 || []).forEach(r => {
-      if (!r || r.kind !== 'a') return;
-      const s = day0(r.a), e = r.c ? day0(r.c) + DAY - 1 : Infinity;
+    (s13 || []).forEach(r => { // 返した日のない行は見ない（今の紙の貸し出しは paperLentAt で見る。古い書き写しの返した日の空欄で、いつまでも持っていたことにしない）
+      if (!r || r.kind !== 'a' || !r.c) return;
+      const s = day0(r.a), e = day0(r.c) + DAY - 1;
       if (isFinite(s) && e >= s) add(String(r.terrId), s, e);
     });
-    return (tid, t) => { const a = m.get(String(tid)); if (!a) return false; for (let i = 0; i < a.length; i++) if (t >= a[i][0] && t <= a[i][1]) return true; return false; };
+    const inA = (a, t) => { if (a) for (let i = 0; i < a.length; i++) if (t >= a[i][0] && t <= a[i][1]) return true; return false; };
+    // 特別区域（コンビニ・集合住宅など）の持ち主・一緒に回った人の記録は、家のふつうの区域では見分けられないので、
+    // その時どれかの特別区域をだれかが持っていたら、外さない（外しすぎないため。特別区域を使っていなければ何も変わらない）
+    const spIds = (special || []).map(String);
+    return (tid, t) => inA(m.get(String(tid)), t) || spIds.some(id => inA(m.get(id), t));
   }
   const api = { build, rollup, compare, detail, hourRuns, rate, recoRate, fillParts, recoLines, recoSumLine, skipLine, skipRefusedOf, heldFrom, FEW_BAR, FEW_ROW, SPLIT_DAYS, ymd, addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -528,12 +539,12 @@
     // 再訪問など、区域カード・留守宅カードを受け取っていない人の記録は数えない（2026-12-23）。自分の再訪問の記録は、ふり返りと同じ hjSkip で見分ける
     outRevisit: true, myRevisit: myRevFn(),
     // その時、だれかがその区域カードを受け取っていたか（返却の記録の受け取り〜返却と、今の持ち主。2026-12-25）
-    heldAt: heldFrom(d.returns, d.territories, d.s13) }; };
+    heldAt: heldFrom(d.returns, d.territories, d.s13, (d.territories || []).filter(t => t && isSpecial(t)).map(t => t.id)) }; };
   const heldSig = () => { // 返却の記録・持ち主・紙の貸し出しが変わったら作り直す（どの行の書きかえも拾うよう、全部の行を混ぜる）
     const d = D(); let h = 0;
     const mix = x => { for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; };
-    (d.returns || []).forEach(r => { if (r) mix(r.terrId + (r.lentAt || '') + (r.ra || r.at || '')); });
-    (d.territories || []).forEach(t => { if (t && (t.holder || t.paperLentAt)) mix(t.id + (t.holder || '') + (t.lentAt || '') + (t.paperLentAt || '')); });
+    (d.returns || []).forEach(r => { if (r) mix(r.terrId + (r.lentAt || '') + (r.ra || r.at || '') + (r.firstAt || '')); });
+    (d.territories || []).forEach(t => { if (t && (t.holder || t.paperLentAt || t.special)) mix(t.id + (t.holder || '') + (t.lentAt || '') + (t.paperLentAt || '') + (t.special ? 's' : '')); });
     (d.s13 || []).forEach(r => { if (r && r.kind === 'a') mix(r.terrId + (r.a || '') + (r.c || '')); });
     return h;
   };
