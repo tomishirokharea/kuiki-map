@@ -469,7 +469,7 @@
     const part = [...box.querySelectorAll('.okmsg')].find(p => /今日のあなたの範囲/.test(p.textContent));
     const nm = nameOf(r.t);
     box.innerHTML = `<p class="lgtitle"><b><span>区域${esc(r.t.no)}</span>${nm ? ` <span>${esc(nm)}</span>` : ''}</b>${own ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}</p>
-      ${n.todo ? `<p class="kleft">あと <b>${n.todo}</b> 軒</p>` : '<p class="okmsg"><b>すべての家に緑のチェックがつきました。</b>区域を回り終えました。</p>'}
+      ${n.todo ? `<p class="kleft">あと <b>${n.todo}</b> 軒</p>` : `<p class="okmsg"><b>${n.out ? '訪ねる家すべてに緑のチェックがつきました。' : 'すべての家に緑のチェックがつきました。'}</b>区域を回り終えました。</p>`}
       <div class="progress big" role="progressbar" aria-valuenow="${r.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${r.pct}%"></i></div>
       ${n.out ? `<p class="muted"><small>住居以外（店・会社など）の${n.out}軒は、割合に入れていません</small></p>` : ''}
       <div id="kLgKeep"></div>

@@ -4745,7 +4745,7 @@ function houseIcon(h, ff, locked) {
       const us = targets(h).filter(u => !dncAt(K(h.id, u))), ks = us.filter(u => !outAt(h, u)).map(u => K(h.id, u));
       if (ks.length && ks.every(k => pinState(k, since) !== 'plain')) st = 'done';
       // 訪ねなくてよい住居以外の部屋だけの建物（まだだれも訪ねていない）は、うすい灰色（2026-12-25）
-      else if (!ks.length && us.length && us.every(u => pinState(K(h.id, u), since) === 'plain')) st = 'out';
+      else if (!ks.length && us.length) st = us.some(u => pinState(K(h.id, u), since) !== 'plain') ? 'done' : us.some(u => recentMet(K(h.id, u))) ? 'prev' : 'out'; // 小さな点（dotStyle）と同じ順（独立監査 4）
     }
     const rq = ffCard && st === 'hl'; // 留守宅カードの地図で、まだの部屋がある建物（白い地に黄色の点線・数字はカードのまだの部屋）
     const left = ffCard && ff && !locked ? targets(h).filter(u => ff(K(h.id, u)) === 'hl').length : aptTodo(h, since);
@@ -4963,6 +4963,7 @@ function setZoomHint(need) {
 }
 function toggleLegend(open) {
   const on = open === undefined ? $('#legend').hidden : open;
+  if (on && $('#legend').hidden) $('#legendKeys').open = false; // 開くときだけ決める（すべての印の見かたは、はじめはたたむ。描きなおしでは閉じない）
   if (on) renderLegend();
   $('#legend').hidden = !on;
   $('#legendBtn').setAttribute('aria-expanded', String(on));
@@ -4972,17 +4973,17 @@ function renderLegend() {
   const box = $('#legendInfo'); if (!box) return;
   const r = roundTerr ? roundInfo(roundTerr) : null;
   $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : '印の見かた';
-  renderLegendNow(r);
-  if (!r) { box.innerHTML = ''; $('#legendKeys').open = !!$('#legendNow').hidden; return; } // 「この地図に出ている印」があるときは、すべての印の見かたはたたんでおく
+  renderLegendNow();
+  if (!r) { box.innerHTML = ''; return; } // すべての印の見かたは、はじめはたたんでおく（「この地図に出ている印」を先に見る。開いた人の操作を描きなおしで閉じない・独立監査 10）
   const n = r.c, total = n.todo + n.done + n.recent, pct = r.pct;
   const own = r.t.holder === me().id, lead = !own && isLead(r.t);
   const key = (cls, mark, label) => `<span><i class="pin mini st-plain${cls}">${mark}</i>${label}</span>`;
   let body = '';
   if (!n.todo) {
-    body = `<p class="okmsg"><b>すべての家に緑のチェックがつきました。</b>区域を回り終えました。</p>`;
+    body = n.out ? `<p class="okmsg"><b>訪ねる家すべてに緑のチェックがつきました。</b>区域を回り終えました。</p><p class="muted">うすい灰色の家は、訪ねなくてよい家です。</p>` : `<p class="okmsg"><b>すべての家に緑のチェックがつきました。</b>区域を回り終えました。</p>`;
   } else {
     body = `<p class="keys">${key('', '', `まだ ${n.todo}`)}${key(' done', '<u>✓</u>', `済み ${n.done - n.other}`)}${n.other ? key(' prev', '<u class="b">✓</u>', `ほかの人が会えた ${n.other}`) : ''}${n.recent ? key(' prev', '<u class="b">✓</u>', `最近会えた ${n.recent}`) : ''}${n.sp ? key(' dim sp', '<u class="sp">特</u>', `特別区域で回る ${n.sp}`) : ''}</p>
-      <p class="muted">緑のチェックが全部の家につくと完了です。</p>`;
+      <p class="muted">${n.out ? '緑のチェックが訪ねる家すべてにつくと完了です（うすい灰色の家は、訪ねなくてよい家です）。' : '緑のチェックが全部の家につくと完了です。'}</p>`;
   }
   if (n.todo && pct >= D().settings.donePct && own) {
     body = `<p class="okmsg"><b>ほぼ回り終えました（${pct}%）。</b>返却して完了にできます。残りの家は、次に区域カードとして受け取った人が回ります。</p>` + body;
@@ -5002,55 +5003,56 @@ function renderLegend() {
   if ($('#lgReturn')) $('#lgReturn').onclick = () => { toggleLegend(false); openReturnSheet(r.t.id); };
   if ($('#barSync')) { updateSyncAge(); $('#barSync').onclick = () => { $('#barAge').textContent = '更新しています…'; (Store.queue.length ? flush() : refresh(true)).catch(() => {}).then(updateSyncAge); }; }
 }
-/* 「?」の「この地図に出ている印」（2026-12-25 R A さん）：今の地図に出ている印だけを、絵と短い言葉で並べる（かんたん・くわしいとも）。
+/* 「?」の「この地図に出ている印」（2026-12-25 R A さん）：今の地図に描いた印だけを、絵と短い言葉で並べる（かんたん・くわしいとも）。
    全部の印は、くわしいモードの「すべての印の見かた」（#legendKeys）に残す。
-   見る家：留守宅カードの地図ならカードの家、区域を回っているならその区域の家、それ以外は地図に見えている家（多いときは4000軒まで） */
-function renderLegendNow(r) {
+   どの印を描いたかは、renderHouses が家の印を描くたびに LEG_SEEN に集める（地図と同じ決まりで分ける。留守宅カード・おすすめ・受け取る前の地図・再訪問の地図も、描いたとおり・独立監査 2） */
+let LEG_SEEN = { cat: new Set(), kinds: new Set(), outKind: '', dots: false };
+function legSeen(html) {
+  const m = /class="pin ([^"]*)"/.exec(html); if (!m) return;
+  const cl = new Set(m[1].split(' ')), S = LEG_SEEN.cat;
+  const c = cl.has('locked') ? 'locked' : cl.has('rq') ? 'rq' : cl.has('tried') ? 'tried' : cl.has('done') ? 'done' : cl.has('prev') ? 'prev' : cl.has('out') ? 'out'
+    : cl.has('sp') ? 'sp' : cl.has('dim') ? 'dim' : cl.has('st-dnc') ? 'dnc' : cl.has('st-skip') ? 'skip' : (cl.has('apt') || cl.has('dupx-pin')) ? '' : 'plain';
+  if (c) S.add(c);
+  if (cl.has('apt')) S.add('apt');
+  if (cl.has('prov')) S.add('prov');
+  if (/class="lk"/.test(html)) S.add('lock');
+  if (/class="rj"/.test(html)) S.add('dnc');
+  if (/class="sk"/.test(html)) S.add('skip');
+  if (cl.has('locked')) return; // 自分の区域以外の印には札を出さない
+  for (const x of html.matchAll(/class="kb k-(\w+)"/g)) { LEG_SEEN.kinds.add(x[1]); if (c === 'out' && x[1] !== 'lang' && !LEG_SEEN.outKind) LEG_SEEN.outKind = x[1]; }
+}
+function renderLegendNow() {
   const box = $('#legendNow'); if (!box) return;
-  const c = focusCard ? activeCards().find(x => x.id === focusCard) : null;
-  const has = new Set(), kinds = new Set();
-  let hs;
-  if (c) hs = [...new Set(c.keys.map(k => parseKey(k)[0]))].map(houseById).filter(Boolean);
-  else if (r) hs = housesOf(r.t.id);
-  else if (typeof map !== 'undefined' && map) { const b = map.getBounds(); hs = D().houses.filter(h => h.lat != null && b.contains([h.lat, h.lng])).slice(0, 4000); }
-  else hs = [];
-  for (const h of hs) {
-    if (h.type === 'apt') { has.add('apt'); if (h.lock) has.add('lock'); }
-    if (h.prov) has.add('prov');
-    const kd = h.type === 'apt' ? aptKind(h) : dispKind(h);
-    if (kd !== 'home') kinds.add(kd);
-    const since = periodStart(h);
-    for (const u of targets(h)) {
-      const k = K(h.id, u);
-      if (h.type === 'apt') { const uk = dispUnitKind(h, u); if (uk !== 'home') kinds.add(uk); }
-      if (dncAt(k)) { has.add(skipAt(k) ? 'skip' : 'dnc'); continue; }
-      const st = r && !c ? r.map.get(k) : null;
-      if (st === 'out' || (!st && outAt(h, u) && pinState(k, since) === 'plain')) has.add('out');
-      else if (st === 'sp') has.add('sp');
-      else if (st === 'done') has.add('done');
-      else if (st === 'other' || st === 'recent' || (!st && recentMet(k))) has.add('prev');
-      else if (!st && pinState(k, since) !== 'plain') has.add('done');
-      else has.add('plain');
-    }
-  }
-  if (c) { has.delete('plain'); has.delete('out'); has.add('rq'); }
+  const S = LEG_SEEN.cat, kinds = LEG_SEEN.kinds;
   const row = (icon, html) => `<div class="lgrow">${icon}<span>${html}</span></div>`;
-  const kb1 = kinds.size ? [...kinds][0] : 'shop';
+  const kbNotLang = [...kinds].find(k => k !== 'lang'); // 灰色の見本には外国語の札を使わない（外国語の家は灰色にしない・独立監査 3）
+  const outIcon = `<i class="pin st-plain biz out">${kindBadge(LEG_SEEN.outKind || kbNotLang || 'shop')}</i>`;
+  const OUT_TXT = '<b>うすい灰色の印</b>：住居以外（店・会社など）<br><small>訪ねなくてよい家です。回り終えた割合と「あと○軒」にも入れていません。</small>';
   const rows = [];
-  if (has.has('rq')) rows.push(row('<i class="pin rq">留</i>', '<b>白い地に黄色の点線</b>：これから訪ねる家（最後の記録が留守。字のない点線は、まだ訪ねていない家）'));
-  if (has.has('plain')) rows.push(row('<i class="pin st-plain"></i>', 'まだ訪ねていない家'));
-  if (has.has('done')) rows.push(row('<i class="pin st-met done">会<u>✓</u></i>', '訪ねた家（緑のチェック）'));
-  if (has.has('prev')) rows.push(row('<i class="pin st-plain prev"><u class="b">✓</u></i>', '最近会えた家・ほかの人が会えた家（青いチェック。とばしてよい）'));
-  if (has.has('out')) rows.push(row(`<i class="pin st-plain biz out">${kindBadge(kinds.has('shop') || !kinds.size ? 'shop' : kb1)}</i>`, '<b>うすい灰色の印</b>：住居以外（店・会社など）<br><small>訪ねなくてよい家です。回り終えた割合と「あと○軒」にも入れていません。</small>'));
-  if (has.has('prov')) rows.push(row('<i class="pin st-plain prov"></i>', '<b>点線のふち</b>：仮の家<br><small>地図のデータから入れた、まだ家かどうか確かめていない建物です。家でなければ、家を押して消せます。</small>'));
-  if (kinds.size) rows.push(row(`<i class="pin st-plain biz">${kindBadge(kb1)}</i>`, `<b>左下の小さな札</b>：建物の種類<br><span class="lgkinds">${[...kinds].map(k => `<span class="kindtag">${kindBadge(k)}${k === 'lang' ? '外国語の家' : esc(kindName(k))}</span>`).join(' ')}</span>`));
-  if (has.has('apt')) rows.push(row('<i class="pin apt">集<i>3</i></i>', '集合住宅（数字はまだの部屋）'));
-  if (has.has('lock')) rows.push(row(`<i class="pin apt">集<b class="lk">${LOCK_SVG}</b></i>`, 'オートロックの集合住宅'));
-  if (has.has('dnc')) rows.push(row('<i class="pin st-dnc">拒</i>', '拒否（断られた家）'));
-  if (has.has('skip')) rows.push(row('<i class="pin st-skip">ー</i>', '訪問しない（区域係が設定）'));
-  if (has.has('sp')) rows.push(row('<i class="pin st-plain dim sp"><u class="sp">特</u></i>', '特別区域で回る家（この区域では訪ねない）'));
-  box.hidden = !rows.length;
-  box.innerHTML = rows.length ? `<h3 class="lgnowh">この地図に出ている印</h3>${rows.join('')}` : '';
+  if (S.has('rq')) rows.push(row('<i class="pin rq">留</i>', '<b>白い地に黄色の点線</b>：これから訪ねる家（最後の記録が留守。字のない点線は、まだ訪ねていない家）'));
+  if (S.has('plain')) rows.push(row('<i class="pin st-plain"></i>', 'まだ訪ねていない家'));
+  if (S.has('done')) rows.push(row('<i class="pin st-met done">会<u>✓</u></i>', '訪ねた家（緑のチェック）'));
+  if (S.has('prev')) rows.push(row('<i class="pin st-plain prev"><u class="b">✓</u></i>', '最近会えた家・ほかの人が会えた家（青いチェック。とばしてよい）'));
+  if (S.has('tried')) rows.push(row(`<i class="pin st-away tried">留${CLOCK_MARK}</i>`, '今と同じ曜日のこの時間（前後1時間）に留守だった家'));
+  if (S.has('out')) rows.push(row(outIcon, OUT_TXT));
+  if (S.has('dim')) rows.push(row('<i class="pin st-plain dim"></i>', '薄く出ている家：今は回らなくてよい家（カードや分けた範囲に入っていない家など）'));
+  if (S.has('prov')) rows.push(row('<i class="pin st-plain prov"></i>', '<b>点線のふち</b>：仮の家<br><small>地図のデータから入れた、まだ家かどうか確かめていない建物です。家でなければ、家を押して消せます。</small>'));
+  if (kinds.size) rows.push(row(`<i class="pin st-plain biz">${kindBadge(kbNotLang || 'lang')}</i>`, `<b>左下の小さな札</b>：建物の種類<br><span class="lgkinds">${[...kinds].map(k => `<span class="kindtag">${kindBadge(k)}${k === 'lang' ? '外国語の家' : esc(kindName(k))}</span>`).join(' ')}</span>`));
+  if (S.has('apt')) rows.push(row('<i class="pin apt">集<i>3</i></i>', '集合住宅（数字はまだの部屋）'));
+  if (S.has('lock')) rows.push(row(`<i class="pin apt">集<b class="lk">${LOCK_SVG}</b></i>`, 'オートロックの集合住宅'));
+  if (S.has('dnc')) rows.push(row('<i class="pin st-dnc">拒</i>', '拒否（断られた家）'));
+  if (S.has('skip')) rows.push(row('<i class="pin st-skip">ー</i>', '訪問しない（区域係が設定）'));
+  if (S.has('sp')) rows.push(row('<i class="pin st-plain dim sp"><u class="sp">特</u></i>', '特別区域で回る家（この区域では訪ねない）'));
+  if (S.has('locked')) rows.push(row('<i class="pin st-plain locked"></i>', '自分の区域以外（選べません）'));
+  if (LEG_SEEN.dots) rows.push(row('<i class="lgdot" aria-hidden="true"></i>', '<b>小さな点</b>：地図を縮めているときの家<br><small>白＝まだ、緑＝訪ねた、青＝最近会えた、赤＝拒否、うすい灰色＝訪ねなくてよい住居以外。拡大すると、くわしい印になります。</small>'));
+  if (!rows.length) { // 家の印が出ていないとき（縮めすぎ・地図をまだ開いていない）：よく出る印だけ（かんたんでも空にしない・独立監査 11）
+    rows.push(row('<i class="pin st-plain"></i>', 'まだ訪ねていない家'), row('<i class="pin st-met done">会<u>✓</u></i>', '訪ねた家（緑のチェック）'));
+    if (Number(D().settings.bizOut) === 1 && capBizOut()) rows.push(row(outIcon, OUT_TXT));
+    rows.push(row('<i class="pin st-dnc">拒</i>', '拒否（断られた家）'), row('<i class="pin st-skip">ー</i>', '訪問しない（区域係が設定）'));
+    rows.push('<p class="hint">地図を拡大すると、家の印が出ます。</p>');
+  }
+  box.hidden = false;
+  box.innerHTML = `<h3 class="lgnowh">この地図に出ている印</h3>${rows.join('')}`;
 }
 /* 親番号と枝番（2026-10-18）：枝番の区域（例：5-1）は t.pno＝親の番号（5）・t.pnm＝マイマップでの親の名前（A05）・t.pp＝親の線 を持つ。
    t.rest＝1 は「親の線の中で、どの枝番にも入らない部分」の区域（枝番より後に家を割り当てる）
@@ -5251,6 +5253,7 @@ function iconFade() {
 function renderHouses() {
   if (!map) return;
   houseLayer.clearLayers();
+  LEG_SEEN = { cat: new Set(), kinds: new Set(), outKind: '', dots: false }; // 「?」のこの地図に出ている印（renderLegendNow）
   if (window.renderDncPins) window.renderDncPins(); // 場所だけの拒否の印（kyohi.js）
   if (window.renderChuiPins) window.renderChuiPins(); // 場所だけの注意の印（chui.js）
   if (window.renderTochiKugiri) window.renderTochiKugiri(); // 土地の区切り（tochi-kugiri.js・2026-11-13）
@@ -5291,6 +5294,7 @@ function renderHouses() {
     const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) || hlH;
     if (!big) {
       const st = dotStyle(h, ff, !allowed);
+      LEG_SEEN.dots = true; if (h.prov) LEG_SEEN.cat.add('prov');
       const d = L.circleMarker([h.lat, h.lng], Object.assign({
         renderer: dotRenderer, interactive: allowed, bubblingMouseEvents: false,
         opacity: op * st.o, fillOpacity: op * st.o, dashArray: h.prov ? '3 3' : null
@@ -5299,8 +5303,10 @@ function renderHouses() {
       d.addTo(houseLayer);
       continue;
     }
+    const hic = houseIcon(h, ff, !allowed);
+    legSeen(hic.options.html);
     const m = L.marker([h.lat, h.lng], {
-      icon: houseIcon(h, ff, !allowed), title: h.label || '',
+      icon: hic, title: h.label || '',
       opacity: op,
       interactive: allowed, keyboard: allowed,
       zIndexOffset: roundNums && roundNums.has(h.id) ? 1000 : ffCard && hlH ? 800 : 0 // 留守宅カードのまだの家は、重なっても上に
@@ -5309,6 +5315,7 @@ function renderHouses() {
     m.addTo(houseLayer);
   }
   houseNameLabels(list, dense);
+  if (!$('#legend').hidden) renderLegendNow(); // 描いた印に合わせる
 }
 /* 名前を出す大きさ：区域カードから地図を開いたときの大きさ（区域が画面にちょうど入る大きさ）から。
    区域をえらんでいるときはその区域の大きさ、えらんでいないときは最後に開いた区域の大きさ */
@@ -5410,7 +5417,7 @@ function dotStyle(h, ff, locked) {
   const sts = ks.map(one);
   // 集合住宅：まだの部屋が1つでもあれば「まだ」、全部すんでいれば「すんだ」
   const st = sts.includes('plain') ? 'plain' : sts.every(x => x === 'skip') ? 'skip' : sts.every(x => x === 'dnc' || x === 'skip') ? 'dnc'
-    : sts.every(x => x === 'dim') ? 'dim' : sts.includes('done') ? 'done' : sts.includes('prev') ? 'prev' : sts.every(x => x === 'out' || x === 'dnc' || x === 'skip') ? 'out' : 'plain';
+    : sts.every(x => x === 'dim') ? 'dim' : sts.includes('done') ? 'done' : sts.includes('prev') ? 'prev' : sts.every(x => x === 'out' || x === 'dnc' || x === 'skip' || x === 'dim') ? 'out' : 'plain'; // 灰色と薄い部屋だけ：くわしい印（FOCUS_RANK）と同じく灰色
   if (st === 'dim') return { s: Object.assign({ radius: r }, DOT.plain), o: 0.3 };
   const faded = !!ff && ks.filter(k => !dncAt(k)).every(k => { const f = String(ff(k) || ''); return f.indexOf(' fade') > 0 || f === 'tried'; }); // 全部の部屋が「薄く」（時計の印の家も、小さな点では薄く）のとき
   return { s: Object.assign({ radius: r }, DOT[st]), o: faded ? 0.45 : 1 };
@@ -8115,7 +8122,7 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
   const cf0 = startUnit ? null : cardRoomFn(h0); // 留守宅カード・おすすめの地図から開いたときは、はじめに、これから訪ねる部屋をえらぶ（監査 M1）
   // 前に自分でえらんだ部屋（30分以内）があれば、そこから。なければ今までどおり、まだの最初の部屋（留守宅カード・おすすめの地図では、これから訪ねる最初の部屋）
   if (!startUnit && !finished) startUnit = seqPickGet(hid, h0.units) || undefined;
-  let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : cf0 && h0.units.some(u => cf0(K(hid, u)) === 'hl') ? h0.units.findIndex(u => cf0(K(hid, u)) === 'hl') : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u) && !outAt(h0, u)); // 訪ねなくてよい住居以外の部屋からははじめない（2026-12-25）
+  let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : cf0 && h0.units.some(u => cf0(K(hid, u)) === 'hl') ? h0.units.findIndex(u => cf0(K(hid, u)) === 'hl') : (() => { const f = u => isMine(u) && !doneToday(u) && !isRef(u); const i = h0.units.findIndex(u => f(u) && !outAt(h0, u)); return i >= 0 ? i : h0.units.findIndex(f); })(); // 訪ねなくてよい住居以外の部屋からははじめない（その部屋しか残っていなければ、その部屋から・2026-12-25）
   if (finished) idx = h0.units.length; // 「最後の部屋まで進みました」の画面
   if (idx < 0) idx = h0.units.length; // すべて入力済み
   const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length };
@@ -8134,8 +8141,9 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
 
   const paint = () => {
     const h = houseById(hid); if (!h) { closeSheet(); return; }
-    const n = h.units.length, cnt = h.units.filter(doneToday).length, need = h.units.filter(u => !isRef(u)).length;
-    const mc = mine ? h.units.filter(u => isMine(u) && doneToday(u)).length : 0, mn = mine ? h.units.filter(u => isMine(u) && !isRef(u)).length : 0;
+    const skipU = u => !isRef(u) && !doneToday(u) && outAt(h, u); // 訪ねなくてよい住居以外の部屋（まだ訪ねていない）は、分母に入れない（独立監査 6）
+    const n = h.units.length, cnt = h.units.filter(doneToday).length, need = h.units.filter(u => !isRef(u) && !skipU(u)).length;
+    const mc = mine ? h.units.filter(u => isMine(u) && doneToday(u)).length : 0, mn = mine ? h.units.filter(u => isMine(u) && !isRef(u) && !skipU(u)).length : 0;
     const cf = cardRoomFn(h), cfLeft = cf ? h.units.filter(u => cf(K(hid, u)) === 'hl').length : 0; // 留守宅カード・おすすめの地図から開いたとき（地図の印とそろえる・2026-12-23）
     let b = headHtml(t, esc(h.label || '集合住宅'), cf ? (cfLeft ? `これから訪ねる部屋 あと ${cfLeft} 室（黄色い点線）` : 'これから訪ねる部屋は、もうありません') : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
     // 部屋のボタン：前回の結果は色だけでなく「会・留・拒」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
@@ -8147,8 +8155,9 @@ function openAptSeq(hid, startUnit, finished) { // finished：最後の部屋ま
         pv0 = s === 'new' ? prevRes(K(hid, u), s0) : '', cau = cauRooms.has(u);
       // 留守宅カード・おすすめの地図から開いたとき：地図と同じ3つの見え方（拒否・訪問しないの部屋は今までどおり）
       const cs0 = cf && s !== 'dnc' && s !== 'skip' ? cf(K(hid, u)) : null, cs = cs0 === 'hl' || cs0 === 'done' ? cs0 : cs0 ? 'off' : null;
-      const pv = cs ? '' : pv0, g = cs === 'hl' ? rqChar(K(hid, u)) : cs ? UST_GLYPH[s0] : UST_GLYPH[s] || UST_GLYPH[pv];
-      const ou = !cs && s === 'new' && !pv && outAt(h, u); // 訪ねなくてよい住居以外の部屋：地図の印と同じうすい灰色（2026-12-25）
+      // 訪ねなくてよい住居以外の部屋：地図の印と同じうすい灰色（地図と同じく periodStart から訪ねていない部屋・2026-12-25・独立監査 7）
+      const ou = !cs && s !== 'dnc' && s !== 'skip' && outAt(h, u) && pinState(K(hid, u), periodStart(h)) === 'plain' && !recentMet(K(hid, u));
+      const pv = cs || ou ? '' : pv0, g = cs === 'hl' ? rqChar(K(hid, u)) : cs ? UST_GLYPH[s0] : ou ? '' : UST_GLYPH[s] || UST_GLYPH[pv];
       return `<button class="uchip ${cs === 'hl' ? 'rqc' : cs === 'done' ? 'st-' + (UST_GLYPH[s0] ? s0 : 'met') : cs || ou ? 'st-off' : 'st-' + s}${pv ? ' pv pv-' + pv : ''}${i === idx && !st.finished ? ' cur' : ''}${(cs ? cs === 'done' : doneToday(u)) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${ou ? '（訪ねなくてよい）' : ''}${cs ? '（' + CARD_ROOM_NAME[cs] + ((cs !== 'hl' || g) && UST_GLYPH[s0] ? '・前回 ' + UST_NAME[s0] : '') + '）' : g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : pv ? '（受け取る前 ' + UST_NAME[pv] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}${cau ? '（注意あり）' : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}${cau ? '<b class="ucau" aria-hidden="true">！</b>' : ''}</button>`;
     };
     // 注意（！）のある部屋：部屋の一覧に「！」を付け、下の注意の枠に建物と全部の部屋の注意を出す（開いたときから、どの部屋に何の注意があるか分かるように・2026-12-22）
@@ -11597,7 +11606,8 @@ function awaySuggestions(uid, slots) {
   return res.filter(x => x.focus).concat(res.filter(x => !x.focus)); // 区域係のおすすめ（重点の時間帯）を先に
 }
 function cardProgress(c) {
-  const keys = c.keys.filter(k => houseById(parseKey(k)[0]));
+  // 訪ねなくてよい住居以外（前からあるカードに入っていた家）は、訪ねていなければ数えない（2026-12-25・独立監査 8）
+  const keys = c.keys.filter(k => { const [hid, u] = parseKey(k), h = houseById(hid); return h && (!outAt(h, u) || visitedSince(k, c.at)); });
   return { total: keys.length, done: keys.filter(k => visitedSince(k, c.at)).length };
 }
 /* 留守宅カードを受け取る（まちがって押したときのために、受け取る前に確かめる・2026-12-18）
@@ -11921,9 +11931,10 @@ function roundHint(t) {
     if (!r.c.todo) return head + ok;
     return head + ok + awayAdvice(r);
   }
-  if (!r.c.todo) return own
-    ? `<p class="hint-strong ok">すべての家に緑のチェックがつきました。「返す」を押すと、会えなかった家は留守宅カードになります。</p>`
-    : `<p class="hint-strong ok">すべての家に緑のチェックがつきました。</p>`;
+  if (!r.c.todo) { // うすい灰色の家（訪ねなくてよい住居以外）が残るときは「訪ねる家すべて」（独立監査 5）
+    const all = r.c.out ? '訪ねる家すべてに緑のチェックがつきました。' : 'すべての家に緑のチェックがつきました。';
+    return own ? `<p class="hint-strong ok">${all}「返す」を押すと、会えなかった家は留守宅カードになります。</p>` : `<p class="hint-strong ok">${all}</p>`;
+  }
   const near = r.pct >= D().settings.donePct
     ? `<p class="hint-strong ok">1回目をほぼ回り終えました（${r.pct}%）。${own ? '「返す」を押すと、会えなかった家は留守宅カードになります。' : ''}</p>` : '';
   return near;

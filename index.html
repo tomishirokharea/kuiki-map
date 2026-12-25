@@ -1059,6 +1059,7 @@ body:has(#s13View:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #nex
 #legendNow .lgrow>.pin{flex:none;margin:8px 8px 8px 12px}
 #legendNow small{color:var(--ink2);font-size:14px}
 #legendNow .lgkinds{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#legendNow .lgdot{flex:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--ink);margin:8px 20px 8px 20px;box-sizing:border-box}
 .barmini{min-height:52px;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-weight:700;font-size:17px;padding:0 16px;display:flex;align-items:center;gap:10px}
 .modebar.folded{padding:6px;background:transparent;border:0;box-shadow:none;width:auto;left:10px;right:auto}
 .modebar .minirow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -1999,7 +2000,7 @@ body.renshu #btnUpd{display:none!important}
           <span><i class="pin st-plain prov"></i>点線のふち：仮の家（まだ家かどうか確かめていない建物）</span>
           <span><i class="pin apt" id="lgLock">集</i>オートロックの集合住宅</span>
         </div>
-        <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、点線＝仮の家）。拡大すると、くわしい印になります。</p>
+        <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、うすい灰色＝訪ねなくてよい住居以外、点線＝仮の家）。拡大すると、くわしい印になります。</p>
         <p class="hint">色と文字は、この区域を受け取ってからの結果です。それより前の記録は、家をタップすると見られます。</p>
         <p class="hint">行きたい場所を<b>長押し</b>すると、そこまでの道順をGoogleマップで見られます。</p>
         <p class="hint" id="ichiHint">右下の現在地ボタンを<b>長押し</b>すると、今いる場所をなかまに知らせられます（待ち合わせ用。30分で自動で消えます）。</p>

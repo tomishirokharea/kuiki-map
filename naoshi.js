@@ -494,7 +494,7 @@
     if (dncAt(k)) return skipAt(k) ? 'skip' : 'ref';
     if (ff) {
       const f = ff(k);
-      if (f === 'dim') return 'faint';
+      if (f === 'dim' || f === 'out') return 'faint'; // out：訪ねなくてよい住居以外（2026-12-25）
       if (f === 'hl') return 'away';
       if (f === 'done') return 'done';
       if (f === 'prev') return 'met';
@@ -502,7 +502,7 @@
     }
     const p = pinState(k, since);
     if (p === 'met' || p === 'away') return otherDone(h, k, since) ? 'met' : 'done';
-    return p === 'plain' && recentMet(k) ? 'met' : 'todo';
+    return p === 'plain' && recentMet(k) ? 'met' : p === 'plain' && typeof outAt === 'function' && outAt(h, u) ? 'faint' : 'todo';
   }
   const _houseIcon = window.houseIcon;
   window.houseIcon = function (h, ff, locked) {
@@ -527,7 +527,7 @@
     // はじめは、前に自分でえらんだ世帯（30分以内・app.js seqPickGet）。なければ、まだ訪ねていない最初の世帯（留守宅カード・おすすめの地図からは、これから訪ねる世帯を先に）。
     // 画面が開き直されても、えらんだ世帯からだまって別の世帯にもどらない（こまったこと yuog37・R A さん 2026-12-24）
     const firstTodo = () => { const h = houseById(hid); if (!h) return null; const cf = typeof cardRoomFn === 'function' ? cardRoomFn(h) : null;
-      return (cf && h.units.find(u => cf(K(hid, u)) === 'hl')) || h.units.find(u => !doneNow(u) && !isRef(u)) || null; };
+      return (cf && h.units.find(u => cf(K(hid, u)) === 'hl')) || h.units.find(u => !doneNow(u) && !isRef(u) && !(typeof outAt === 'function' && outAt(h, u))) || h.units.find(u => !doneNow(u) && !isRef(u)) || null; };
     const st = { unit: selUnit || (typeof seqPickGet === 'function' && seqPickGet(hid, h0.units)) || firstTodo(), step: 'result', age: null, interest: null, override: false };
     let lastRec = null; // 記録した直後（1.5秒）の同じ世帯の同じボタンは、二度押しとして受けない（同じ世帯に残るようになったため。集合住宅と同じ）
     const pick = u => { if (u && typeof seqPickSet === 'function') seqPickSet(hid, u); Object.assign(st, { unit: u, step: 'result', age: null, interest: null, override: false }); paint(); };

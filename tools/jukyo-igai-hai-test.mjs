@@ -108,7 +108,10 @@ async function run(vp, simple) {
   }, info);
   ok(/\bout\b/.test(allOut), `${tag} JH-5 全部が会社の部屋の建物はうすい灰色`, allOut);
   // 「?」
-  await pg.evaluate(() => { renderAll(); toggleLegend(true); });
+  // まだ家の印が出ていない大きさ：よく出る印だけ（空にしない）
+  const lg0 = await pg.evaluate(() => { map.setZoom(12, { animate: false }); renderAll(); toggleLegend(true); const t = document.getElementById('legendNow').textContent; toggleLegend(false); return t; });
+  ok(/地図を拡大すると、家の印が出ます/.test(lg0) && /まだ訪ねていない家/.test(lg0), `${tag} JH-7 家の印が出ていないときも、よく出る印を出す`, lg0);
+  await pg.evaluate(ids => { const hs = ids.map(houseById); map.fitBounds(L.latLngBounds(hs.map(h => [h.lat, h.lng])).pad(0.3), { animate: false, maxZoom: 19 }); if (map.getZoom() < 18) map.setZoom(18, { animate: false }); renderAll(); toggleLegend(true); }, [info.hs[0], info.hs[2], info.hs[3], info.apt]);
   await sleep(200);
   const lg = await pg.evaluate(() => { const n = document.getElementById('legendNow'), k = document.getElementById('legendKeys');
     return { shown: !!n && !n.hidden && n.offsetParent !== null, txt: n ? n.textContent : '', keysOpen: k.open, keysShown: k.offsetParent !== null, last: [...document.querySelectorAll('#legend > *')].map(x => x.id || x.className) }; });
@@ -116,6 +119,32 @@ async function run(vp, simple) {
   ok(!lg.keysOpen, `${tag} JH-7 すべての印の見かたはたたんだまま（かんたんでは出さない）`, lg);
   if (simple) ok(!lg.keysShown, `${tag} JH-7 かんたんではすべての印の見かたを出さない（今までどおり）`, lg);
   await pg.evaluate(() => toggleLegend(false));
+  // 監査の直し：全部会社の建物で1部屋だけ訪ねた（区域をえらんでいない）→ 印と小さな点がそろう／前からある留守宅カードの数／カードの地図の「?」
+  const fx = await pg.evaluate(({ tid, hs, apt }) => {
+    const h = houseById(apt), my = me().id, DAY = 864e5, now = Date.now(), iso = d => new Date(now - d * DAY).toISOString();
+    const m = {}; h.units.forEach(u => { m[u] = 'office'; }); h.uk = m;
+    D().visits.push({ id: 'jhA', houseId: apt, unit: h.units[0], result: 'met', at: iso(1), by: my }); buildIndex();
+    const d = document.createElement('div'); d.innerHTML = houseIcon(h, null, false).options.html;
+    const res = { pin: d.firstChild.className, dot: dotStyle(h, null, false).s.fillColor };
+    D().visits = D().visits.filter(v => v.id !== 'jhA'); h.uk = { [h.units[0]]: 'office' }; buildIndex();
+    // 前からある留守宅カード（店と、ふつうの家）
+    const c = { id: 'cjh', terrId: tid, slot: 'wd-am', by: my, at: iso(1), expiresAt: iso(-5), keys: [K(hs[0], ''), K(hs[4], '')], all: 1, rl: awayRule() };
+    res.prog = cardProgress(c);
+    return res;
+  }, info);
+  ok(/\bdone\b/.test(fx.pin) && fx.dot === '#2E9E7E', `${tag} 監査4 全部会社の建物で1部屋訪ねた：印と小さな点がどちらも「訪ねた」`, fx);
+  ok(fx.prog.total === 1, `${tag} 監査8 前からある留守宅カードの「訪ねた x / y」に、訪ねていない店を数えない`, fx.prog);
+  // 留守宅カードの地図の「?」：カードの印（留）が出て、「まだ訪ねていない家」は出ない
+  const cardLg = await pg.evaluate(({ tid, hs }) => {
+    const DAY = 864e5, now = Date.now(), iso = d => new Date(now - d * DAY).toISOString(), my = me().id;
+    D().visits.push({ id: 'jhB', houseId: hs[4], unit: '', result: 'away', at: iso(6), by: my }); buildIndex();
+    D().awayCards.push({ id: 'cjh2', terrId: tid, slot: 'wd-am', by: my, at: iso(0.01), expiresAt: iso(-5), keys: [K(hs[4], '')], all: 1, rl: awayRule() });
+    focusCard = 'cjh2'; const h = houseById(hs[4]); map.setView([h.lat, h.lng], 19, { animate: false }); renderAll(); toggleLegend(true);
+    const t = [...document.querySelectorAll('#legendNow .lgrow > span')].map(x => x.textContent).join('｜'); toggleLegend(false);
+    focusCard = null; D().awayCards = []; D().visits = D().visits.filter(v => v.id !== 'jhB'); buildIndex(); renderAll();
+    return t;
+  }, info);
+  ok(/白い地に黄色の点線/.test(cardLg) && !cardLg.split('｜').includes('まだ訪ねていない家'), `${tag} 監査2 留守宅カードの地図の「?」は、描いた印（留・薄い家）だけ`, cardLg.slice(0, 200));
   // 特別区域で回る店
   const sp = await pg.evaluate(({ tid, hs }) => {
     const t2 = D().territories.find(x => x.id !== tid && !x.dummy);
