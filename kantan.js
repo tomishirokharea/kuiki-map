@@ -460,10 +460,9 @@
   };
   function simpleLegend() {
     const box = document.getElementById('legendInfo'); if (!box) return;
-    const key = (cls, mark, label) => `<span><i class="pin mini st-plain${cls}">${mark}</i>${label}</span>`;
-    const keys = `<p class="keys">${key('', '', 'まだ訪ねていない家')}${key(' done', '<u>✓</u>', '訪ねた家')}${key(' prev', '<u class="b">✓</u>', '最近会えた家')}<span><i class="pin mini st-dnc">拒</i>拒否（断られた家）</span><span><i class="pin mini st-skip">ー</i>訪問しない</span></p>`; // 監査 HS-A3・HS-A10
+    // 印の見かた（まだ・訪ねた・最近会えた・拒否・訪問しない）は、2026-12-25 から「この地図に出ている印」（#legendNow）で、地図に出ている印だけを出す（監査 HS-A3・HS-A10 の5つもふくむ）
     const r = typeof roundTerr !== 'undefined' && roundTerr ? roundInfo(roundTerr) : null;
-    if (!r) { box.innerHTML = keys; return; }
+    if (!r) { box.innerHTML = ''; return; } // 印の見かたは「この地図に出ている印」（#legendNow・app.js renderLegendNow）に出す（2026-12-25）
     const n = r.c, own = r.t.holder === me().id, lead = !own && typeof isLead === 'function' && isLead(r.t);
     // ほかの部品が足した行（前の人の続き・今日のあなたの範囲）は残す
     const cont = [...box.querySelectorAll('p.muted:not(.fellows)')].find(p => /前の人/.test(p.textContent));
@@ -475,7 +474,6 @@
       ${n.out ? `<p class="muted"><small>住居以外（店・会社など）の${n.out}軒は、割合に入れていません</small></p>` : ''}
       <div id="kLgKeep"></div>
       ${!own && !lead ? fellowsHtml(r.t) : ''}
-      ${keys}
       <div class="row">${(own || lead) && r.t.group && D().settings.groupOn !== 0 ? '<button type="button" class="btn small" id="lgParts">回る範囲を分ける</button>' : ''}${own ? '<button type="button" class="btn" id="lgReturn">返す</button>' : ''}</div>`;
     const keep = document.getElementById('kLgKeep');
     if (part) keep.appendChild(part);

@@ -138,4 +138,22 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "画面の見え方を、最初の状態にもどします（「使う機能」はそのままです）。地図の線の色や建物の名前も、最初の状態（見やすい設定）になります。よろしいですか？": "Se restablecerá la apariencia (las «Funciones que usa» no cambian). El color de las líneas del mapa y los nombres de edificios también volverán al estado inicial (el ajuste fácil de ver). ¿Continuar?",
 // 地図の名前の重なり（2026.13.160）
 "地図の名前が重ならないようにしました。同じ場所の目印と建物の名前は、建物の名前だけを出します。重なるときは、縮めた地図では目印を、拡大した地図では建物の名前を先に出します。いちばん拡大すると、全部の名前が出ます。": "Los nombres del mapa ya no se superponen. Si un punto de referencia y un edificio son el mismo lugar, solo se muestra el nombre del edificio. Cuando se superponen, con el mapa alejado se muestran primero los puntos de referencia y con el mapa acercado, los edificios. Con el zoom máximo se muestran todos los nombres.",
+// 「?」のこの地図に出ている印・訪ねなくてよい住居以外（2026-12-25）
+"この地図に出ている印": "Marcas que aparecen en este mapa",
+"すべての印の見かた": "Significado de todas las marcas",
+"白い地に黄色の点線": "Fondo blanco con borde amarillo punteado",
+"：これから訪ねる家（最後の記録が留守。字のない点線は、まだ訪ねていない家）": ": casa por visitar (la última visita fue «ausente»; el punteado sin letra es una casa aún no visitada)",
+"訪ねた家（緑のチェック）": "Casa visitada (marca verde)",
+"うすい灰色の印": "Marca gris claro",
+"：住居以外（店・会社など）": ": no es vivienda (tienda, empresa, etc.)",
+"訪ねなくてよい家です。回り終えた割合と「あと○軒」にも入れていません。": "No hace falta visitarla. Tampoco se cuenta en el porcentaje recorrido ni en «quedan ○ casas».",
+"点線のふち": "Borde punteado",
+"：仮の家": ": casa provisional",
+"地図のデータから入れた、まだ家かどうか確かめていない建物です。家でなければ、家を押して消せます。": "Edificio tomado de los datos del mapa que aún no se ha confirmado como casa. Si no lo es, tóquelo para borrarlo.",
+"左下の小さな札": "Etiqueta pequeña abajo a la izquierda",
+"：建物の種類": ": tipo de edificio",
+"特別区域で回る家（この区域では訪ねない）": "Casa que se visita en un territorio especial (no se visita en este territorio)",
+"住居でない建物（会社・店舗・事務所・工場・学校・役所・警察・消防・公民館・病院・コンビニ・介護施設・飲食店など。左下の札が種類）": "Edificio que no es vivienda (empresa, tienda, oficina, fábrica, escuela, ayuntamiento, policía, bomberos, centro comunitario, hospital, tienda de conveniencia, residencia de mayores, restaurante, etc. La etiqueta de abajo a la izquierda indica el tipo)",
+"うすい灰色：訪ねなくてよい住居以外（区域係の設定で、回り終えた割合に入れていない家）": "Gris claro: edificio que no es vivienda y no hace falta visitar (por ajuste del encargado, no se cuenta en el porcentaje recorrido)",
+"点線のふち：仮の家（まだ家かどうか確かめていない建物）": "Borde punteado: casa provisional (edificio aún no confirmado como casa)",
 });
