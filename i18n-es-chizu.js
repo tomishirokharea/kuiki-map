@@ -167,4 +167,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "：地図を縮めているときの家": ": casas cuando el mapa está alejado",
 "白＝まだ、緑＝訪ねた、青＝最近会えた、赤＝拒否、うすい灰色＝訪ねなくてよい住居以外。拡大すると、くわしい印になります。": "Blanco = pendiente, verde = visitada, azul = encontrada hace poco, rojo = rechazo, gris claro = edificio que no es vivienda y no hace falta visitar. Al acercar, se ven las marcas detalladas.",
 "地図を拡大すると、家の印が出ます。": "Acerque el mapa para ver las marcas de las casas.",
+"半分ずつの丸": "Círculo dividido en dos",
+"：二世帯住宅（世帯ごとの色。うすい色は、今は訪ねなくてよい世帯）": ": casa de dos familias (color de cada familia; el color tenue es una familia que no hace falta visitar ahora)",
 });
