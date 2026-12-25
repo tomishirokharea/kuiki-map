@@ -396,6 +396,18 @@
       const s = day0(r.a), e = day0(r.c) + DAY - 1;
       if (isFinite(s) && e >= s) add(String(r.terrId), s, e);
     });
+    // 同じ日にアプリで返して紙で貸した区域は paperLentAt が付かない（kangaeru.js は紙の日が後のときだけ付ける）。
+    // 持ち主も paperLentAt もない区域で、いちばん新しい S-13 の行が返した日なしで、アプリの最後の受け取りの日と同じ日か後なら、その日から今まで持っていたと見る（監査 Low）
+    const lastA = new Map(), appDay = new Map();
+    (s13 || []).forEach(r => { if (r && r.kind === 'a' && r.terrId && r.a) { const k = String(r.terrId), x = lastA.get(k); if (!x || String(r.a) >= String(x.a)) lastA.set(k, r); } });
+    const dstr = v => { const x = new Date(v); return isNaN(x) ? '' : `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+    (returns || []).forEach(r => { if (r && r.terrId && r.lentAt) { const k = String(r.terrId), d = dstr(r.lentAt); if (d > (appDay.get(k) || '')) appDay.set(k, d); } });
+    (territories || []).forEach(t => {
+      if (!t || t.holder || t.paperLentAt) return;
+      const x = lastA.get(String(t.id)); if (!x || x.c) return;
+      const a = String(x.a).slice(0, 10), app = [t.lentAt ? dstr(t.lentAt) : '', appDay.get(String(t.id)) || ''].sort().pop();
+      const s = day0(a); if (isFinite(s) && a >= app) add(String(t.id), s, Infinity);
+    });
     const inA = (a, t) => { if (a) for (let i = 0; i < a.length; i++) if (t >= a[i][0] && t <= a[i][1]) return true; return false; };
     // 特別区域（コンビニ・集合住宅など）の持ち主・一緒に回った人の記録は、家のふつうの区域では見分けられないので、
     // その時どれかの特別区域をだれかが持っていたら、外さない（外しすぎないため。特別区域を使っていなければ何も変わらない）
