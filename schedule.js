@@ -1619,6 +1619,14 @@ button.ktag{cursor:pointer}
       const top = cn.slice(0, 2).map(r => `<span>${esc(uname(r.by))}さん（${r.what === 'dnc' ? (r.act === 'del' ? '拒否を外した' : '拒否にした') : r.act === 'add' ? '注意を付けた' : r.act === 'del' ? '注意を外した' : '注意を直した'}）</span>`);
       row('#B4470A', `注意・拒否の変更　${cn.length}件`, `${top.join('、')}${cn.length > 2 ? `<span>　ほか${cn.length - 2}件</span>` : ''}<span>。念のため内容を見て、「確認しました」を押します</span>`, check('chg'), { key: 'chg', html: chgHtml() });
     }
+    // 3d スマホの登録がもうすぐ外れる人・外れた人（2026.13.249）：声をかけるためのお知らせ。自動で消えるので「確認しました」はない。件数（バッジ・「今日」の数字）には入れない
+    const dx = typeof devExpNow === 'function' ? devExpNow() : null;
+    if (dx && (dx.soon.length || dx.gone.length)) {
+      const ns = dx.soon.length, ng = dx.gone.length;
+      row('#8A6D00', `<span>スマホの登録：</span>${ns ? `<span>もうすぐ外れる人 ${ns}人</span>` : ''}${ng ? `<span>${ns ? '・' : ''}外れた人 ${ng}人</span>` : ''}`,
+        'アプリを一度開くと、外れません。外れた人は、会衆の共通のQRコードで登録し直します。', check('devexp'), { key: 'devexp', html: devExpHtml(dx) });
+      out[out.length - 1].info = true;
+    }
     // 4 自分で受け取られた区域（その場で確認できる）
     D().territories.filter(t => t.holder && t.selfTakenAt && t.selfSeen === false).forEach(t => {
       row('#00796B', `${esc(uname(t.holder))}さんが、区域${esc(t.no)}を自分で受け取りました`, `${fmtDay(t.selfTakenAt)}に受け取り（今 ${heldCount(t.holder)}枚）`,
@@ -1667,7 +1675,7 @@ button.ktag{cursor:pointer}
     if (warns.length) row('#8A6D00', `点検で要確認　${warns.length}件`, warns.map(i => esc(i.title) + (i.detail ? `（${flat(i.detail)}）` : '')).join('、'), go('status', 'adOps', '点検を見る')); // 点検は状況のいちばん下（KS-13）
     return out;
   }
-  window.todayCount = () => todayItems().length; // 下のタブ（係の画面）の数字も、「今日」の数字と同じこの数にする
+  window.todayCount = () => todayItems().filter(i => !i.info).length; // 下のタブ（係の画面）の数字も、「今日」の数字と同じこの数にする
   function coverHtml() {
     const c = coverInfo();
     return `<div class="cover ${c.cls}" role="status"><i aria-hidden="true">${c.mark}</i>
@@ -1736,18 +1744,17 @@ button.ktag{cursor:pointer}
         }
       });
     }
-    const items = todayItems();
-    box.innerHTML = coverHtml() + `<h2 class="sec">今日の対応</h2>` + (items.length
-      ? items.map(i => `<div class="duerow tdrow" style="border-left-color:${i.tone}"><div><p><b>${i.title}</b></p><p class="muted">${i.sub}</p></div><div class="duebtns">${i.btns}</div>${i.more ? `<details class="tdmore" id="tdmore-${i.more.key}" data-tmorebox="${i.more.key}"${tdOpen.has(i.more.key) ? ' open' : ''}><summary hidden>${i.title}</summary>${i.more.html}</details>` : ''}</div>`).join('')
-      : '<div class="tdnone"><b>今日対応することはありません</b><small>新しい申し込みや、急ぎの区域はありません</small></div>') + othersDoneHtml() + lowNoticeHtml();
+    const items = todayItems(), nDo = items.filter(i => !i.info).length; // info：お知らせだけの行（数に入れない）
+    box.innerHTML = coverHtml() + `<h2 class="sec">今日の対応</h2>` + (nDo ? '' : '<div class="tdnone"><b>今日対応することはありません</b><small>新しい申し込みや、急ぎの区域はありません</small></div>') +
+      items.map(i => `<div class="duerow tdrow" style="border-left-color:${i.tone}"><div><p><b>${i.title}</b></p><p class="muted">${i.sub}</p></div><div class="duebtns">${i.btns}</div>${i.more ? `<details class="tdmore" id="tdmore-${i.more.key}" data-tmorebox="${i.more.key}"${tdOpen.has(i.more.key) ? ' open' : ''}><summary hidden>${i.title}</summary>${i.more.html}</details>` : ''}</div>`).join('') + othersDoneHtml() + lowNoticeHtml();
     // 以前の「待っているものはありません」の表示は、ここに一本化する
     const em = document.getElementById('adInboxEmpty');
     if (em) em.innerHTML = '';
     const cnt = document.getElementById('apCnt');
     // 「今日」の数字は、「今日の対応」の行の数（KS-5）。年1回のカバーの1行は数えない
-    if (cnt) { cnt.textContent = items.length; cnt.hidden = !items.length; cnt.title = '今日の対応の件数'; }
+    if (cnt) { cnt.textContent = nDo; cnt.hidden = !nDo; cnt.title = '今日の対応の件数'; }
     fixTabLabel();
-    try { if (typeof setBadgeCount === 'function') setBadgeCount(items.length); if (typeof updateAdminBadge === 'function') updateAdminBadge(); } catch (e) { /* 下のタブの数字は次の描き直しで直る */ }
+    try { if (typeof setBadgeCount === 'function') setBadgeCount(nDo); if (typeof updateAdminBadge === 'function') updateAdminBadge(); } catch (e) { /* 下のタブの数字は次の描き直しで直る */ }
     loadOps(false);
   }
   window.paintToday = paintToday;

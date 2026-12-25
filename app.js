@@ -3240,7 +3240,8 @@ const CHANGELOG = [
     ['安', '長いあいだ使っていないスマホは、区域の情報を消すだけでなく、登録も自動で外れるようにしました（はじめは30日）。機種変更などで残った古いスマホを、あとで開いても情報が入らないようにするためです。もう一度使うときは、区域係に声をかけて、会衆の共通のQRコードで登録し直します。サーバーに届いている記録は消えません。まだ送っていない記録は、30日のあいだスマホに取っておき、同じ人として登録し直すと送ります。']
   ] },
   { v: '2026.13.249', role: 'admin', items: [ // 係だけ・起動時のお知らせなし
-    ['係', '区域係：登録したスマホは、30日（設定の「通信がない端末にデータを残す期間」が30日より長いときは、その日数）使わないと、登録が外れます。外れたスマホは、共通のQRコードの申し込みから、今までどおり登録できます。使うのをやめた人の名前は、区域係以外には配らないようにしました。エクセルを読みこむ部品を、新しい版に入れかえました（取り込みの使い方は変わりません）。']
+    ['係', '区域係：登録したスマホは、30日（設定の「通信がない端末にデータを残す期間」が30日より長いときは、その日数）使わないと、登録が外れます。外れたスマホは、共通のQRコードの申し込みから、今までどおり登録できます。使うのをやめた人の名前は、区域係以外には配らないようにしました。エクセルを読みこむ部品を、新しい版に入れかえました（取り込みの使い方は変わりません）。'],
+    ['係', '区域係：長く使っていないため、あと10日以内にスマホの登録が外れる人と、登録が外れた人を、係の画面の「今日」にお知らせとして出すようにしました。アプリを一度開いてもらうと、外れません。']
   ] },
   { v: '2026.13.248', items: [ // 起動時のお知らせには出さない（不具合の直し・R A さん 2026-12-24）
     ['直', '集合住宅・二世帯：自分でえらんだ部屋（世帯）を30分おぼえ、画面が開き直されても（地図の建物をもう一度押す・建物の編集からもどる・アプリの読み直し）、最初の部屋にだまってもどらないようにしました。'],
@@ -13654,7 +13655,7 @@ function openQrSheet(title, sub, url, opts) {
 }
 
 /* ---------- 係の画面：スマホの承認と共通リンク（本番のときだけ） ---------- */
-const devState = { list: null, joinUrl: '', at: 0, busy: false, sig: '', p: null, err: false, seenBy: null, seenAt: 0, seenSig: '', seenNo: false }; // seenBy：人ごとの最後に使った時刻（係の画面「人」。古いサーバーでは null のまま）／seenAt：それを最後に聞いた時刻 // p：いま読んでいる途中の通信／err：最後の読みこみが失敗した（2026.13.165）
+const devState = { list: null, joinUrl: '', at: 0, busy: false, sig: '', p: null, err: false, seenBy: null, seenAt: 0, seenSig: '', seenNo: false, exp: null, expSig: '' }; // seenBy：人ごとの最後に使った時刻（係の画面「人」。古いサーバーでは null のまま）／seenAt：それを最後に聞いた時刻 // p：いま読んでいる途中の通信／err：最後の読みこみが失敗した（2026.13.165） // exp：登録がもうすぐ外れる人・外れた人のもと（「今日」のお知らせ。古いサーバーでは null のまま）／expSig：最後に出したお知らせの中身
 let qrWatching = false; // 共通リンクのQRを見せているあいだは、読み取った人をすぐ出す
 const devPending = () => (devState.list || []).filter(d => d.status === 'pending');
 /* スマホの申し込みを確かめる間隔（2026.13.164）：
@@ -13668,11 +13669,14 @@ async function fetchDevices(force) {
   if (!LIVE || !isAdmin() || devState.busy) return;
   if (!force && Date.now() - devState.at < (devFast() ? DEV_FAST_MS : DEV_IDLE_MS)) return;
   devState.busy = true;
-  let changed = false, seenChanged = false, done;
+  let changed = false, seenChanged = false, expChanged = false, done;
+  let wantSeen = false, onToday = false;
   devState.p = new Promise(r => { done = r; }); // 読み終わるのを待ちたい所（共通リンクのQR）のため
   try {
     // 係の画面「人」を開いている間だけ、人ごとの「最後に使った時刻」も聞く（1分に1回まで。数秒ごとの確かめには付けない）
-    const wantSeen = currentView === 'admin' && adPane === 'people' && Date.now() - devState.seenAt > 60000;
+    // 「今日」を開いている間も聞く（登録がもうすぐ外れる人・外れた人のお知らせ。10分に1回まで）
+    wantSeen = currentView === 'admin' && (adPane === 'people' || adPane === 'inbox') && Date.now() - devState.seenAt > (adPane === 'people' ? 60000 : DEV_EXP_MS);
+    onToday = wantSeen && adPane === 'inbox';
     if (wantSeen) devState.seenAt = Date.now();
     const j = await api('devices', wantSeen ? { seen: 1 } : {});
     devState.list = j.devices || []; devState.joinUrl = j.joinUrl || ''; devState.at = Date.now(); devState.err = false;
@@ -13685,14 +13689,60 @@ async function fetchDevices(force) {
       const ss = userUseSig();
       if (ss !== devState.seenSig) { devState.seenSig = ss; seenChanged = true; }
     }
-  } catch (e) { devState.err = true; /* 次の機会に */ }
+    if (wantSeen) {
+      devState.exp = j.exp && typeof j.exp === 'object' ? j.exp : null; // 古いサーバー：お知らせを出さない
+      const es = JSON.stringify(devExpNow());
+      if (es !== devState.expSig) { devState.expSig = es; expChanged = true; }
+    }
+  } catch (e) {
+    devState.err = true; /* 次の機会に */
+    if (onToday) devState.seenAt = Date.now() - DEV_EXP_MS + 60000; // 「今日」で聞いて返事がなかった：10分待たずに、1分あとにもう一度聞く
+  }
   finally { devState.busy = false; devState.p = null; done(); }
   if (seenChanged && currentView === 'admin' && adPane === 'people') renderPeople();
+  if (expChanged && !changed && !force && currentView === 'admin' && adPane === 'inbox') renderInbox();
   if (!changed && !force) return;
   badgeRev++; // スマホの登録の申し込みが変わった
   if (currentView === 'admin') { renderDevices(); renderInbox(); }
   renderQrPending();
   updateAdminBadge();
+}
+/* ---------- 「今日」のお知らせ：スマホの登録がもうすぐ外れる人・外れた人（2026.13.249） ----------
+   長く使っていないスマホは、最後に使ってから「exp.days ＋ 1日（余裕）」をこえると、登録が外れる（サーバーの deviceStale_）。係が前もって声をかけられるように出す。
+   ・soon ＝あと1〜10日で外れる人（残りの少ない順）
+   ・gone ＝もう外れる日をすぎた人（次に開いたとき・毎月1日の整理で外れる）と、外れてから14日以内の人。
+     外れたあとも使っている人（その人だけのリンクなど。seenBy が外れた日時より新しい）は出さない
+   ・list（数秒ごとに新しくなる登録の一覧）に、by より新しい日時・登録し直したスマホがあれば、そちらを使う（声をかけて開いてもらったら、次の10分を待たずに消えるように）
+   ・使うのをやめた人・名簿にいない人は出さない。サーバーが古くて exp がないときは、どちらも0人 */
+const DEV_EXP_MS = 10 * 60000;
+function devExpRows(exp, users, seenBy, list, now) {
+  const out = { soon: [], gone: [] };
+  if (!exp || !(Number(exp.days) > 0)) return out;
+  const by = exp.by || {}, gone = exp.gone || {}, seen = seenBy || {}, newer = {}, act = {};
+  (list || []).forEach(d => {
+    if (d.status !== 'active' || !d.uid) return;
+    act[d.uid] = true;
+    const t = Date.parse(String(d.seen || '').trim() ? d.seen : d.decAt); // サーバーの deviceLastUse_ と同じ読み方
+    if (isFinite(t) && !(newer[d.uid] >= t)) newer[d.uid] = t;
+  });
+  (users || []).forEach(u => {
+    if (!u || u.inactive) return;
+    const b = Date.parse(by[u.id] || ''), g = Date.parse(gone[u.id] || '');
+    const t = isFinite(b) && newer[u.id] > b ? newer[u.id] : b;
+    if (isFinite(t)) {
+      const left = Math.ceil((t + (Number(exp.days) + 1) * DAY - now) / DAY);
+      if (left <= 0) out.gone.push({ id: u.id, at: t + (Number(exp.days) + 1) * DAY });
+      else if (left <= 10) out.soon.push({ id: u.id, left });
+    } else if (isFinite(g) && !act[u.id] && now - g <= 14 * DAY && !(Date.parse(seen[u.id] || '') > g)) out.gone.push({ id: u.id, at: g });
+  });
+  out.soon.sort((a, b) => a.left - b.left);
+  out.gone.sort((a, b) => b.at - a.at);
+  return out;
+}
+const devExpNow = () => devExpRows(LIVE && isAdmin() ? devState.exp : null, D().users, devState.seenBy, devState.list, Date.now());
+function devExpHtml(x) {
+  const line = (id, st) => `<p class="devexp"><b>${esc(uname(id))}さん</b>　<span>${st}</span></p>`;
+  return x.soon.map(r => line(r.id, `あと${r.left}日`)).join('') + x.gone.map(r => line(r.id, '登録が外れました')).join('');
 }
 /* 承認・見送りなど：混んでいる・一時的なエラー・返事がないときは、間をあけて3回まで送り直す（H7・2026.13.102）。
    送り直したあとの state は「前の送信がもう届いていた」かもしれないので、一覧を読み直して知らせる */
