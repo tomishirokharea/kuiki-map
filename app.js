@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.251';
+var APP_JS_VER = '2026.13.252';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3239,6 +3239,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.252', items: [ // 起動時のお知らせには出さない（文の直し・R A さん 2026-12-25）
+    ['地', '「?」の「この地図に出ている印」で、うすい灰色の印の下の説明の文をなくし、短くしました。'],
+  ] },
   { v: '2026.13.251', items: [ // 起動時のお知らせには出さない（R A さん・2026-12-25）
     ['地', '区域係の設定で「住居以外を回り終えた割合に入れない」にしているとき、まだ訪ねていない店・会社などの住居以外は、地図でうすい灰色の印になりました。訪ねなくてよい家として、「あと○軒」・留守宅カード・おすすめにも入れません。訪ねたときは今までどおり記録できます。'],
     ['地', '地図の右下の「?」のいちばん下に「この地図に出ている印」を出し、今の地図にある印の意味（うすい灰色・点線のふちの仮の家・建物の種類の札など）を見られるようにしました。'],
@@ -5027,7 +5030,7 @@ function renderLegendNow() {
   const row = (icon, html) => `<div class="lgrow">${icon}<span>${html}</span></div>`;
   const kbNotLang = [...kinds].find(k => k !== 'lang'); // 灰色の見本には外国語の札を使わない（外国語の家は灰色にしない・独立監査 3）
   const outIcon = `<i class="pin st-plain biz out">${kindBadge(LEG_SEEN.outKind || kbNotLang || 'shop')}</i>`;
-  const OUT_TXT = '<b>うすい灰色の印</b>：住居以外（店・会社など）<br><small>訪ねなくてよい家です。回り終えた割合と「あと○軒」にも入れていません。</small>';
+  const OUT_TXT = '<b>うすい灰色の印</b>：住居以外（店・会社など）'; // 説明の文はなくした（R A さん・2026-12-25）
   const rows = [];
   if (S.has('rq')) rows.push(row('<i class="pin rq">留</i>', '<b>白い地に黄色の点線</b>：これから訪ねる家（最後の記録が留守。字のない点線は、まだ訪ねていない家）'));
   if (S.has('plain')) rows.push(row('<i class="pin st-plain"></i>', 'まだ訪ねていない家'));
