@@ -61,7 +61,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "左：区域カード（青）": "Izquierda: tarjeta de territorio (azul)",
 "右：留守宅カード（橙の斜線）": "Derecha: tarjeta de ausentes (naranja con rayas)",
 "枠の高さ＝訪ねた軒数・塗った部分＝会えた軒数・棒の上の数字＝会えた割合": "Altura del marco = visitadas · parte rellena = En casa · número encima = porcentaje En casa",
-"区域カード・留守宅カードを受け取っていない人が、同じ家をくり返し訪ねた記録（再訪問など）は数えません": "No se cuentan las visitas repetidas a la misma casa (revisitas, etc.) de quien no recibió la tarjeta de territorio ni la de ausentes",
+"区域カード・留守宅カードを受け取っていない人が、同じ家をくり返し訪ねた記録（再訪問など）と、だれも区域カードを受け取っていない区域の記録は数えません": "No se cuentan las visitas repetidas a la misma casa (revisitas, etc.) de quien no recibió la tarjeta de territorio ni la de ausentes, ni las visitas en territorios cuya tarjeta nadie había recibido",
 "この期間に、訪ねた記録はありません": "No hay visitas en este período",
 "棒（その日の列）を押すと、区域ごとの内訳が出ます。内訳の区域を押すと、その区域のカルテが開きます。": "Toque una barra (la columna del día) para ver el detalle por territorio. Toque un territorio del detalle para abrir su ficha.",
 "入りきらない日は、グラフを横に動かすと見られます。": "Deslice el gráfico hacia los lados para ver los días que no caben.",

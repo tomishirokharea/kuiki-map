@@ -136,13 +136,17 @@
        ・同じ人が同じ家（部屋）を、前の日〜60日前のあいだにも訪ねている（くり返し訪ねている＝再訪問。はじめの1回は数える）
        ・自分の再訪問の記録（o.myRevisit。app.js の hjSkip と同じ見分け）
        同じ日の記録はくり返しにしない（留守→会えたの記録しなおし・同行した人の1日の回り方を、カードを持つ人と同じ結果にする・監査 M-1）。
-       60日より前の記録は見ない（次の巡回で、係や同行の人がまた訪ねたのを再訪問にしないため・監査 H-1）。数えない拒否は前の訪問にしない（監査 M-2） */
+       60日より前の記録は見ない（次の巡回で、係や同行の人がまた訪ねたのを再訪問にしないため・監査 H-1）。数えない拒否は前の訪問にしない（監査 M-2）
+       ・その時、だれもその区域カードを受け取っていなかった（o.heldAt が false を返す。2026-12-25 R A の決め：
+         カードをもらわずに訪ねた記録は、はじめの1回も数えない。カードを持つ人と一緒に回った人の記録は今までどおり数える） */
     const outRev = !!o.outRevisit, myRev = typeof o.myRevisit === 'function' ? o.myRevisit : null, REV_WIN = 60 * DAY;
-    const isOutRev = (v, list, i, day) => {
+    const heldAt = typeof o.heldAt === 'function' ? o.heldAt : null;
+    const isOutRev = (v, list, i, day, terr) => {
       if (isReco(v)) return false;
       if (kindOf(v, curKey, day, list, i, '') === 'card') return false;
       if (myRev && myRev(v)) return true;
       const t = Date.parse(v.at);
+      if (heldAt && isFinite(t) && !heldAt(terr, t)) return true; // だれもカードを持っていない区域の記録
       if (!isFinite(t) || !v.by) return false; // 人が分からない記録は、くり返しを見分けない
       for (let j = i + 1; j < list.length; j++) { // 新しい順なので、この記録より後ろが前の記録
         const w = list[j];
@@ -196,7 +200,7 @@
         if (fl === 2) break;
         // 実際に訪ねていない拒否（自動・取り込み／区域係／係がえらんだ人）は数えない。外した数だけ、理由ごとに残す（2026-11-19）
         if (v.result === 'refused') { const why = skipRef(v); if (why) { bumpSkip(id, why); continue; } }
-        if (outRev && v.oc && isOutRev(v, list, i, dayStr[id])) continue; // 再訪問など、カードの外の記録（2026-12-23）
+        if (outRev && v.oc && isOutRev(v, list, i, dayStr[id], terr)) continue; // 再訪問・だれもカードを持っていない区域など、カードの外の記録（2026-12-23・12-25）
         if (id !== cur) { if (first) bump(cur, terr, first, res, firstIdx, hm); cur = id; res = v.result; first = v; firstIdx = i; hm = 0; }
         else { if ((rank[v.result] || 0) > (rank[res] || 0)) res = v.result; first = v; firstIdx = i; } // 新しい順なので、最後に見たものが、その日の最初の訪問
         if (spanTo && dayStr[id] <= spanTo) hm |= hourBit(v);
@@ -365,7 +369,52 @@
     return `<span>数えなかった拒否 ${n}軒</span><span>（</span>${parts.join('<span>／</span>')}<span>）</span>`;
   }
 
-  const api = { build, rollup, compare, detail, hourRuns, rate, recoRate, fillParts, recoLines, recoSumLine, skipLine, skipRefusedOf, FEW_BAR, FEW_ROW, SPLIT_DAYS, ymd, addDays };
+  /* 区域ごとの「カードを受け取っていたあいだ」（2026-12-25）。次のものから作る：
+     ・返却の記録の受け取り（lentAt）〜返却（ra＝本当に返した時。留守宅カードで回り終えると at が回り終えた日に書きかわるため、ra があればそちらを使う）
+     ・今持っている人（lentAt〜）。受け取った時が分からない持ち主は、いつでも持っていたと見る（外しすぎないため）
+     ・紙の記録（S-13）の貸し出し：割り当てた日の0時〜返した日の終わり。今の紙の貸し出し（paperLentAt）は、貸した日の0時から今まで
+     スマホの時計のずれを考えて、前後に10分の余裕をみる */
+  function heldFrom(returns, territories, s13, special) {
+    const G = 10 * 60 * 1000, m = new Map();
+    const add = (tid, s, e) => { if (!tid) return; let a = m.get(tid); if (!a) m.set(tid, a = []); a.push([s - G, e + G]); };
+    const day0 = v => { const x = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return x ? new Date(+x[1], +x[2] - 1, +x[3]).getTime() : NaN; };
+    (returns || []).forEach(r => {
+      if (!r) return;
+      const s = Date.parse(r.lentAt);
+      let e = Date.parse(r.ra || r.at);
+      // ra のない、留守宅カードで回り終えた古い記録（2026.13.250 より前）：at は回り終えた日なので、1回目を終えた日（firstAt）の終わりまでと見る
+      if (!r.ra && r.pool && r.completed && r.firstAt) { const f = new Date(r.firstAt); if (!isNaN(f)) e = Math.min(e, new Date(f.getFullYear(), f.getMonth(), f.getDate() + 1).getTime() - 1); }
+      if (isFinite(s) && isFinite(e)) add(String(r.terrId), s, e);
+    });
+    (territories || []).forEach(t => {
+      if (!t) return;
+      if (t.holder) { const s = Date.parse(t.lentAt); add(String(t.id), isFinite(s) ? s : -Infinity, Infinity); }
+      else if (t.paperLentAt) { const s = day0(t.paperLentAt); if (isFinite(s)) add(String(t.id), s, Infinity); }
+    });
+    (s13 || []).forEach(r => { // 返した日のない行は見ない（今の紙の貸し出しは paperLentAt で見る。古い書き写しの返した日の空欄で、いつまでも持っていたことにしない）
+      if (!r || r.kind !== 'a' || !r.c) return;
+      const s = day0(r.a), e = day0(r.c) + DAY - 1;
+      if (isFinite(s) && e >= s) add(String(r.terrId), s, e);
+    });
+    // 同じ日にアプリで返して紙で貸した区域は paperLentAt が付かない（kangaeru.js は紙の日が後のときだけ付ける）。
+    // 持ち主も paperLentAt もない区域で、いちばん新しい S-13 の行が返した日なしで、アプリの最後の受け取りの日と同じ日か後なら、その日から今まで持っていたと見る（監査 Low）
+    const lastA = new Map(), appDay = new Map();
+    (s13 || []).forEach(r => { if (r && r.kind === 'a' && r.terrId && r.a) { const k = String(r.terrId), x = lastA.get(k); if (!x || String(r.a) >= String(x.a)) lastA.set(k, r); } });
+    const dstr = v => { const x = new Date(v); return isNaN(x) ? '' : `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+    (returns || []).forEach(r => { if (r && r.terrId && r.lentAt) { const k = String(r.terrId), d = dstr(r.lentAt); if (d > (appDay.get(k) || '')) appDay.set(k, d); } });
+    (territories || []).forEach(t => {
+      if (!t || t.holder || t.paperLentAt) return;
+      const x = lastA.get(String(t.id)); if (!x || x.c) return;
+      const a = String(x.a).slice(0, 10), app = [t.lentAt ? dstr(t.lentAt) : '', appDay.get(String(t.id)) || ''].sort().pop();
+      const s = day0(a); if (isFinite(s) && a >= app) add(String(t.id), s, Infinity);
+    });
+    const inA = (a, t) => { if (a) for (let i = 0; i < a.length; i++) if (t >= a[i][0] && t <= a[i][1]) return true; return false; };
+    // 特別区域（コンビニ・集合住宅など）の持ち主・一緒に回った人の記録は、家のふつうの区域では見分けられないので、
+    // その時どれかの特別区域をだれかが持っていたら、外さない（外しすぎないため。特別区域を使っていなければ何も変わらない）
+    const spIds = (special || []).map(String);
+    return (tid, t) => inA(m.get(String(tid)), t) || spIds.some(id => inA(m.get(id), t));
+  }
+  const api = { build, rollup, compare, detail, hourRuns, rate, recoRate, fillParts, recoLines, recoSumLine, skipLine, skipRefusedOf, heldFrom, FEW_BAR, FEW_ROW, SPLIT_DAYS, ymd, addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.JG = api;
 
@@ -475,7 +524,7 @@
     const d = D(), vs = d.visits || [], cs = d.awayCards || [], sc = d.schedules || [];
     const cards = cs.map(x => [x.id, x.by, x.at, x.endedAt || '', x.expiresAt || '', x.dummy ? 1 : 0, keyHash(x.keys), (x.helpers || []).map(h => h.uid + '@' + h.until).join('/')].join(',')).join(';');
     return [vs.length, vs.length ? vs[vs.length - 1].id : '', (d.houses || []).length, terrSet().size, cards, sc.map(x => x.date + x.group + x.time).join(','), d.settings && d.settings.keepMonths, ymd(Date.now()),
-      noRef().join(','), (d.users || []).map(p => p.id + (p.role === 'admin' ? '!' : '')).join(','), myFolSig()].join('|');
+      noRef().join(','), (d.users || []).map(p => p.id + (p.role === 'admin' ? '!' : '')).join(','), myFolSig(), heldSig()].join('|');
   };
   const rangeOf = (period, today) => {
     if (period === 30) return { from: addDays(today, -29), to: today, unit: 'day' };
@@ -500,7 +549,17 @@
     roundStart: tid => { try { if (typeof roundBounds !== 'function') return ''; const b = roundBounds(tid); return (b && (b.ext ? b.ext.start : b.start)) || ''; } catch (e) { return ''; } },
     skipRefused: skipRefusedOf(d.users || [], noRef()),
     // 再訪問など、区域カード・留守宅カードを受け取っていない人の記録は数えない（2026-12-23）。自分の再訪問の記録は、ふり返りと同じ hjSkip で見分ける
-    outRevisit: true, myRevisit: myRevFn() }; };
+    outRevisit: true, myRevisit: myRevFn(),
+    // その時、だれかがその区域カードを受け取っていたか（返却の記録の受け取り〜返却と、今の持ち主。2026-12-25）
+    heldAt: heldFrom(d.returns, d.territories, d.s13, (d.territories || []).filter(t => t && isSpecial(t)).map(t => t.id)) }; };
+  const heldSig = () => { // 返却の記録・持ち主・紙の貸し出しが変わったら作り直す（どの行の書きかえも拾うよう、全部の行を混ぜる）
+    const d = D(); let h = 0;
+    const mix = x => { for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; };
+    (d.returns || []).forEach(r => { if (r) mix(r.terrId + (r.lentAt || '') + (r.ra || r.at || '') + (r.firstAt || '')); });
+    (d.territories || []).forEach(t => { if (t && (t.holder || t.paperLentAt || t.special)) mix(t.id + (t.holder || '') + (t.lentAt || '') + (t.paperLentAt || '') + (t.special ? 's' : '')); });
+    (d.s13 || []).forEach(r => { if (r && r.kind === 'a') mix(r.terrId + (r.a || '') + (r.c || '')); });
+    return h;
+  };
   function myRevFn() {
     if (typeof hjSkip !== 'function' || typeof hjAll !== 'function') return null;
     const fs = D().follows || {}; let ho = {};
@@ -561,7 +620,7 @@
   const rSwatch = c => `<svg width="24" height="18" aria-hidden="true"><rect x="1" y="1" width="22" height="16" fill="#fff" stroke="${COL[c]}" stroke-width="1.5"/><rect x="1" y="5" width="22" height="6" fill="${RFILL[c]}" stroke="${COL[c]}" stroke-width="1"/><rect x="1" y="11" width="22" height="6" fill="${MFILL[c]}" stroke="${COL[c]}" stroke-width="1"/></svg>`;
   const LEGEND = () => `<div class="jg-leg" aria-label="凡例"><span>${swatch('area')}左：区域カード（青）</span><span>${swatch('card')}右：留守宅カード（橙の斜線）</span>
 <span>枠の高さ＝訪ねた軒数・塗った部分＝会えた軒数・棒の上の数字＝会えた割合</span>
-<span>区域カード・留守宅カードを受け取っていない人が、同じ家をくり返し訪ねた記録（再訪問など）は数えません</span>
+<span>区域カード・留守宅カードを受け取っていない人が、同じ家をくり返し訪ねた記録（再訪問など）と、だれも区域カードを受け取っていない区域の記録は数えません</span>
 <span>${rSwatch('area')}${rSwatch('card')}塗った部分の上側（濃い色＋白い水玉）＝おすすめから訪ねて会えた軒数。下側（無地・斜線）＝おすすめ以外で会えた軒数</span>
 <span><svg width="22" height="16" aria-hidden="true"><rect x="1" y="1" width="20" height="14" fill="#FFE9A8" stroke="#C99A00"/></svg><b data-notr>${MK()}</b> 集まりのあった日</span>
 <span><svg width="22" height="16" aria-hidden="true"><rect x="2" y="2" width="18" height="12" fill="#fff" stroke="#17324D" stroke-dasharray="3 2"/></svg>途中（今日をふくむ）</span></div>`;
