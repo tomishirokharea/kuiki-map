@@ -13729,6 +13729,7 @@ function devExpRows(exp, users, seenBy, list, now) {
     if (!u || u.inactive) return;
     const b = Date.parse(by[u.id] || ''), g = Date.parse(gone[u.id] || '');
     const t = isFinite(b) && newer[u.id] > b ? newer[u.id] : b;
+    if (isFinite(t) && Date.parse(seen[u.id] || '') > t + DAY) return; // 登録したスマホは古いままでも、その人だけのリンクなどで使っている人は出さない（締め出されないため）
     if (isFinite(t)) {
       const left = Math.ceil((t + (Number(exp.days) + 1) * DAY - now) / DAY);
       if (left <= 0) out.gone.push({ id: u.id, at: t + (Number(exp.days) + 1) * DAY });
