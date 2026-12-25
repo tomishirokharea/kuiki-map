@@ -11614,7 +11614,7 @@ async function endAwayCard(id) {
 /* 留守宅カードで回っていた区域を、正式に返却されたものとして記録する（返却記録の書きかえは、伝道者のときはサーバーが行う） */
 function poolFinish(t, at, pct) {
   t.completedAt = at; t.completedPct = pct;
-  if (isAdmin()) { const r = D().returns.find(x => x.id === t.poolRetId); if (r) Object.assign(r, { completed: true, at, pct }); }
+  if (isAdmin()) { const r = D().returns.find(x => x.id === t.poolRetId); if (r) Object.assign(r, { ra: r.ra || r.at, completed: true, at, pct }); } // ra＝本当に返した時（状況のグラフが、だれもカードを持っていなかった時を見分けるのに使う・2026-12-25）
   t.awayPoolAt = null; t.poolRetId = null;
 }
 function openAwayCard(id) {
