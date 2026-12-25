@@ -1267,7 +1267,7 @@ function authLost(why) {
   // まだ送っていない記録は消さずに、別に取っておく（招待リンクを作り直したときなど）。同じ人として登録し直したら送り、7日たったら消す（点検②H-10）
   let kept = 0;
   try {
-    const uid = Store.data && Store.data.currentUser ? String(Store.data.currentUser) : ''; // currentUser は使う人の id
+    const uid = Store.data && Store.data.currentUser ? String(Store.data.currentUser) : (lsGet(ME_KEY) || ''); // currentUser は使う人の id。端末の情報がもう消えているとき（長く使わなかったスマホ）は、最後に使っていた人の控えで見る（監査 H-1・2026.13.249）
     if (uid) kept = orphanAdd(uid, Store.queue, failedList().filter(x => x && (!x.uid || x.uid === uid)), why === 'stale' ? ORPHAN_DAYS_STALE : 0);
   } catch (e) { kept = 0; /* 取っておけなくても、消すのは続ける */ }
   [TOKEN_KEY, QUEUE_KEY, SYNC_KEY, PENDING_KEY, FAILED_KEY, HF_KEY, AR_KEY].forEach(lsDel); // 失敗の数え方の控えも消す（監査5 N-5）
