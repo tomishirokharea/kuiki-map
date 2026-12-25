@@ -3739,6 +3739,7 @@ window.KUIKI_I18N.es = {
 "再訪問のリストで、家の名前を自分の覚えやすい呼び方に変えられるようになりました（例：「角の青い屋根の家」）。": "Ahora puede darles a las casas de su lista de revisitas un nombre fácil de recordar (ej.: «la casa del techo azul de la esquina»).",
 "カードの名前の横の✎を押すと変えられます。変えた名前はあなたにだけ見えます（係やほかの人には見えません）。": "Toque ✎ junto al nombre de la tarjeta para cambiarlo. Solo usted ve el nombre nuevo (el encargado y los demás no lo ven).",
 "（名前を変える）": "(cambiar nombre)",
+"「?」の「この地図に出ている印」で、うすい灰色の印の下の説明の文をなくし、短くしました。": "En «Marcas que aparecen en este mapa» del botón «?», se quitó la explicación bajo la marca gris claro para que sea más breve.",
 "区域係の設定で「住居以外を回り終えた割合に入れない」にしているとき、まだ訪ねていない店・会社などの住居以外は、地図でうすい灰色の印になりました。訪ねなくてよい家として、「あと○軒」・留守宅カード・おすすめにも入れません。訪ねたときは今までどおり記録できます。": "Cuando el encargado ha configurado «no contar los edificios que no son vivienda en el porcentaje recorrido», las tiendas, empresas y otros edificios que no son vivienda y aún no se han visitado aparecen en el mapa con una marca gris claro. Como no hace falta visitarlos, tampoco se incluyen en «quedan ○ casas», en las tarjetas de ausentes ni en las recomendaciones. Si los visita, puede registrarlo como siempre.",
 "地図の右下の「?」のいちばん下に「この地図に出ている印」を出し、今の地図にある印の意味（うすい灰色・点線のふちの仮の家・建物の種類の札など）を見られるようにしました。": "Al final del botón «?» abajo a la derecha del mapa aparece «Marcas que aparecen en este mapa», con el significado de las marcas del mapa actual (gris claro, casa provisional con borde punteado, etiqueta del tipo de edificio, etc.).",
 "（訪ねなくてよい）": "(no hace falta visitar)"
