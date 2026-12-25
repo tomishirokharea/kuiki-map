@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.250"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.251"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1049,6 +1049,17 @@ body:has(#s13View:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #nex
 .calnone{margin-top:10px}
 /* 取り込んだ「仮の家」 */
 .pin.prov{border-style:dashed;opacity:.9}
+/* 訪ねなくてよい住居以外（割合に入れない設定・2026-12-25）：うすい灰色の地・灰色のふち。形（角の丸い四角）と種類の札は残す（色だけで見分けない）。
+   集合住宅の「今回は訪ねなくてよい部屋」（.uchip.st-off）と同じ意味の灰色。自分の区域以外（.locked・白黒で薄い）・訪問しない（濃い灰の「ー」）とは、濃さ・字・札で見分ける */
+.pin.out,.pin.apt.out{background:#E6E9EB;border-color:#B5BEC4;color:#6B7A82;box-shadow:0 0 0 1px #9AA5AB}
+.pin.out .kb{filter:saturate(.4);opacity:.9}
+#legendNow{margin:10px 0 4px;border-top:2px solid var(--line);padding-top:8px}
+#legendNow .lgnowh{font-size:17px;margin:0 0 4px}
+#legendNow .lgrow{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:16px;line-height:1.5}
+#legendNow .lgrow>.pin{flex:none;margin:8px 8px 8px 12px}
+#legendNow small{color:var(--ink2);font-size:14px}
+#legendNow .lgkinds{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#legendNow .lgdot{flex:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--ink);margin:8px 20px 8px 20px;box-sizing:border-box}
 .barmini{min-height:52px;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-weight:700;font-size:17px;padding:0 16px;display:flex;align-items:center;gap:10px}
 .modebar.folded{padding:6px;background:transparent;border:0;box-shadow:none;width:auto;left:10px;right:auto}
 .modebar .minirow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -1969,7 +1980,8 @@ body.renshu #btnUpd{display:none!important}
       <div class="legend" id="legend" hidden role="dialog" aria-labelledby="legendTitle">
         <div class="legendhead"><b id="legendTitle">この区域のようす</b><button type="button" class="foldbtn" id="legendClose">閉じる</button></div>
         <div id="legendInfo"></div>
-        <details class="keyhelp" id="legendKeys"><summary>印の見かた</summary>
+        <div id="legendNow" hidden></div><!-- この地図に出ている印（app.js renderLegendNow・2026-12-25） -->
+        <details class="keyhelp" id="legendKeys"><summary>すべての印の見かた</summary>
         <div class="legendgrid">
           <span><i class="pin st-plain"></i>まだ訪ねていない家</span>
           <span><i class="pin rq">留</i>留守宅カード・おすすめの地図で、これから訪ねる家（最後の記録が留守）</span>
@@ -1983,10 +1995,12 @@ body.renshu #btnUpd{display:none!important}
           <span><i class="pin apt">集<i>3</i></i>集合住宅（数字はまだの部屋）</span>
             <span><i class="pin rq"><s>1</s></i>回る順番（おすすめタブの「地図で見る」）</span>
           <span><i class="pin st-plain locked"></i>自分の区域以外（選べません）</span>
-          <span><i class="pin st-plain biz" id="lgBiz"></i>住居でない建物（会社・店舗・事務所・工場・学校・役所・警察・消防）</span>
+          <span><i class="pin st-plain biz" id="lgBiz"></i>住居でない建物（会社・店舗・事務所・工場・学校・役所・警察・消防・公民館・病院・コンビニ・介護施設・飲食店など。左下の札が種類）</span>
+          <span><i class="pin st-plain biz out" id="lgOut"></i>うすい灰色：訪ねなくてよい住居以外（区域係の設定で、回り終えた割合に入れていない家）</span>
+          <span><i class="pin st-plain prov"></i>点線のふち：仮の家（まだ家かどうか確かめていない建物）</span>
           <span><i class="pin apt" id="lgLock">集</i>オートロックの集合住宅</span>
         </div>
-        <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、点線＝仮の家）。拡大すると、くわしい印になります。</p>
+        <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、うすい灰色＝訪ねなくてよい住居以外、点線＝仮の家）。拡大すると、くわしい印になります。</p>
         <p class="hint">色と文字は、この区域を受け取ってからの結果です。それより前の記録は、家をタップすると見られます。</p>
         <p class="hint">行きたい場所を<b>長押し</b>すると、そこまでの道順をGoogleマップで見られます。</p>
         <p class="hint" id="ichiHint">右下の現在地ボタンを<b>長押し</b>すると、今いる場所をなかまに知らせられます（待ち合わせ用。30分で自動で消えます）。</p>
