@@ -2162,6 +2162,8 @@ button.ktag{cursor:pointer}
        縮めて番号を出さないときも、えらんだ区域の札だけは出す
      ・2026-11-14（2026.13.144）：「切」のときの札は白い箱をやめ、白いふちの文字にする。区域をえらんでいないときの濃さは各自の設定（区域の番号の濃さ・はじめ40%）。
        えらんだ区域の札は濃く大きく。重なりの判定の大きさは今までのまま（札の数がふえないように）。「入」の色つきの札は今までどおり
+     ・2026-12-29（2026.13.253・R A さん）：縮めたときは親の番号（14）だけ、拡大したら親ごとに枝番（14-3）に切りかえる。
+       えらんだ区域は縮めていても「14-3」で出す。「入」の親の札は、枝番の中でいちばん期限が近いものの記号で、押すと拡大する
      ========================================================= */
   const cssDm = document.createElement('style');
   cssDm.textContent = `.maptools{align-items:flex-start}
@@ -2182,6 +2184,7 @@ body.duemode .terr-label:not(.duelab){display:none}
 .duelab.off span{min-height:0;background:none;border:0;border-radius:0;padding:0;line-height:1;font-size:14px;font-weight:700;color:var(--terr);opacity:var(--labop,.4);
   text-shadow:-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff,2px 2px 0 #fff,0 -2.5px 0 #fff,0 2.5px 0 #fff,-2.5px 0 0 #fff,2.5px 0 0 #fff,0 0 4px #fff}
 .duelab.off.cp span{font-size:13px}
+.duelab.off.par span{font-size:16px;font-weight:800}
 .duelab.off.faint span{opacity:calc(var(--labop,.4) * .6)}
 .duelab.off.sel span{font-size:18px;font-weight:800;opacity:1;color:var(--terr);color:color-mix(in srgb,var(--terr) 80%,#000)}
 #map.drawing .duelab.off span{opacity:min(.35,var(--labop,.4))}
@@ -2230,7 +2233,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     try {
       if (typeof terrLabOp === 'function' && terrLabOp() <= 0) return false; // 番号の濃さ0%：拡大しても番号は出ないので、「番号が出ます」とは言わない（監査 L2）
       const on = isAdmin() && !lkLocked() && dmState.on;
-      return dmLabelMode(polyTerrs().filter(t => on ? !t.dummy : true), on) === 'none';
+      return !dmUnits(polyTerrs().filter(t => on ? !t.dummy : true), on).some(u => u.area >= dmMinArea(on) && map.getBounds().intersects(L.latLngBounds(u.poly)));
     } catch (e) { return false; }
   };
   function dmClass(t) {
@@ -2238,6 +2241,37 @@ body.duemode .terr-label:not(.duelab){display:none}
     if (!d.last) return 'none';
     const days = daysFrom(d.last);
     return days <= 120 ? 'ok' : days <= 240 ? 'mid' : days <= YEAR ? 'long' : 'over';
+  }
+  /* 親の番号（枝番でない区域は ''）。マイマップの区域は t.pno、手で作った「53-1」のような番号は前の部分 */
+  const dmPno = t => String(t.pno || (/^(\d+)-\d+$/.exec(String(t.no)) || [])[1] || '');
+  /* 枝番の札「14-3」に切りかえる広さ（枝番の区域の、画面の上の広さの真ん中の値・px²） */
+  const DM_SPLIT_AREA = 2500;
+  /* これより小さく見える区域・親は、番号を出さない */
+  const dmMinArea = on => on ? 600 : 150;
+  /* 今の縮尺で札を出す単位に分ける。枝番が小さく見える親は、まとめて1つ（親の番号）。大きく見えれば枝番を1つずつ */
+  function dmUnits(list) {
+    const units = [], groups = new Map();
+    const one = t => ({ ts: [t], no: String(t.no), poly: t.polygon, area: terrScreenArea(t), parent: false });
+    list.forEach(t => {
+      const k = dmPno(t);
+      if (!k) { units.push(one(t)); return; }
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(t);
+    });
+    // 「53」と「53-1」が両方あるときの「53」は、53の組に入れる（同じ番号の札が2つ出ないように）
+    for (let i = units.length - 1; i >= 0; i--) {
+      const g = groups.get(units[i].no);
+      if (g) g.push(units.splice(i, 1)[0].ts[0]);
+    }
+    groups.forEach((ts, k) => {
+      const areas = ts.map(terrScreenArea).sort((x, y) => x - y);
+      if (areas[Math.floor(areas.length / 2)] >= DM_SPLIT_AREA) { ts.forEach(t => units.push(one(t))); return; }
+      // 親の線（どれか1つの枝番が持っている）。なければ、いちばん大きい枝番の場所に出す
+      const withPp = ts.find(t => okPoly(t.pp));
+      const poly = withPp ? withPp.pp : ts.reduce((a, b) => terrScreenArea(b) > terrScreenArea(a) ? b : a).polygon;
+      units.push({ ts, no: k, poly, area: terrScreenArea({ polygon: poly }), parent: true });
+    });
+    return units;
   }
   /* 今の縮尺で、番号の札をどう出すか。画面に入っている区域の広さ（真ん中の値）で決める */
   function dmLabelMode(list, on) {
@@ -2279,12 +2313,14 @@ body.duemode .terr-label:not(.duelab){display:none}
     const ctl = document.getElementById('dmCtl');
     ctl.hidden = !show;
     const ts = polyTerrs().filter(t => on ? !t.dummy : true);
-    const mode = dmLabelMode(ts, on);
+    const mode = dmLabelMode(ts, on); // 色分けの塗りの濃さ・線の太さに使う（枝番の見える大きさで決める）
+    const units = dmUnits(ts);
+    const shown = units.filter(u => u.area >= dmMinArea(on) && map.getBounds().intersects(L.latLngBounds(u.poly)));
     // 操作の枠：中身が変わったときだけ作り直す（開いている凡例が、地図を動かすたびに閉じないように）
     // ボタンは1つだけを同じ行に置く。説明と凡例は、ボタンの下に重ねて出す（行の高さを変えないため）
     const html = `<button type="button" class="btn small ${on ? 'primary' : ''}" data-dmtog aria-pressed="${on}" aria-label="期限で色分け：${on ? '入' : '切'}">期限：${on ? '入' : '切'}</button>` +
-      (mode === 'none' || on ? '<div class="dm-drop">' +
-        (mode === 'none' && (on || typeof terrLabOp !== 'function' || terrLabOp() > 0) ? '<p class="dm-hint">拡大すると番号が出ます</p>' : '') +
+      (!shown.length || on ? '<div class="dm-drop">' +
+        (!shown.length && (on || typeof terrLabOp !== 'function' || terrLabOp() > 0) ? '<p class="dm-hint">拡大すると番号が出ます</p>' : '') +
         (on ? `<details><summary>凡例（色・記号の意味）</summary><div>${Object.keys(DMC).map(k => `<p><span class="sw" style="background:${DMC[k][0]}"></span>${DMC[k][1]} ${DMC[k][2]}</p>`).join('')}<p>線が破線＝貸出中（番号の横に「貸」）<br>点線＝貸出中止（「止」）</p><p class="muted"><b>番号の札</b>か、色のついた場所を押すと、その区域の詳しい情報（カルテ）が開きます</p></div></details>` : '') +
         '</div>' : '');
     if (show && html !== dmHtml) {
@@ -2302,31 +2338,43 @@ body.duemode .terr-label:not(.duelab){display:none}
       }
     }
     // 番号の札：縮尺で出し分け、重なるものは優先順で残す
-    // 縮めて番号を出さないとき（none）も、えらんだ区域の札だけは出す（色分けの「入」のときは今までどおり出さない）
+    // 縮めているときは親の番号、拡大したら枝番。小さすぎて番号を出さないときも、えらんだ区域の札だけは出す（色分けの「入」のときは出さない）
     const sel = on ? null : selTerrId();
-    if (mode === 'none' && !sel) return;
+    const sizes = shown.map(u => u.area).sort((x, y) => x - y);
+    const cp = !!sizes.length && sizes[Math.floor(sizes.length / 2)] < 6000;
+    // えらんだ区域が親にまとまっているときは、その親の代わりに「14-3」を出す
+    const selUnit = sel ? units.find(u => u.ts.some(t => t.id === sel)) : null;
+    if (selUnit && selUnit.parent) {
+      const t = selUnit.ts.find(t => t.id === sel);
+      units[units.indexOf(selUnit)] = { ts: [t], no: String(t.no), poly: t.polygon, area: terrScreenArea(t), parent: false };
+    }
+    if (!shown.length && !sel) return;
     const sz = map.getSize(), c0 = sz.divideBy(2);
     const scr = ll => { const p = map.latLngToContainerPoint(ll); return map._kmRad ? c0.add(rotPt(p.subtract(c0), map._kmRad)) : p; };
-    const cp = mode !== 'full';
     const lock = !on && typeof lockOn === 'function' && lockOn(), okT = lock ? openTerrIds() : null; // 選べない区域は灰色（今までの札と同じ）
     const items = [];
-    ts.forEach(t => {
-      if (mode === 'none' && t.id !== sel) return;
-      const ll = labelPoint(t.polygon), p = scr(ll); // 札は区域の中に置く（点の平均だと、L字などの区域で外に出るため）
+    units.forEach(u => {
+      const isSel = !!sel && !u.parent && u.ts[0].id === sel;
+      if (u.area < dmMinArea(on) && !isSel) return;
+      const t = u.ts[0];
+      const ll = labelPoint(u.poly), p = scr(ll); // 札は区域の中に置く（点の平均だと、L字などの区域で外に出るため）
       if (p.x < -20 || p.y < -20 || p.x > sz.x + 20 || p.y > sz.y + 20) return;
-      let text, pri, gray = false;
+      let text, pri, gray = false, group = false;
       if (on) {
-        const k = dmClass(t), c = DMC[k], held = isLent(t), stop = lendMode(t) === 'stop';
-        text = cp ? `${c[1]}${t.no}` : `${c[1]} ${t.no}${held ? ' 貸' : stop ? ' 止' : ''}`;
+        // 親の札は、枝番の中でいちばん期限が近いものの記号にする
+        const k = u.ts.map(dmClass).sort((a, b) => DM_PRI[a] - DM_PRI[b])[0], c = DMC[k];
+        const held = !u.parent && isLent(t), stop = !u.parent && lendMode(t) === 'stop';
+        text = cp ? `${c[1]}${u.no}` : `${c[1]} ${u.no}${held ? ' 貸' : stop ? ' 止' : ''}`;
         pri = DM_PRI[k];
       } else {
-        gray = !!lock && !okT.has(t.id);
-        text = `${t.group ? 'G ' : ''}${t.no}`;
-        pri = sel && t.id === sel ? 0 : myTerr(t) ? 1 : gray ? 3 : 2; // えらんだ区域 → 自分の区域 → ほかの区域 → 選べない区域
+        gray = !!lock && !u.ts.some(t => okT.has(t.id));
+        group = u.ts.every(t => t.group);
+        text = `${group ? 'G ' : ''}${u.no}`;
+        pri = isSel ? 0 : u.ts.some(myTerr) ? 1 : gray ? 3 : 2; // えらんだ区域 → 自分の区域 → ほかの区域 → 選べない区域
       }
-      items.push({ t, ll, p, text, pri, gray });
+      items.push({ u, t, ll, p, text, pri, gray, group, isSel });
     });
-    items.sort((a, b) => a.pri - b.pri || cmpNo(a.t.no, b.t.no));
+    items.sort((a, b) => a.pri - b.pri || cmpNo(a.u.no, b.u.no));
     const placed = [];
     // 家の印・建物の名前と重ならないように、札を少しずらす（2026-11-08）。
     // 今の画面に出ている家の印・名前の大きさを、そのまま障害物として使う（拡大・回転・文字の大きさに合わせられる）
@@ -2351,7 +2399,7 @@ body.duemode .terr-label:not(.duelab){display:none}
             const rr = rectAt(pt);
             if (hitR(rr, obs) || hitR(rr, placed)) continue;
             const ll = unscr(pt);
-            if (!inPoly(ll.lat, ll.lng, it.t.polygon)) continue;
+            if (!inPoly(ll.lat, ll.lng, it.u.poly)) continue;
             found = { pt, ll, rr };
           }
           if (found) break;
@@ -2361,12 +2409,13 @@ body.duemode .terr-label:not(.duelab){display:none}
       if (hitR(r, placed)) continue;   // 先に置いた札と重なるものは出さない
       placed.push(r);
       // 番号の濃さが0%のときは、えらんだ区域のほかは札を作らない（重なりの判定は今までどおり。2026.13.144）
-      if (!on && it.t.id !== sel && typeof terrLabOp === 'function' && terrLabOp() <= 0) continue;
-      const faint = !on && sel && it.t.id !== sel;
-      const kind = on ? '' : it.gray ? ' gray' : it.t.group ? ' grp' : '';
-      const m = L.marker(it.ll, { icon: L.divIcon({ className: `terr-label duelab${cp ? ' cp' : ''}${on ? '' : ' ro off'}${faint ? ' faint' : ''}${!on && sel && it.t.id === sel ? ' sel' : ''}${kind}`, html: `<span>${esc(it.text)}</span>`, iconSize: [0, 0] }),
+      if (!on && !it.isSel && typeof terrLabOp === 'function' && terrLabOp() <= 0) continue;
+      const faint = !on && sel && !it.isSel;
+      const kind = `${it.u.parent ? ' par' : ''}${on ? '' : it.gray ? ' gray' : it.group ? ' grp' : ''}`;
+      const m = L.marker(it.ll, { icon: L.divIcon({ className: `terr-label duelab${cp ? ' cp' : ''}${on ? '' : ' ro off'}${faint ? ' faint' : ''}${it.isSel ? ' sel' : ''}${kind}`, html: `<span>${esc(it.text)}</span>`, iconSize: [0, 0] }),
         interactive: on, bubblingMouseEvents: false, keyboard: false, pane: 'labelPane' });
-      if (on) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; openKarte(it.t.id); }); // 家の場所を直しているときは、その場所に動かす
+      // 親の札は、押すと拡大して枝番を出す。家の場所を直しているときは、その場所に動かす
+      if (on) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; if (it.u.parent) map.fitBounds(L.latLngBounds(it.u.poly)); else openKarte(it.t.id); });
       m.addTo(dueLayer);
     }
   }
