@@ -45,7 +45,7 @@ for (const [vp, tag] of [[{ width: 390, height: 800 }, 'スマホ'], [{ width: 1
   await pg.evaluate(() => map.setView([26.1791, 127.6801], 17, { animate: false })); await pg.waitForTimeout(500);
   l = await labels(); ok(l.includes('7'), `OE-3b [${tag}] 拡大しても枝番でない区域の番号`, l);
   await pg.evaluate(() => selectTerr('b14-2', { toast: false })); await view(15); l = await labels(); await shot('3-erabu');
-  ok(l.includes('14-2') && !l.includes('14') && l.includes('33'), `OE-4 [${tag}] 縮めてもえらんだ枝番は出る`, l);
+  ok(l.includes('14-2') && l.includes('33'), `OE-4 [${tag}] 縮めてもえらんだ枝番は出る`, l);
   await pg.evaluate(() => { selectTerr(null, { toast: false }); });
   const dm = await pg.evaluate(() => { const x = document.querySelector('[data-dmtog]'); if (!x || x.closest('[hidden]')) return false; x.click(); return true; });
   if (dm) {
@@ -53,6 +53,16 @@ for (const [vp, tag] of [[{ width: 390, height: 800 }, 'スマホ'], [{ width: 1
     ok(l.some(t => /^\D+\s?14$/.test(t)) && !l.some(t => t.includes('-')), `OE-5a [${tag}] 期限：入・縮めると親の番号`, l);
     await pg.locator('.duelab', { hasText: /14$/ }).first().locator('span').click(); await pg.waitForTimeout(900);
     l = await labels(); ok(l.some(t => /14-/.test(t)), `OE-5b [${tag}] 親の札を押すと拡大して枝番`, l);
+    // OE-5c：細長い親（全体が入る大きさでは枝番に切りかわらない）でも、親の札を押すと枝番が出る
+    await pg.evaluate(() => {
+      const list = [];
+      for (let i = 0; i < 6; i++) { const la = 26.1850 - 0.0014 * i, ln = 127.6800, sq = [[la, ln], [la, ln + 0.0005], [la - 0.0014, ln + 0.0005], [la - 0.0014, ln]]; list.push({ id: 'n' + i, no: `41-${i + 1}`, pno: '41', name: '', polygon: sq, ...(i ? {} : { pp: [[26.1850, ln], [26.1850, ln + 0.0005], [26.1766, ln + 0.0005], [26.1766, ln]] }), helpers: [], parts: [] }); }
+      D().territories.length = 0; D().territories.push(...list);
+      map.setView([26.1808, 127.68025], 15, { animate: false }); renderTerrs();
+    });
+    await pg.waitForTimeout(500);
+    await pg.locator('.duelab', { hasText: /41$/ }).first().locator('span').click(); await pg.waitForTimeout(900);
+    l = await labels(); ok(l.some(t => /41-/.test(t)), `OE-5c [${tag}] 細長い親も押すと枝番`, l);
     await pg.evaluate(() => document.querySelector('[data-dmtog]').click());
   } else console.log(`--  OE-5 [${tag}] 「期限」のボタンが出ない見本`);
   ok(!errs.length, `OE-6 [${tag}] 画面のエラーがない`, errs);

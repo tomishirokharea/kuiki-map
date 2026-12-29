@@ -2245,7 +2245,7 @@ body.duemode .terr-label:not(.duelab){display:none}
   /* 親の番号（枝番でない区域は ''）。マイマップの区域は t.pno、手で作った「53-1」のような番号は前の部分 */
   const dmPno = t => String(t.pno || (/^(\d+)-\d+$/.exec(String(t.no)) || [])[1] || '');
   /* 枝番の札「14-3」に切りかえる広さ（枝番の区域の、画面の上の広さの真ん中の値・px²） */
-  const DM_SPLIT_AREA = 2500;
+  const DM_SPLIT_AREA = 1500;
   /* これより小さく見える区域・親は、番号を出さない */
   const dmMinArea = on => on ? 600 : 150;
   /* 今の縮尺で札を出す単位に分ける。枝番が小さく見える親は、まとめて1つ（親の番号）。大きく見えれば枝番を1つずつ */
@@ -2272,6 +2272,15 @@ body.duemode .terr-label:not(.duelab){display:none}
       units.push({ ts, no: k, poly, area: terrScreenArea({ polygon: poly }), parent: true });
     });
     return units;
+  }
+  /* 親の札を押したとき：親の全体が入る大きさまで拡大する。それでは枝番に切りかわらない大きい親・細長い親は、
+     切りかわる大きさまで拡大し、いちばん大きい枝番を中心にする */
+  function dmZoomTo(u) {
+    const b = L.latLngBounds(u.poly), areas = u.ts.map(terrScreenArea).sort((x, y) => x - y);
+    const need = Math.ceil((map.getZoom() + Math.log2(DM_SPLIT_AREA / Math.max(1, areas[Math.floor(areas.length / 2)])) / 2) * 8 + 1) / 8;
+    const fit = map.getBoundsZoom(b);
+    const big = u.ts.reduce((x, y) => terrScreenArea(y) > terrScreenArea(x) ? y : x);
+    map.setView(need > fit ? labelPoint(big.polygon) : b.getCenter(), Math.min(19, Math.max(need, fit)));
   }
   /* 今の縮尺で、番号の札をどう出すか。画面に入っている区域の広さ（真ん中の値）で決める */
   function dmLabelMode(list, on) {
@@ -2342,11 +2351,11 @@ body.duemode .terr-label:not(.duelab){display:none}
     const sel = on ? null : selTerrId();
     const sizes = shown.map(u => u.area).sort((x, y) => x - y);
     const cp = !!sizes.length && sizes[Math.floor(sizes.length / 2)] < 6000;
-    // えらんだ区域が親にまとまっているときは、その親の代わりに「14-3」を出す
+    // えらんだ区域が親にまとまっているときは、「14-3」も出す（親の「14」は、残りの枝番のために残す。重なれば、えらんだ札が先）
     const selUnit = sel ? units.find(u => u.ts.some(t => t.id === sel)) : null;
     if (selUnit && selUnit.parent) {
       const t = selUnit.ts.find(t => t.id === sel);
-      units[units.indexOf(selUnit)] = { ts: [t], no: String(t.no), poly: t.polygon, area: terrScreenArea(t), parent: false };
+      units.push({ ts: [t], no: String(t.no), poly: t.polygon, area: terrScreenArea(t), parent: false });
     }
     if (!shown.length && !sel) return;
     const sz = map.getSize(), c0 = sz.divideBy(2);
@@ -2415,7 +2424,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       const m = L.marker(it.ll, { icon: L.divIcon({ className: `terr-label duelab${cp ? ' cp' : ''}${on ? '' : ' ro off'}${faint ? ' faint' : ''}${it.isSel ? ' sel' : ''}${kind}`, html: `<span>${esc(it.text)}</span>`, iconSize: [0, 0] }),
         interactive: on, bubblingMouseEvents: false, keyboard: false, pane: 'labelPane' });
       // 親の札は、押すと拡大して枝番を出す。家の場所を直しているときは、その場所に動かす
-      if (on) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; if (it.u.parent) map.fitBounds(L.latLngBounds(it.u.poly)); else openKarte(it.t.id); });
+      if (on) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; if (it.u.parent) dmZoomTo(it.u); else openKarte(it.t.id); });
       m.addTo(dueLayer);
     }
   }
