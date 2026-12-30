@@ -15,17 +15,17 @@ var DOUGA = {
   first: { simple: 'record-simple', detail: 'start-detail' }, // ホームのカードで最初に流す動画
   practice: true, // 「練習してみる」のボタンを出す（練習モードは index.html の ?renshu=1）
   list: [
-    { id: 'record-simple', mode: 'simple', sec: 42, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: false },
-    { id: 'fix-simple',    mode: 'simple', sec: 62, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: false },
-    { id: 'take-simple',   mode: 'simple', sec: 41, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-simple-ja.mp4' }, poster: 'take-simple.jpg', ready: false },
-    { id: 'map-simple',    mode: 'simple', sec: 42, t: { ja: '地図の見かた' }, file: { ja: 'map-simple-ja.mp4' }, poster: 'map-simple.jpg', ready: false },
-    { id: 'apt-simple',    mode: 'simple', sec: 29, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-simple-ja.mp4' }, poster: 'apt-simple.jpg', ready: false },
+    { id: 'record-simple', tab: 'map', mode: 'simple', sec: 42, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: false },
+    { id: 'fix-simple', tab: 'cards',    mode: 'simple', sec: 62, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: false },
+    { id: 'take-simple', tab: 'cards',   mode: 'simple', sec: 41, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-simple-ja.mp4' }, poster: 'take-simple.jpg', ready: false },
+    { id: 'map-simple', tab: 'map',    mode: 'simple', sec: 42, t: { ja: '地図の見かた' }, file: { ja: 'map-simple-ja.mp4' }, poster: 'map-simple.jpg', ready: false },
+    { id: 'apt-simple', tab: 'map',    mode: 'simple', sec: 29, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-simple-ja.mp4' }, poster: 'apt-simple.jpg', ready: false },
     { id: 'start-detail',  mode: 'detail', sec: 60,  t: { ja: 'くわしい表示のはじめかた' },  file: { ja: 'start-detail-ja.mp4' },  poster: 'start-detail.jpg',  ready: false },
     { id: 'record-detail', mode: 'detail', sec: 60,   t: { ja: '家を記録する（年代・再訪問まで）' }, file: { ja: 'record-detail-ja.mp4' }, poster: 'record-detail.jpg', ready: false },
     { id: 'add-detail',    mode: 'detail', sec: 45,    t: { ja: '家・アパートを足す・直す' },  file: { ja: 'add-detail-ja.mp4' },    poster: 'add-detail.jpg',    ready: false },
     { id: 'away-detail',   mode: 'detail', sec: 45,    t: { ja: '留守宅カードを受け取る' },    file: { ja: 'away-detail-ja.mp4' },   poster: 'away-detail.jpg',   ready: false },
     { id: 'together',      mode: 'all',    sec: 40,    t: { ja: '一緒に回る' },                file: { ja: 'together-ja.mp4' },      poster: 'together.jpg',      ready: false },
-    { id: 'follow',        mode: 'all',    sec: 48, t: { ja: '再訪問を使う' }, file: { ja: 'follow-ja.mp4' }, poster: 'follow.jpg',     ready: false },
+    { id: 'follow', tab: 'follow',        mode: 'all',    sec: 48, t: { ja: '再訪問を使う' }, file: { ja: 'follow-ja.mp4' }, poster: 'follow.jpg',     ready: false },
     { id: 'reco',          mode: 'detail', sec: 45,  need: 'reco', t: { ja: 'おすすめタブの見かた' }, file: { ja: 'reco-ja.mp4' },  poster: 'reco.jpg',          ready: false }
   ],
   ui: {
@@ -267,8 +267,11 @@ window.DOUGA = DOUGA;
   };
   // 歯車の設定のいちばん上に出す（差しこみ口・2026.13.145）
   (window.UI_SLOTS = window.UI_SLOTS || { feat: [], map: [], start: [] }).start.push(function () { return window.dougaSettingsRow(); });
-  function openList() {
+  window.dougaHasVideos = function () { return ready() && !isPractice() && list().length > 0; };
+  function openList(tab) {
     var L = list(); if (!L.length || typeof setSheet !== 'function') return;
+    var here = function (v) { return tab && v.tab === tab ? 0 : 1; };
+    L = L.slice().sort(function (a, b) { return here(a) - here(b); }); // いま開いている画面の動画を先に
     load();
     var rows = L.map(function (v) {
       var img = v.poster ? '<img src="' + escH(DOUGA.base + v.poster) + '" alt="" loading="lazy" width="96" height="54">' : '<span class="dg-noimg"></span>';
@@ -387,6 +390,7 @@ window.DOUGA = DOUGA;
     refreshCtl();
   }
   window.dougaPlay = play;
+  window.dougaOpenList = openList;
 
   /* ---------- ボタンの受け口（画面が描き直されても効くように、まとめて受ける） ---------- */
   document.addEventListener('click', function (e) {
@@ -396,7 +400,7 @@ window.DOUGA = DOUGA;
     load();
     if (b.closest('#legend') && typeof toggleLegend === 'function') toggleLegend(false); // 「？」から開いたら閉じる
     if (b.hasAttribute('data-dg-first')) { var fv = firstVideo(); if (fv) play(fv.id); }
-    else if (b.hasAttribute('data-dg-more') || b.hasAttribute('data-dg-list')) openList();
+    else if (b.hasAttribute('data-dg-more') || b.hasAttribute('data-dg-list')) openList(typeof currentView === 'string' && currentView !== 'map' ? currentView : null);
     else if (b.hasAttribute('data-dg-play')) play(b.getAttribute('data-dg-play'));
     else if (b.hasAttribute('data-dg-exit')) { if (typeof renshuExit === 'function') renshuExit(); }
     else if (b.hasAttribute('data-dg-practice')) { if (typeof window.dougaGoPractice === 'function') window.dougaGoPractice(); }
@@ -423,7 +427,7 @@ window.DOUGA = DOUGA;
   }
   /* アプリが使える状態になったら、使った日を数える（最長60秒待つ） */
   var tries = 0, wait = setInterval(function () {
-    if (ready()) { clearInterval(wait); load(); count(); if (typeof dougaHomeCard === 'function' && typeof currentView === 'string' && currentView === 'home') dougaHomeCard(); }
+    if (ready()) { clearInterval(wait); load(); count(); if (typeof updateHelpBtn === 'function') updateHelpBtn(); if (typeof dougaHomeCard === 'function' && typeof currentView === 'string' && currentView === 'home') dougaHomeCard(); }
     else if (++tries > 60) clearInterval(wait);
   }, 1000);
 })();

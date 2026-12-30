@@ -115,6 +115,57 @@ for (const [vp, q] of [[{ width: 320, height: 568 }, 'とても小さいスマ�
   ok(await rowsIn(pg, '#legend') === 0, 'DG-8a 練習モードでは「？」に行がない');
   await ctx.close();
 }
+//  DG-10 「？」は上の帯（歯車の横）。地図では印の見かた、ほかのタブでは動画の一覧だけ（2026-12-30）
+{
+  const { ctx, pg } = await open('', { width: 320, height: 568 });
+  await ui(pg, { mode: 'simple', size: 'xl' });
+  const vis = v => pg.evaluate(v => { showView(v); const b = document.querySelector('#legendBtn'); return !b.hidden && b.getBoundingClientRect().width > 0; }, v);
+  ok(await pg.evaluate(() => !!document.querySelector('header.top #legendBtn')), 'DG-10a 上の帯にある');
+  ok(await vis('map'), 'DG-10b 地図には、動画がなくても出る');
+  ok(!await vis('home') && !await vis('cards'), 'DG-10c 動画がなければ、ほかのタブには出ない');
+  await setReady(pg, true);
+  ok(await vis('home') && await vis('cards'), 'DG-10d 動画があれば、ほかのタブにも出る');
+  await pg.click('#legendBtn');
+  const l = await listIds(pg);
+  ok(l.slice(0, 2).join() === 'fix-simple,take-simple', 'DG-10e 区域カードでは、その画面の動画が先', l);
+  ok(await pg.evaluate(() => document.querySelector('#legend').hidden && !/印の見かた|この地図に出ている印/.test(document.querySelector('#sheet').textContent)), 'DG-10f 地図の印の内容は出さない');
+  await pg.evaluate(() => closeSheet());
+  await vis('map'); await pg.click('#legendBtn'); await pg.waitForTimeout(200);
+  const g = await pg.evaluate(() => { const r = document.querySelector('#legend'), b = document.querySelector('header.top').getBoundingClientRect(), c = r.getBoundingClientRect(); return { shown: !r.hidden, gap: c.top - b.bottom, bottom: c.bottom, h: innerHeight }; });
+  ok(g.shown && g.gap >= 0 && g.gap < 60 && g.bottom <= g.h, 'DG-10g 地図では、上の帯のすぐ下に印の見かたが開く', g);
+  const hd = await pg.evaluate(() => { const q = document.querySelector('#legendBtn').getBoundingClientRect(), s = document.querySelector('#btnUi').getBoundingClientRect(); return { q: q.right, s: s.right, sl: s.left, w: innerWidth, qw: q.width, o: document.documentElement.scrollWidth }; });
+  ok(hd.s <= hd.w && hd.q <= hd.sl && hd.qw >= 36 && hd.o <= hd.w, 'DG-10h 小さい画面・特大の文字でも上の帯に収まる', hd);
+  if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/head-320.png` });
+  ok(await pg.evaluate(() => { toggleLegend(false); setMode('draw'); const h = document.querySelector('#legendBtn').hidden; setMode('normal'); return h && !document.querySelector('#legendBtn').hidden; }), 'DG-10i 線を引くあいだは出ない');
+  ok(await pg.evaluate(() => { showView('admin'); return currentView !== 'admin' || document.querySelector('#legendBtn').hidden; }), 'DG-10j 係の画面には出ない');
+  await ctx.close();
+}
+//  DG-11 「未送信」の札と更新ボタンが同時に出ても、上の帯がはみ出さない（監査 High）
+for (const q of ['', '?lang=es']) for (const w of [320, 360, 390]) for (const real of [true, false]) {
+  const { ctx, pg } = await open(q, { width: w, height: 700 });
+  await ui(pg, { mode: 'simple' });
+  await setReady(pg, true);
+  const r = await pg.evaluate(real => {
+    showView('map');
+    const $ = s => document.querySelector(s);
+    if (real) { $('#modePill').hidden = true; $('#whoSel').hidden = true; $('#whoLabel').textContent = ''; $('#whoName').hidden = false; $('#whoName').textContent = '見本 はな子さん'; }
+    const s = $('#syncState'); s.hidden = false; s.textContent = '未送信12件'; $('#btnUpd').hidden = false;
+    const g = $('#btnUi').getBoundingClientRect(), b = $('#legendBtn').getBoundingClientRect();
+    return { gear: Math.round(g.right), qw: Math.round(b.width), who: Math.round((real ? $('#whoName') : $('#whoSel')).getBoundingClientRect().width), w: innerWidth, sw: document.documentElement.scrollWidth };
+  }, real);
+  // 使う人の名前は、本番の形（名前の表示）で 360px 以上なら読める幅を残す
+  ok(r.gear <= r.w && r.sw <= r.w && r.qw >= 40 && (real || r.who >= 44), `DG-11 [${q ? 'es' : 'ja'} ${w}px ${real ? '本番の形' : '試作版'}] 上の帯がはみ出さない`, r);
+  await ctx.close();
+}
+//  DG-12 「？」を開いたまま別のタブに移っても、押されたままの色が残らない
+{
+  const { ctx, pg } = await open();
+  await setReady(pg, true);
+  await openLegend(pg);
+  ok(await pg.evaluate(() => { showView('cards'); return document.querySelector('#legendBtn').getAttribute('aria-expanded') === 'false'; }), 'DG-12a 別のタブでは押されたままにしない');
+  ok(await pg.evaluate(() => { showView('map'); return document.querySelector('#legendBtn').getAttribute('aria-expanded') === String(!document.querySelector('#legend').hidden); }), 'DG-12b 地図に戻ると、開いているパネルと合う');
+  await ctx.close();
+}
 ok(!errs.length, 'DG-8b 画面のエラーがない', errs);
 await b.close();
 console.log(`${all - ng}/${all}`); process.exit(ng ? 1 : 0);

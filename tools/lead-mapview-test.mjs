@@ -102,16 +102,16 @@ for (const simple of [false, true]) {
   await pg.click(`#sheet [data-leadview="${ids[0]}"]`, { timeout: 3000 }).catch(() => {});
   await pg.waitForTimeout(3200);
   const tt = await pg.evaluate(() => { const t = document.querySelector('#toast'); return t && !t.hidden ? t.textContent : ''; });
-  ok(/見るだけ/.test(tt) && !/右下/.test(tt) && !/返す/.test(tt), `初めて使う人${simple ? '・かんたん' : ''}：3秒後も「見るだけ」の知らせのまま（ほかの案内に替わらない）`, tt);
+  ok(/見るだけ/.test(tt) && !/上の「\?」/.test(tt) && !/返す/.test(tt), `初めて使う人${simple ? '・かんたん' : ''}：3秒後も「見るだけ」の知らせのまま（ほかの案内に替わらない）`, tt);
   await ctx.close();
 }
-// 前からの働き：区域カードの「地図をひらく」（openTerr）は、初めて使う人に今までどおり「右下の？」の案内を出す
+// 前からの働き：区域カードの「地図をひらく」（openTerr）は、初めて使う人に今までどおり「？」の案内を出す
 {
   const { pg, ctx, ids } = await page(390, false);
   await pg.evaluate(id => { UI.guide = 'on'; openTerr(id); }, ids[0]);
   await pg.waitForTimeout(3000);
   const tt = await pg.evaluate(() => { const t = document.querySelector('#toast'); return t && !t.hidden ? t.textContent : ''; });
-  ok(/右下の「\?」/.test(tt), '前からの働き：openTerr は初めて使う人に「右下の？」の案内を出す', tt);
+  ok(/上の「\?」/.test(tt), '前からの働き：openTerr は初めて使う人に「上の？」の案内を出す', tt);
   await ctx.close();
 }
 // 線がない区域：地図で出したとは言わず、線がないことを知らせる（監査 Minor 3）

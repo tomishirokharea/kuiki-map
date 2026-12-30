@@ -4974,6 +4974,16 @@ function toggleLegend(open) {
   $('#legend').hidden = !on;
   $('#legendBtn').setAttribute('aria-expanded', String(on));
 }
+/* 上の帯の「?」（2026-12-30）：地図では印の見かた（と使い方の動画の1行）、ほかのタブでは使い方の動画の一覧だけ。
+   出すものがないタブと、線を引く間、係の画面には出さない */
+function updateHelpBtn() {
+  const b = $('#legendBtn'); if (!b) return;
+  const onMap = currentView === 'map';
+  b.hidden = onMap ? (mode === 'draw' || mode === 'sen' || mode === 'tok')
+    : (currentView === 'admin' || !(window.dougaHasVideos && dougaHasVideos()));
+  b.setAttribute('aria-label', onMap ? 'この区域のようすと、印の見かた' : '使い方の動画');
+  b.setAttribute('aria-expanded', String(onMap && !$('#legend').hidden));
+}
 /* 「?」の中身：その区域の進み具合・細かい数と、印の見かた（番号つきの「おすすめ順」は 2026.13.188 でなくした） */
 function renderLegend() {
   const box = $('#legendInfo'); if (!box) return;
@@ -5588,7 +5598,7 @@ function setMode(m) {
   if (m === 'normal' && LIVE && Store.inbox.length) setTimeout(applyInbox, 0);
   document.body.classList.toggle('focusmode', m !== 'normal'); // 作業中は上下の帯を隠して地図を広く
   toggleLegend(false);
-  $('#legendBtn').hidden = m === 'draw' || m === 'sen' || m === 'tok';
+  updateHelpBtn();
   $('#btnLocate').hidden = m !== 'normal';
   if (m !== 'normal') stopHeading(false); // 線引き・家の追加などのときは向きモードを止める
   if (map) {
@@ -11261,7 +11271,7 @@ function lowOld(tid) {
 
 /* ---------- 留守宅カード ---------- */
 let focusCard = null, roundTerr = null, roundNums = null, barMini = false, curTerr = null;
-let barHidden = true; // 下の案内（留守宅カード・おすすめの家の地図）を隠しているか。はじめは出さない（文字を大きくした画面では地図がほとんど隠れるため・2026-12-18 R A さんの声）。右下の「?」を押すと出る。案内を押すと、また隠れる
+let barHidden = true; // 下の案内（留守宅カード・おすすめの家の地図）を隠しているか。はじめは出さない（文字を大きくした画面では地図がほとんど隠れるため・2026-12-18 R A さんの声）。上の「?」を押すと出る。案内を押すと、また隠れる
 const slotText = s => { const [dt, b] = String(s || '').split('・'); return esc(`${dt}の${b}（${BAND_HINT[b] || ''}）`); }; // 時間帯の文字は画面にそのまま入るので、必ず esc する
 /* 時間帯の見せ方。記録の値は「土日・夜」のまま変えず、画面では「週末の夜」と出す（「土日の夜」が土曜日と読まれやすいため。2026.13.89） */
 const dtName = dt => (dt === '土日' ? '週末' : dt);
@@ -18940,6 +18950,7 @@ function showView(name) {
   if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.214）
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
+  updateHelpBtn();
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
   $$('#tabs button').forEach(b => { if (b.dataset.view === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (name === 'map') {
@@ -19029,6 +19040,7 @@ function renderAll(skipIndex) {
   if (skipIndex !== true) buildIndex(skipIndex === 'houses' ? 'houses' : undefined); // true：記録だけが届いた（索引は1件ずつ直してある）／'houses'：記録は変わっていない
   if (!extEndBusy && D().awayCards.some(c => c.ext && !c.endedAt && c.by === me().id && extTakenAt(c))) setTimeout(endTakenExtCards, 300);
   updateTabs();
+  updateHelpBtn();
   if (currentView === 'reco' && !recoOn()) { showView('home'); return; }
   if (currentView === 'reco') renderRecoView();
   purgeMemos();
@@ -19068,7 +19080,7 @@ function openTerr(id, opt) {
   showView('map');
   selectTerr(id, { fit: true });
   if (opt && opt.quiet) return; // 呼んだ側が自分の知らせを出すとき（「司会だけする」の地図で見る）は、「右下の？」の案内を重ねない
-  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '右下の「?」を押すと、印の見かたと「返す」ボタンが出ます' : '右下の「?」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
+  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「?」を押すと、印の見かたと「返す」ボタンが出ます' : '上の「?」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
 }
 
 /* ---------- ボタンの動き ---------- */
@@ -19267,15 +19279,17 @@ function bindStatic() {
   });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
-  $('#legendBtn').onclick = () => {
+  $('#legendBtn').onclick = e => {
+    if (currentView !== 'map') { if (window.dougaOpenList) dougaOpenList(currentView); return; } // 地図以外では、動画の一覧だけ
     if (barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
     toggleLegend();
+    if (e.detail === 0 && !$('#legend').hidden) $('#legendClose').focus(); // キーボードで開いたときは、パネルへ
   };
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
   $('#cardBar').addEventListener('click', e => {
     if (e.target.closest('button, a, input, select, label, .seg')) return;
     barHidden = true; renderCardBar();
-    toast('右下の「?」を押すと、また表示されます');
+    toast('上の「?」を押すと、また表示されます');
   });
   $('#lgBiz').innerHTML = kindBadge('office'); $('#lgOut').innerHTML = kindBadge('shop'); // 印の見かたのアイコン（HTMLの中では作れないので、ここで入れる）
   $('#lgLock').innerHTML = '集<b class="lk">' + LOCK_SVG + '</b>';

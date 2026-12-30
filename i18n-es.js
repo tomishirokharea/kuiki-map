@@ -1923,7 +1923,7 @@ window.KUIKI_I18N.es = {
 "測っています…": "Midiendo…",
 "場所がわかるまで地図を拡大してから、タップしてください": "Acerque el mapa hasta ver bien el lugar y luego toque",
 "追加した家を送っています。上の「未送信」の表示が消えるまで、アプリを閉じないでください": "Enviando las casas agregadas. No cierre la aplicación hasta que desaparezca «Sin enviar» arriba",
-"右下の「?」を押すと、また表示されます": "Toque «?» abajo a la derecha para verlo otra vez",
+"上の「?」を押すと、また表示されます": "Toque «?» arriba para verlo otra vez",
 "この端末の試作データを最初の状態に戻します。よろしいですか？": "Se volverá a los datos de prueba iniciales de este dispositivo. ¿Continuar?",
 "試作データに戻しました": "Se volvió a los datos de prueba",
 "この区域は、もうありません": "Este territorio ya no existe",
