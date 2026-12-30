@@ -18,7 +18,8 @@ const LIST = [
 const report = [];
 let ng = 0;
 for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
-  const b = await (d.engine === 'webkit' ? webkit : chromium).launch();
+  // Playwright の Chromium は動画（H.264）を再生できないので、GitHub では入っている Google Chrome を使う（PW_CHANNEL=chrome）
+  const b = d.engine === 'webkit' ? await webkit.launch() : await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
   for (const size of ['normal', 'xlarge']) {
     const label = `${d.name}・文字${size === 'normal' ? '標準' : 'とても大きく'}`;
     const tag = `${d.id}-${size}`;
