@@ -1,0 +1,81 @@
+// 公開前の端末での確認：iPhone（WebKit）と Android（Chromium）の画面を再現して、主な画面を開き、画像を残す。
+// 実機の確認の代わりではない（実機でしか分からないことは、報告に「未確認」と書く）。
+// 使い方：サイトを http://localhost:8765 で開いた状態で  node tools/tanmatsu-kakunin.mjs [ポート] [画像の置き場所]
+// 使うブラウザは環境変数 ENGINES（はじめは webkit,chromium）。試作モード（apiUrl ''）で動かし、本番には何も送らない。
+import { chromium, webkit, devices } from 'playwright';
+import fs from 'node:fs';
+const port = process.argv[2] || '8765';
+const out = process.argv[3] || 'tanmatsu-gazou';
+fs.mkdirSync(out, { recursive: true });
+const ENGINES = (process.env.ENGINES || 'webkit,chromium').split(',');
+const CFG = "window.KUIKI_CONFIG={apiUrl:'',lang:'ja',homeView:[26.18,127.68],homeZoom:16,ageData:true};";
+const LIST = [
+  { id: 'iphone-se', name: 'iPhone（小さい画面 320×568）', engine: 'webkit', base: devices['iPhone SE'], viewport: { width: 320, height: 568 } },
+  { id: 'iphone-13', name: 'iPhone 13', engine: 'webkit', base: devices['iPhone 13'] },
+  { id: 'android-pixel7', name: 'Android（Pixel 7）', engine: 'chromium', base: devices['Pixel 7'] },
+  { id: 'android-small', name: 'Android（小さい画面 360×640）', engine: 'chromium', base: devices['Galaxy S8'], viewport: { width: 360, height: 640 } },
+];
+const report = [];
+let ng = 0;
+for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
+  const b = await (d.engine === 'webkit' ? webkit : chromium).launch();
+  for (const size of ['normal', 'xlarge']) {
+    const label = `${d.name}・文字${size === 'normal' ? '標準' : 'とても大きく'}`;
+    const tag = `${d.id}-${size}`;
+    const bad = [];
+    const errs = [];
+    const { defaultBrowserType, ...opt } = d.base;
+    const ctx = await b.newContext({ ...opt, ...(d.viewport ? { viewport: d.viewport } : {}), timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
+    const pg = await ctx.newPage();
+    pg.on('pageerror', e => errs.push(String(e)));
+    await pg.route(/script\.google|open-meteo/, r => r.abort());
+    await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: CFG }));
+    const shot = n => pg.screenshot({ path: `${out}/${tag}-${n}.png` });
+    // 横にはみ出していないか（画面全体・上の帯・開いている箱）
+    const over = sel => pg.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.id || String(e.className)), sel);
+    try {
+      await pg.goto(`http://localhost:${port}/index.html`);
+      await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data);
+      await pg.waitForTimeout(2500);
+      await pg.evaluate(size => {
+        document.querySelectorAll('.splash,#splash,#hello').forEach(e => e.remove());
+        const n = document.getElementById('news'); if (n) n.hidden = true;
+        try { closeSheet(); } catch (e) { /* なし */ }
+        Object.assign(UI, { mode: 'simple', size }); uiSave(); applyUi(); updateTabs(); showView('map');
+      }, size);
+      await pg.waitForTimeout(2500);
+      await shot('1-chizu');
+      let o = await over('header button, nav button, #legendBtn'); if (o.length) bad.push('上下の帯がはみ出す: ' + o.join(','));
+      const hasHelp = await pg.evaluate(() => !!window.DOUGA);
+      await pg.click('#legendBtn');
+      await pg.waitForTimeout(800);
+      await shot('2-help');
+      o = await over('#legend, #legend button'); if (o.length) bad.push('ヘルプがはみ出す: ' + o.join(','));
+      if (hasHelp && await pg.$('#legend [data-dg-list]')) {
+        await pg.click('#legend [data-dg-list]');
+        await pg.waitForTimeout(1200);
+        await shot('3-ichiran');
+        const ids = await pg.evaluate(() => [...document.querySelectorAll('#sheet [data-dg-play]')].map(x => x.dataset.dgPlay));
+        if (!ids.length) bad.push('動画の一覧が空');
+        o = await over('#sheet button'); if (o.length) bad.push('一覧がはみ出す: ' + o.join(','));
+        for (const id of ids) {
+          await pg.evaluate(id => dougaPlay(id), id);
+          const played = await pg.waitForFunction(() => { const v = document.querySelector('#dougaPop video'); if (v && v.paused) v.play().catch(() => {}); return v && v.currentTime > 0.5; }, null, { timeout: 15000 }).then(() => true, () => false);
+          if (!played) bad.push('動画が再生されない: ' + id);
+          const fit = await pg.evaluate(() => { const c = document.querySelector('#dougaPop [data-dg-pop-close]'); return !!c && c.getBoundingClientRect().bottom <= innerHeight + 1 && c.getBoundingClientRect().top >= 0; });
+          if (!fit) bad.push('「閉じる」が画面の外: ' + id);
+          if (id === ids[0]) await shot('4-saisei');
+          await pg.evaluate(() => document.querySelector('#dougaPop [data-dg-pop-close]')?.click());
+        }
+      }
+    } catch (e) { bad.push('確認が止まった: ' + String(e).split('\n')[0]); await shot('x-tomatta').catch(() => {}); }
+    if (errs.length) bad.push('画面のエラー: ' + errs.slice(0, 3).join(' / '));
+    if (bad.length) ng++;
+    report.push(`${bad.length ? 'NG' : 'OK'}  ${label}${bad.length ? '\n      ' + bad.join('\n      ') : ''}`);
+    console.log(report[report.length - 1]);
+    await ctx.close();
+  }
+  await b.close();
+}
+fs.writeFileSync(`${out}/kekka.txt`, report.join('\n') + '\n実機（iPhone・Android の本物）：未確認\n');
+process.exit(ng ? 1 : 0);
