@@ -377,6 +377,7 @@
     `.khcard .kp-nm{margin-left:.5em;font-weight:400}`,
     // 地図（指示書3.6）：区域えらび・右下のボタンを大きく、「あと○軒」の帯、印の見かたは「?」の中に4つだけ
     R('.maptools select', 'min-height:56px;font-size:20px'),
+    R('.helpbtn', 'width:56px;height:56px'),
     R('#legendKeys', 'display:none'),
     // 「あと○軒」は区域えらびの右に同じ高さで並べる（地図を広く見せる・改善案A1）。入らない幅のときは、折り返して今までどおり下の段に
     `.maptools>.kband{flex:1 1 auto;min-width:0;display:flex;box-shadow:none;pointer-events:none;margin:0}`,
