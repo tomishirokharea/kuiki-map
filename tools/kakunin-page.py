@@ -44,5 +44,31 @@ s = idx.read_text(encoding='utf-8')
 s, n = re.subn(r'<title>([^<]*)</title>', r'<title>【確認用】\1</title>\n<meta name="robots" content="noindex">', s, count=1)
 assert n == 1
 idx.write_text(s, encoding='utf-8')
+# kiku.html：動画6本を、押すだけで声つきで確かめるページ（R A さん「すぐ確認できるように」2026-12-31）
+KIKU = """<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>【確認用】動画と声</title><style>
+body{margin:0;padding:16px;font:18px/1.5 system-ui,sans-serif;color:#17324D;background:#EEF3F1;max-width:560px;margin:auto}
+h1{font-size:22px;margin:4px 0}h2{font-size:19px;margin:0 0 8px}
+section{background:#fff;border-radius:14px;padding:12px;margin:14px 0}
+video{display:block;width:100%;max-height:70vh;background:#17324D;border-radius:10px}
+button{width:100%;min-height:60px;margin:8px 0 0;border:0;border-radius:12px;background:#17324D;color:#fff;font:700 19px system-ui,sans-serif}
+</style></head><body><h1>動画と声の確認</h1><p>ボタンを押すと、すぐ声が出ます。音が出ないときは、スマホの音量とマナーモードを確かめてください。</p>
+<button id="all">▶ 6本をつづけて聞く</button><div id="l"></div><p>声：VOICEVOX:WhiteCUL　地図：地理院タイル（国土地理院）</p>
+<script src="douga.js"></script><script>
+var V=[],next=false,l=document.getElementById('l');
+DOUGA.list.filter(function(v){return v.ready&&v.file.ja}).forEach(function(v,i){
+  var s=document.createElement('section'),h=document.createElement('h2'),m=document.createElement('video'),b=document.createElement('button');
+  h.textContent=(i+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja;
+  b.textContent='▶ 声つきで見る';b.onclick=function(){next=false;go(i)};
+  m.onplay=function(){V.forEach(function(x){if(x!==m)x.pause()})};
+  m.onended=function(){if(next&&V[i+1])go(i+1)};
+  s.append(h,m,b);l.append(s);V.push(m)});
+function go(i){V[i].muted=false;V[i].currentTime=0;V[i].play();V[i].scrollIntoView({block:'center',behavior:'smooth'})}
+document.getElementById('all').onclick=function(){next=true;go(0)};
+</script></body></html>
+"""
+if (out / 'douga.js').exists():
+    (out / 'kiku.html').write_text(KIKU, encoding='utf-8')
 left = [str(p) for p in out.rglob('*') if p.suffix in ('.js', '.html') and b'script.google.com/macros/s/' in p.read_bytes()]
 print('files', sum(1 for p in out.rglob('*') if p.is_file()), 'サーバーの住所らしい文字が残るファイル', left)
