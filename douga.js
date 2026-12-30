@@ -2,45 +2,47 @@
    使い方の動画（douga.js）
    ・動画を足すときは、douga フォルダに mp4 と表紙の jpg を入れ、下の list の ready を true にします。
    ・mode：'simple'（簡単モードの人だけ）／'detail'（くわしいモードの人だけ）／'all'（両方）
-   ・screen：その画面を初めて開いたときに「見る」を出す（'home'・'cards'・'map'・'apt'・'follow'・'reco'。null は出さない）
-   ・need：その機能を使う人だけに出す（'follow'＝再訪問、'reco'＝おすすめ）
+   ・入口は、地図の「？」の中の1行・設定（歯車）のいちばん上・はじめの数日のホームの枠の3つ（2026-12-30）。
+     画面を開いたときのお知らせの帯は、記録の直後の「取り消す」を上書きするので出さない。
+   ・audio：音が入っている動画だけ true にします（「音を出す」のボタンが出ます）。
+   ・need：その機能を使う人だけに出す（'reco'＝おすすめ）
    ・file に es が無い動画は、スペイン語の画面では出ません。
-   ・動画が1本も ready でないときは、カードもお知らせも設定の項目も、何も出ません。
+   ・動画が1本も ready でないときは、カードも「？」の行も設定の項目も、何も出ません。
    ・見た記録は、本人の端末の中だけに残ります（サーバー・係の画面には送りません）。
    ========================================================= */
 var DOUGA = {
   base: 'douga/',
-  first: { simple: 'start-simple', detail: 'start-detail' }, // ホームのカードで最初に流す動画
+  first: { simple: 'record-simple', detail: 'start-detail' }, // ホームのカードで最初に流す動画
   practice: true, // 「練習してみる」のボタンを出す（練習モードは index.html の ?renshu=1）
   list: [
-    { id: 'start-simple',  mode: 'simple', sec: 45, screen: 'home',  t: { ja: '区域マップのはじめかた', es: '' }, file: { ja: 'start-simple-ja.mp4' }, poster: 'start-simple.jpg', ready: false },
-    { id: 'take-simple',   mode: 'simple', sec: 45, screen: 'cards', t: { ja: '区域カードを受け取る' },      file: { ja: 'take-simple-ja.mp4' },   poster: 'take-simple.jpg',   ready: false },
-    { id: 'record-simple', mode: 'simple', sec: 60, screen: 'map',   t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: false },
-    { id: 'apt-simple',    mode: 'simple', sec: 45, screen: 'apt',   t: { ja: 'アパートを記録する' },        file: { ja: 'apt-simple-ja.mp4' },    poster: 'apt-simple.jpg',    ready: false },
-    { id: 'return-simple', mode: 'simple', sec: 30, screen: null,    t: { ja: '区域カードを返す' },          file: { ja: 'return-simple-ja.mp4' }, poster: 'return-simple.jpg', ready: false },
-    { id: 'start-detail',  mode: 'detail', sec: 60, screen: 'home',  t: { ja: 'くわしい表示のはじめかた' },  file: { ja: 'start-detail-ja.mp4' },  poster: 'start-detail.jpg',  ready: false },
-    { id: 'record-detail', mode: 'detail', sec: 60, screen: 'map',   t: { ja: '家を記録する（年代・再訪問まで）' }, file: { ja: 'record-detail-ja.mp4' }, poster: 'record-detail.jpg', ready: false },
-    { id: 'add-detail',    mode: 'detail', sec: 45, screen: null,    t: { ja: '家・アパートを足す・直す' },  file: { ja: 'add-detail-ja.mp4' },    poster: 'add-detail.jpg',    ready: false },
-    { id: 'away-detail',   mode: 'detail', sec: 45, screen: null,    t: { ja: '留守宅カードを受け取る' },    file: { ja: 'away-detail-ja.mp4' },   poster: 'away-detail.jpg',   ready: false },
-    { id: 'together',      mode: 'all',    sec: 40, screen: null,    t: { ja: '一緒に回る' },                file: { ja: 'together-ja.mp4' },      poster: 'together.jpg',      ready: false },
-    { id: 'follow',        mode: 'all',    sec: 45, screen: 'follow', need: 'follow', t: { ja: '再訪問を使う' }, file: { ja: 'follow-ja.mp4' }, poster: 'follow.jpg',     ready: false },
-    { id: 'reco',          mode: 'detail', sec: 45, screen: 'reco',  need: 'reco', t: { ja: 'おすすめタブの見かた' }, file: { ja: 'reco-ja.mp4' },  poster: 'reco.jpg',          ready: false }
+    { id: 'record-simple', mode: 'simple', sec: 42, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: false },
+    { id: 'fix-simple',    mode: 'simple', sec: 62, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: false },
+    { id: 'take-simple',   mode: 'simple', sec: 41, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-simple-ja.mp4' }, poster: 'take-simple.jpg', ready: false },
+    { id: 'map-simple',    mode: 'simple', sec: 42, t: { ja: '地図の見かた' }, file: { ja: 'map-simple-ja.mp4' }, poster: 'map-simple.jpg', ready: false },
+    { id: 'apt-simple',    mode: 'simple', sec: 29, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-simple-ja.mp4' }, poster: 'apt-simple.jpg', ready: false },
+    { id: 'start-detail',  mode: 'detail', sec: 60,  t: { ja: 'くわしい表示のはじめかた' },  file: { ja: 'start-detail-ja.mp4' },  poster: 'start-detail.jpg',  ready: false },
+    { id: 'record-detail', mode: 'detail', sec: 60,   t: { ja: '家を記録する（年代・再訪問まで）' }, file: { ja: 'record-detail-ja.mp4' }, poster: 'record-detail.jpg', ready: false },
+    { id: 'add-detail',    mode: 'detail', sec: 45,    t: { ja: '家・アパートを足す・直す' },  file: { ja: 'add-detail-ja.mp4' },    poster: 'add-detail.jpg',    ready: false },
+    { id: 'away-detail',   mode: 'detail', sec: 45,    t: { ja: '留守宅カードを受け取る' },    file: { ja: 'away-detail-ja.mp4' },   poster: 'away-detail.jpg',   ready: false },
+    { id: 'together',      mode: 'all',    sec: 40,    t: { ja: '一緒に回る' },                file: { ja: 'together-ja.mp4' },      poster: 'together.jpg',      ready: false },
+    { id: 'follow',        mode: 'all',    sec: 48, t: { ja: '再訪問を使う' }, file: { ja: 'follow-ja.mp4' }, poster: 'follow.jpg',     ready: false },
+    { id: 'reco',          mode: 'detail', sec: 45,  need: 'reco', t: { ja: 'おすすめタブの見かた' }, file: { ja: 'reco-ja.mp4' },  poster: 'reco.jpg',          ready: false }
   ],
   ui: {
     ja: { title: '使い方の動画', hello: 'はじめての方へ', watch: '使い方を見る', more: 'ほかの使い方も見る', practice: '練習してみる', practiceNote: '本番の記録には入りません',
-      later: '設定（歯車）の「使い方の動画」から、いつでも見られます', strip: 'この画面の使い方を動画で見られます', see: '見る',
+      later: '設定（歯車）の「使い方の動画」から、いつでも見られます',
       pause: '止める', play: '再生', slow: 'ゆっくり', normal: 'ふつうの速さ', sound: '音を出す', mute: '音を消す', close: '閉じる',
       again: 'もう一度', next: '次', offline: '電波のある所で、もう一度押してください', seen: '見ました', sec: '秒', min: '分',
-      listNote: '音なしでも分かるように、字幕が入っています。', row: '使い方の動画',
+      listNote: '音なしでも分かるように、字幕が入っています。電波のある所で見られます。', row: '使い方の動画', legend: '使い方の動画を見る', credit: '地図：地理院タイル（国土地理院）',
       tryTitle: 'やってみること', tryDone: '練習はおしまいです。本番に戻りましょう', exit: '練習をやめる',
       steps: ['区域カードを開く', '家の丸を押して「会えた」', '別の家で「留守」', 'アパートの部屋を記録', '区域を返す'],
       /* 開拓者の練習（?renshu=1&c=kaitaku）の「やってみること」 */
       stepsK: ['文字の大きさを変える（右上の歯車）', '「再訪問」と「おすすめのタブ」を使う設定にする', '個人の区域をもらう', '家を記録する（会えた・留守）', '会えた方を再訪問に入れる', '家を足す、または仮の家を消す（くわしい表示）', 'アパートの部屋を足す・直す', '留守宅カードを受け取る、またはおすすめを見る', '区域を返す'] },
     es: { title: 'Videos de ayuda', hello: 'Para quienes empiezan', watch: 'Ver cómo se usa', more: 'Ver más videos', practice: 'Practicar', practiceNote: 'No se guarda en los registros reales',
-      later: 'Puede verlos cuando quiera en Ajustes (engranaje) › «Videos de ayuda»', strip: 'Hay un video que explica esta pantalla', see: 'Ver',
+      later: 'Puede verlos cuando quiera en Ajustes (engranaje) › «Videos de ayuda»',
       pause: 'Pausar', play: 'Reproducir', slow: 'Más lento', normal: 'Velocidad normal', sound: 'Activar sonido', mute: 'Silenciar', close: 'Cerrar',
       again: 'Otra vez', next: 'Siguiente', offline: 'Vuelva a intentarlo donde haya señal', seen: 'Visto', sec: ' s', min: ' min',
-      listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido.', row: 'Videos de ayuda',
+      listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', row: 'Videos de ayuda', legend: 'Ver videos de ayuda', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)',
       tryTitle: 'Qué probar', tryDone: 'La práctica terminó. Volvamos al uso real', exit: 'Salir de la práctica',
       steps: ['Abrir una tarjeta de territorio', 'Tocar el círculo de una casa y elegir «Encontré»', 'En otra casa, elegir «Ausente»', 'Registrar un apartamento', 'Devolver el territorio'],
       stepsK: ['Cambiar el tamaño de la letra (engranaje arriba a la derecha)', 'Activar «Revisitas» y la pestaña de sugerencias', 'Recibir un territorio personal', 'Registrar casas (Encontré / Ausente)', 'Agregar a revisitas a alguien que encontró', 'Agregar una casa o borrar una casa provisional (vista detallada)', 'Agregar o corregir habitaciones de un apartamento', 'Recibir una tarjeta de ausentes o ver las sugerencias', 'Devolver el territorio'] }
@@ -72,7 +74,7 @@ window.DOUGA = DOUGA;
     if (st) return st;
     var o = {};
     try { o = JSON.parse((typeof lsGet === 'function' && lsGet(KEY)) || '{}') || {}; } catch (e) { o = {}; }
-    st = { seen: o.seen || {}, strip: o.strip || {}, card: o.card || null, sound: o.sound ? 1 : 0 };
+    st = { seen: o.seen || {}, card: o.card || null, sound: o.sound ? 1 : 0 };
     return st;
   }
   function save() { try { if (typeof lsSet === 'function') lsSet(KEY, JSON.stringify(st)); } catch (e) { /* 何もしない */ } }
@@ -105,7 +107,6 @@ window.DOUGA = DOUGA;
     if (!(v.file && v.file[lang()])) return false;
     var m = simple() ? 'simple' : 'detail';
     if (v.mode !== 'all' && v.mode !== m) return false;
-    if (v.need === 'follow') return typeof featFollow === 'function' && featFollow();
     if (v.need === 'reco') { var tb = q('#tabReco'); return typeof recoOn === 'function' && recoOn() && !!tb && !tb.hidden; }
     return true;
   }
@@ -116,8 +117,8 @@ window.DOUGA = DOUGA;
   function byId(id) { return list().filter(function (v) { return v.id === id; })[0] || null; }
   function titleOf(v) { return (v.t && (v.t[lang()] || v.t.ja)) || ''; }
   function firstVideo() {
-    var L = list(), id = DOUGA.first[simple() ? 'simple' : 'detail'];
-    return byId(id) || L[0] || null;
+    var id = DOUGA.first[simple() ? 'simple' : 'detail'];
+    return byId(id); // はじめの動画がない表示では、ホームの枠を出さない（ほかの動画で代用しない）
   }
 
   /* ---------- 見た目 ---------- */
@@ -133,6 +134,8 @@ window.DOUGA = DOUGA;
     '.dg-big{min-height:60px;font-size:20px}' +
     '.dg-note{margin:6px 0 0;font-size:14px;color:var(--ink2,#4A5F73);text-align:center}' +
     '.dg-set{min-height:56px;font-size:18px}' +
+    '#legend .dg-lg{width:100%;min-height:48px;margin:0 0 8px;font-size:16px}' +
+    '.dg-credit{margin:6px 0 0;font-size:13px;color:var(--ink2,#4A5F73);text-align:center}' +
     '.dg-list{display:flex;flex-direction:column;gap:8px;margin:10px 0}' +
     '.dg-row{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:8px;border:2px solid var(--line,#C8D2CD);border-radius:12px;background:var(--paper,#fff);color:var(--ink,#17324D);text-align:left;font:inherit;cursor:pointer}' +
     '.dg-row:active{background:var(--terr-soft,#E5F2EE)}' +
@@ -151,8 +154,8 @@ window.DOUGA = DOUGA;
     '@media (min-width:760px){#dougaPop{left:calc(50% - 320px);right:auto;width:640px;bottom:16px;border-radius:20px}}' +
     '#dougaPop h2{font-size:21px;line-height:1.4;margin:2px 0 10px}' +
     '#dougaPop .dg-stage{position:relative;background:#000;border-radius:12px;overflow:hidden;display:flex;justify-content:center}' +
-    '#dougaPop video{display:block;width:100%;max-height:60vh;max-height:60dvh;background:#000;object-fit:contain}' +
-    '#dougaPop .dg-ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}' +
+    '#dougaPop video{display:block;width:100%;max-height:60vh;max-height:max(160px,min(60dvh,100dvh - 330px));background:#000;object-fit:contain}' +
+    '#dougaPop .dg-ctl{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:12px 0 4px}' +
     '#dougaPop .dg-ctl button{min-height:56px;font-size:17px;padding:6px 2px}' +
     '#dougaPop .dg-end{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px;background:#000000b3}' +
     '#dougaPop .dg-end[hidden]{display:none}' +
@@ -240,61 +243,29 @@ window.DOUGA = DOUGA;
     if (isPractice()) { box.innerHTML = practiceCard(); return; }
     load(); count();
     var L = list();
-    if (!L.length || !period() || st.card === 'closed') { box.innerHTML = ''; return; }
-    var fv = firstVideo(), watchedFirst = fv && st.seen[fv.id];
+    var fv = L.length ? firstVideo() : null;
+    if (!fv || !period() || st.card === 'closed') { box.innerHTML = ''; return; }
+    var watchedFirst = st.seen[fv.id];
     var big = watchedFirst
       ? '<button type="button" class="btn primary block dg-big" data-dg-more>' + escH(T('more')) + '</button>'
-      : '<button type="button" class="btn primary block dg-big" data-dg-first>▶ ' + escH(T('watch')) + '（' + escH(secText(fv ? fv.sec : 45)) + '）</button>';
+      : '<button type="button" class="btn primary block dg-big" data-dg-first>▶ ' + escH(T('watch')) + '（' + escH(secText(fv.sec)) + '）</button>';
     var pr = DOUGA.practice
       ? '<button type="button" class="btn block" data-dg-practice>' + escH(T('practice')) + '</button><p class="dg-note">' + escH(T('practiceNote')) + '</p>' : '';
     box.innerHTML = '<div class="dg-card" role="region" aria-label="' + escH(T('hello')) + '" data-notr>' +
       '<div class="dg-head"><b>' + escH(T('hello')) + '</b><button type="button" class="dg-x" data-dg-close aria-label="' + escH(T('close')) + '">×</button></div>' + big + pr + '</div>';
   };
 
-  /* ---------- その画面を初めて開いたときのお知らせ ---------- */
-  var stripTimer = {};
-  function blocked(name) {
-    var h = function (s) { var e = q(s); return e && !e.hidden; };
-    if (h('#askBox') || h('#news') || h('#hello') || h('#joinScreen') || h('#blocker') || h('#s13View')) return true;
-    var sp = q('#splash'); if (sp && !sp.hidden && !sp.classList.contains('out')) return true;
-    if (name !== 'apt' && h('#sheet')) return true; // アパートの入力は、シートの中の画面
-    return !!q('#dougaPop:not([hidden])');
-  }
-  /* 地図：区域をえらんで、その区域の家の印が出ているか */
-  function mapReady() {
-    try {
-      return typeof currentView === 'string' && currentView === 'map' && typeof selTerrId === 'function' && !!selTerrId() &&
-        typeof houseLayer !== 'undefined' && houseLayer.getLayers().length > 0;
-    } catch (e) { return false; }
-  }
-  function strip(name) {
-    if (!ready() || isPractice()) return;
-    load();
-    if (st.strip[name]) return;
-    var L = list().filter(function (v) { return v.screen === name; });
-    if (!L.length) return;
-    var viewOf = { cards: 'cards', map: 'map', apt: 'map', follow: 'follow', reco: 'reco' };
-    if (name !== 'follow' && name !== 'reco' && !period()) return; // follow・reco は、期間に関係なく1回だけ
-    var v = L.filter(function (x) { return !st.seen[x.id]; })[0];
-    if (!v) { st.strip[name] = 1; save(); return; }
-    if (stripTimer[name]) return; // もう待っているときは、振り出しに戻さない（地図は動くたびに呼ばれるため）
-    stripTimer[name] = setTimeout(function () {
-      stripTimer[name] = 0;
-      if (typeof currentView !== 'undefined' && viewOf[name] && currentView !== viewOf[name]) return; // その間にほかの画面へ移った
-      if (blocked(name) || st.strip[name]) return;
-      if (name === 'map' && !mapReady()) return; // 待っている間に、区域をはずした・家の印が消えた
-      st.strip[name] = 1; save();
-      if (typeof toast === 'function') toast(T('strip') + '（' + secText(v.sec) + '）', null, { label: T('see'), fn: function () { play(v.id); } });
-    }, 1200);
-  }
-  window.dougaStrip = strip;
-
   /* ---------- 設定（歯車）の「使い方の動画」と一覧 ---------- */
   window.dougaSettingsRow = function () {
     if (!ready() || isPractice() || !list().length) return '';
     return '<button type="button" class="btn block dg-set" data-dg-list data-notr>▶ ' + escH(T('row')) + '</button>';
   };
-  // 歯車の「起動と案内」（かんたんモードは1画面の中）に出す（差しこみ口・2026.13.145）
+  // 地図の「？」の中の1行（app.js renderLegend が呼ぶ・2026-12-30）
+  window.dougaLegendRow = function () {
+    if (!ready() || isPractice() || !list().length) return '';
+    return '<button type="button" class="btn dg-lg" data-dg-list data-notr>▶ ' + escH(T('legend')) + '</button>';
+  };
+  // 歯車の設定のいちばん上に出す（差しこみ口・2026.13.145）
   (window.UI_SLOTS = window.UI_SLOTS || { feat: [], map: [], start: [] }).start.push(function () { return window.dougaSettingsRow(); });
   function openList() {
     var L = list(); if (!L.length || typeof setSheet !== 'function') return;
@@ -308,7 +279,8 @@ window.DOUGA = DOUGA;
       ? '<button type="button" class="btn block" data-dg-practice>' + escH(T('practice')) + '</button><p class="dg-note">' + escH(T('practiceNote')) + '</p>' : '';
     setSheet('<h2 id="sheetTitle">' + escH(T('title')) + '</h2><p class="muted">' + escH(T('listNote')) + '</p>' +
       '<div class="dg-list" data-notr>' + rows + '</div>' + pr +
-      '<button type="button" class="btn block" data-close>' + escH(T('close')) + '</button>');
+      '<button type="button" class="btn block" data-close>' + escH(T('close')) + '</button>' +
+      '<p class="dg-credit" data-notr>' + escH(T('credit')) + '</p>');
   }
 
   /* ---------- 再生の画面（#dougaPop） ---------- */
@@ -389,14 +361,15 @@ window.DOUGA = DOUGA;
         (nx ? '<button type="button" class="btn primary block" data-dg-next="' + escH(nx.id) + '">' + escH(T('next')) + '：' + escH(titleOf(nx)) + ' ▶</button>' : '') + '</div></div>' +
       '<div class="dg-ctl"><button type="button" class="btn" data-dg-pp>❚❚ ' + escH(T('pause')) + '</button>' +
         '<button type="button" class="btn" data-dg-slow>' + escH(T('slow')) + '</button>' +
-        '<button type="button" class="btn" data-dg-snd>🔊 ' + escH(T('sound')) + '</button></div>' +
-      '<button type="button" class="btn block" data-dg-pop-close>' + escH(T('close')) + '</button>';
+        (v.audio ? '<button type="button" class="btn" data-dg-snd>🔊 ' + escH(T('sound')) + '</button>' : '') + '</div>' +
+      '<button type="button" class="btn block" data-dg-pop-close>' + escH(T('close')) + '</button>' +
+      '<p class="dg-credit">' + escH(T('credit')) + '</p>';
     pop.style.transform = '';
     pop.hidden = false; back.hidden = false; pop.scrollTop = 0;
     var h = q('h2', pop); if (h) h.focus({ preventScroll: true });
     if (navigator.onLine === false) { showError(); return; }
     vid = q('video', pop);
-    vid.muted = !st.sound; // 音なしで始める（前に「音を出す」にした人は、音ありで始める）
+    vid.muted = !(v.audio && st.sound); // 音なしで始める（前に「音を出す」にした人は、音ありで始める）
     vid.addEventListener('play', refreshCtl); vid.addEventListener('pause', refreshCtl); vid.addEventListener('volumechange', refreshCtl);
     vid.addEventListener('error', showError);
     vid.addEventListener('ended', function () {
@@ -421,6 +394,7 @@ window.DOUGA = DOUGA;
     if (!b) return;
     e.preventDefault();
     load();
+    if (b.closest('#legend') && typeof toggleLegend === 'function') toggleLegend(false); // 「？」から開いたら閉じる
     if (b.hasAttribute('data-dg-first')) { var fv = firstVideo(); if (fv) play(fv.id); }
     else if (b.hasAttribute('data-dg-more') || b.hasAttribute('data-dg-list')) openList();
     else if (b.hasAttribute('data-dg-play')) play(b.getAttribute('data-dg-play'));
@@ -433,60 +407,23 @@ window.DOUGA = DOUGA;
     }
   });
 
-  /* ---------- 画面を開いたときに呼ぶ（既存の関数を包む） ---------- */
-  function hook() {
-    if (typeof window.showView === 'function' && !window.showView.__dg) {
-      var sv = window.showView;
-      window.showView = function () {
-        var r = sv.apply(this, arguments);
-        try {
-          var n = typeof currentView === 'string' ? currentView : arguments[0];
-          if (n === 'cards' || n === 'follow' || n === 'reco') strip(n);
-          if (isPractice() && n === 'cards' && typeof lsSet === 'function') lsSet('renshu_cards', '1'); // 練習：「区域カードを開く」のしるし
-          if (isPractice() && n === 'reco' && typeof lsSet === 'function') lsSet('renshu_reco', '1'); // 開拓者の練習：「おすすめを見る」のしるし
-        } catch (e) { /* 何もしない */ }
-        return r;
-      };
-      window.showView.__dg = 1;
-    }
-    /* 地図：区域をえらんで、家の印が出たとき（地図のタブを開いただけでは出さない） */
-    if (typeof window.renderHouses === 'function' && !window.renderHouses.__dg) {
-      var rh = window.renderHouses;
-      window.renderHouses = function () {
-        var r = rh.apply(this, arguments);
-        try {
-          if (st && st.strip && st.strip.map) return r;
-          if (mapReady()) strip('map');
-        } catch (e) { /* 何もしない */ }
-        return r;
-      };
-      window.renderHouses.__dg = 1;
-    }
-    /* アパートの「続けて入力」の画面を初めて開いたとき */
-    if (typeof window.openAptSeq === 'function' && !window.openAptSeq.__dg) {
-      var oa = window.openAptSeq;
-      window.openAptSeq = function () {
-        var r = oa.apply(this, arguments);
-        try { strip('apt'); } catch (e) { /* 何もしない */ }
-        return r;
-      };
-      window.openAptSeq.__dg = 1;
-    }
+  /* ---------- 練習モード：開いた画面のしるし（既存の関数を包む） ---------- */
+  if (isPractice() && typeof window.showView === 'function' && !window.showView.__dg) {
+    var sv = window.showView;
+    window.showView = function () {
+      var r = sv.apply(this, arguments);
+      try {
+        var n = typeof currentView === 'string' ? currentView : arguments[0];
+        if (n === 'cards' && typeof lsSet === 'function') lsSet('renshu_cards', '1'); // 練習：「区域カードを開く」のしるし
+        if (n === 'reco' && typeof lsSet === 'function') lsSet('renshu_reco', '1'); // 開拓者の練習：「おすすめを見る」のしるし
+      } catch (e) { /* 何もしない */ }
+      return r;
+    };
+    window.showView.__dg = 1;
   }
-  hook();
-  /* 地図は、動いたあとの描き直しに元の関数を直接つないでいるので、動き終わりの合図でも確かめる */
-  var mapHooked = false;
-  function hookMap() {
-    if (mapHooked || typeof map === 'undefined' || !map || typeof map.on !== 'function') return;
-    mapHooked = true;
-    map.on('moveend', function () { try { if (!(st && st.strip && st.strip.map) && mapReady()) strip('map'); } catch (e) { /* 何もしない */ } });
-  }
-  hookMap();
-
   /* アプリが使える状態になったら、使った日を数える（最長60秒待つ） */
   var tries = 0, wait = setInterval(function () {
-    hookMap();
-    if (ready()) { clearInterval(wait); hookMap(); load(); count(); if (typeof dougaHomeCard === 'function' && typeof currentView === 'string' && currentView === 'home') dougaHomeCard(); }
+    if (ready()) { clearInterval(wait); load(); count(); if (typeof dougaHomeCard === 'function' && typeof currentView === 'string' && currentView === 'home') dougaHomeCard(); }
     else if (++tries > 60) clearInterval(wait);
   }, 1000);
 })();
