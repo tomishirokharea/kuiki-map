@@ -2,7 +2,7 @@
 // 2026-12-30（R A さん）：使い方の動画を組み込むときの弊害を直す（独立監査の指摘）。
 //  DG-1 動画が1本も ready でないあいだは、入口が何も出ない
 //  DG-2 地図の「？」の中に1行（印の説明をおしのけない大きさ）→ 押すと「？」が閉じて一覧
-//  DG-3 設定（歯車）の「使い方の動画」は、かんたん・くわしくとも いちばん上
+//  DG-3 設定（歯車）には動画の入口を置かない（R A さん「いりません」）
 //  DG-4 画面を開いても、動画のお知らせの帯は出ない（「取り消す」を上書きしない）
 //  DG-5 音のない動画には「音を出す」を出さない
 //  DG-6 一覧が空の人（スペイン語など）には、入口を出さない。再訪問の動画は「使う」にする前でも出る
@@ -58,13 +58,17 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   const ids = await listIds(pg);
   ok(JSON.stringify(ids) === JSON.stringify(HAVE), 'DG-2b 一覧（直す・地図の見かたも）', ids);
   ok(await pg.evaluate(() => document.querySelector('#legend').hidden), 'DG-2c 「？」は閉じる');
+  const marks = await pg.evaluate(() => [...document.querySelectorAll('#sheet .dg-row')].map(r => { const m = r.querySelector('.dg-thumb .dg-mark'); return m ? Math.round(m.getBoundingClientRect().width) : 0; }));
+  ok(marks.length === 6 && marks.every(w => w >= 28), 'DG-15 一覧の画像それぞれに再生マーク', marks);
   const note = await pg.evaluate(() => document.querySelector('#sheet').textContent);
   ok(/電波のある所/.test(note) && /地理院/.test(note), 'DG-7a 一覧に電波と出典', note.slice(0, 200));
 
-  const s = await settingsFirst(pg); ok(s.rows === 1 && s.first, 'DG-3a かんたん：設定のいちばん上', s);
+  const s = await settingsFirst(pg); ok(s.rows === 0, 'DG-3a かんたん：設定には動画の入口を置かない', s);
   await ui(pg, { mode: 'detail' });
-  const d = await settingsFirst(pg); ok(d.rows === 1 && d.first, 'DG-3b くわしく：設定のいちばん上', d);
-  const det = await pg.evaluate(() => { document.querySelector('#sheet [data-dg-list]').click(); return [...document.querySelectorAll('#sheet [data-dg-play]')].map(x => x.dataset.dgPlay); });
+  const d = await settingsFirst(pg); ok(d.rows === 0, 'DG-3b くわしく：設定には動画の入口を置かない', d);
+  await pg.evaluate(() => closeSheet()); await openLegend(pg); await pg.waitForTimeout(400);
+  await pg.click('#legend [data-dg-list]');
+  const det = await pg.evaluate(() => { return [...document.querySelectorAll('#sheet [data-dg-play]')].map(x => x.dataset.dgPlay); });
   ok(det.join() === 'follow', 'DG-6a くわしく・再訪問を使う前でも、再訪問の動画は出る', det);
 
   await ui(pg, { mode: 'simple' });

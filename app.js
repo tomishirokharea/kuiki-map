@@ -13040,7 +13040,7 @@ function setBase(name) {
   }
 }
 /* 歯車の設定に、ほかのファイルが部品を差しこむ口（2026.13.145）。文字の置きかえで差しこむと、目印の文が変わったときに黙って消えるため
-   feat：使う機能（おすすめのタブ・ふり返り）／map：地図（保存した地図）／start：使い方の動画（設定のいちばん上・2026-12-30）
+   feat：使う機能（おすすめのタブ・ふり返り）／map：地図（保存した地図）／start：起動と案内
    UI_AFTER：シートを作ったあとに呼ぶ（差しこんだ部品の後処理） */
 window.UI_SLOTS = window.UI_SLOTS || { feat: [], map: [], start: [] };
 window.UI_AFTER = window.UI_AFTER || [];
@@ -13124,12 +13124,12 @@ function openUiSheet() {
     let b;
     if (!det && page !== 'ver') {
       // かんたんモード：目次にせず1画面（地図の見た目・画面の見え方・文字の大きさ・番号と線の濃さ・機能をふやす・はじめの案内・使い方の動画・言語）
-      b = `<h2 id="sheetTitle" class="uititle" tabindex="-1">設定</h2>` + uiSlot('start') + S_BASE + S_VIEW + S_TEXT + S_NOUDO + S_FOLLOW +
+      b = `<h2 id="sheetTitle" class="uititle" tabindex="-1">設定</h2>` + S_BASE + S_VIEW + S_TEXT + S_NOUDO + S_FOLLOW +
         `<details class="kmore"${uiKOpen ? ' open' : ''}><summary>機能をふやす</summary>${F_FEAT}</details>` +
-        S_GUIDE_SIMPLE + diagSetHtml() + (window.KI ? KI.picker(false) : '') +
+        S_GUIDE_SIMPLE + uiSlot('start') + diagSetHtml() + (window.KI ? KI.picker(false) : '') +
         `<p class="hint">「くわしく」にすると、テーマの色・文字の種類・地図の印の大きさなども、自分の好みに変えられます。</p>` + tail;
     } else if (page === 'top') {
-      b = `<h2 id="sheetTitle" class="uititle" tabindex="-1">設定</h2>` + uiSlot('start') + S_BASE + S_VIEW + uiCatList() + tail;
+      b = `<h2 id="sheetTitle" class="uititle" tabindex="-1">設定</h2>` + S_BASE + S_VIEW + uiCatList() + tail;
     } else {
       const cat = UI_CATS.find(c => c[0] === page);
       let body = '';
@@ -13182,7 +13182,7 @@ function openUiSheet() {
         ${UI.splash !== 'off' ? `<div class="zoomrow"><input type="range" id="uiSplash" min="1" max="5" step="0.5" value="${UI.splashSec || 1.8}" aria-label="あいさつを出す時間（秒）"><output id="uiSplashOut">${UI.splashSec || 1.8}秒</output></div>
           <div class="row"><button type="button" class="btn small" id="uiSplashTry">ためしに見る</button></div>` : ''}
         <p class="q">はじめの案内（使い方の動画のお知らせ・「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
-        ${diagSetHtml()}`;
+        ${uiSlot('start')}${diagSetHtml()}`;
       } else if (page === 'lang') {
         body = window.KI ? KI.picker(false, { noHead: true }) : '';
       } else if (page === 'ver') {

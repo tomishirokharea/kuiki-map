@@ -2,12 +2,12 @@
    使い方の動画（douga.js）
    ・動画を足すときは、douga フォルダに mp4 と表紙の jpg を入れ、下の list の ready を true にします。
    ・mode：'simple'（簡単モードの人だけ）／'detail'（くわしいモードの人だけ）／'all'（両方）
-   ・入口は、地図の「？」の中の1行・設定（歯車）のいちばん上・はじめの数日のホームの枠の3つ（2026-12-30）。
+   ・入口は、上の帯の「ヘルプ」と、はじめの数日のホームの枠の2つ（2026-12-30）。
      画面を開いたときのお知らせの帯は、記録の直後の「取り消す」を上書きするので出さない。
    ・audio：音が入っている動画だけ true にします（「音を出す」のボタンが出ます）。
    ・need：その機能を使う人だけに出す（'reco'＝おすすめ）
    ・file に es が無い動画は、スペイン語の画面では出ません。
-   ・動画が1本も ready でないときは、カードも「？」の行も設定の項目も、何も出ません。
+   ・動画が1本も ready でないときは、カードも「ヘルプ」の中の入口も、何も出ません。
    ・見た記録は、本人の端末の中だけに残ります（サーバー・係の画面には送りません）。
    ========================================================= */
 var DOUGA = {
@@ -30,19 +30,19 @@ var DOUGA = {
   ],
   ui: {
     ja: { title: '使い方の動画', hello: 'はじめての方へ', watch: '使い方を見る', more: 'ほかの使い方も見る', practice: '練習してみる', practiceNote: '本番の記録には入りません',
-      later: '設定（歯車）の「使い方の動画」から、いつでも見られます',
+      later: '上の「ヘルプ」から、いつでも見られます',
       pause: '止める', play: '再生', slow: 'ゆっくり', normal: 'ふつうの速さ', sound: '音を出す', mute: '音を消す', close: '閉じる',
       again: 'もう一度', next: '次', offline: '電波のある所で、もう一度押してください', seen: '見ました', sec: '秒', min: '分',
-      listNote: '音なしでも分かるように、字幕が入っています。電波のある所で見られます。', row: '使い方の動画', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）',
+      listNote: '音なしでも分かるように、字幕が入っています。電波のある所で見られます。', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）',
       tryTitle: 'やってみること', tryDone: '練習はおしまいです。本番に戻りましょう', exit: '練習をやめる',
       steps: ['区域カードを開く', '家の丸を押して「会えた」', '別の家で「留守」', 'アパートの部屋を記録', '区域を返す'],
       /* 開拓者の練習（?renshu=1&c=kaitaku）の「やってみること」 */
       stepsK: ['文字の大きさを変える（右上の歯車）', '「再訪問」と「おすすめのタブ」を使う設定にする', '個人の区域をもらう', '家を記録する（会えた・留守）', '会えた方を再訪問に入れる', '家を足す、または仮の家を消す（くわしい表示）', 'アパートの部屋を足す・直す', '留守宅カードを受け取る、またはおすすめを見る', '区域を返す'] },
     es: { title: 'Videos de ayuda', hello: 'Para quienes empiezan', watch: 'Ver cómo se usa', more: 'Ver más videos', practice: 'Practicar', practiceNote: 'No se guarda en los registros reales',
-      later: 'Puede verlos cuando quiera en Ajustes (engranaje) › «Videos de ayuda»',
+      later: 'Puede verlos cuando quiera en «Ayuda», arriba',
       pause: 'Pausar', play: 'Reproducir', slow: 'Más lento', normal: 'Velocidad normal', sound: 'Activar sonido', mute: 'Silenciar', close: 'Cerrar',
       again: 'Otra vez', next: 'Siguiente', offline: 'Vuelva a intentarlo donde haya señal', seen: 'Visto', sec: ' s', min: ' min',
-      listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', row: 'Videos de ayuda', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)',
+      listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)',
       tryTitle: 'Qué probar', tryDone: 'La práctica terminó. Volvamos al uso real', exit: 'Salir de la práctica',
       steps: ['Abrir una tarjeta de territorio', 'Tocar el círculo de una casa y elegir «Encontré»', 'En otra casa, elegir «Ausente»', 'Registrar un apartamento', 'Devolver el territorio'],
       stepsK: ['Cambiar el tamaño de la letra (engranaje arriba a la derecha)', 'Activar «Revisitas» y la pestaña de sugerencias', 'Recibir un territorio personal', 'Registrar casas (Encontré / Ausente)', 'Agregar a revisitas a alguien que encontró', 'Agregar una casa o borrar una casa provisional (vista detallada)', 'Agregar o corregir habitaciones de un apartamento', 'Recibir una tarjeta de ausentes o ver las sugerencias', 'Devolver el territorio'] }
@@ -147,6 +147,10 @@ window.DOUGA = DOUGA;
     '.dg-row:active{background:var(--terr-soft,#E5F2EE)}' +
     '.dg-row img,.dg-row .dg-noimg{width:96px;height:54px;border-radius:8px;object-fit:cover;background:#17324D22;flex:none}' +
     '.dg-row span{display:flex;flex-direction:column;gap:2px;font-size:18px;line-height:1.35}' +
+    '.dg-row .dg-thumb{position:relative;flex:none;width:96px;height:54px}' +
+    '.dg-thumb img,.dg-thumb .dg-noimg{display:block}' +
+    '.dg-row .dg-mark{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#000000b3;border:2px solid #fff;box-sizing:border-box}' +
+    '.dg-mark::after{content:"";position:absolute;left:11px;top:8px;border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent #fff}' +
     '.dg-row small{font-size:14px;color:var(--ink2,#4A5F73)}' +
     '.dg-steps{margin:0 0 4px;padding:0;list-style:none;font-size:18px;line-height:1.5}' +
     '.dg-steps li{display:flex;gap:10px;align-items:flex-start;padding:5px 0;color:var(--ink,#17324D)}' +
@@ -262,18 +266,15 @@ window.DOUGA = DOUGA;
   };
 
   /* ---------- 設定（歯車）の「使い方の動画」と一覧 ---------- */
-  // 動画の入口（地図の「ヘルプ」の中と、設定のいちばん上で同じ形）：再生の丸い印・見出し・本数
+  // 動画の入口の形：再生の丸い印・見出し・本数
   function goCard() {
     if (!ready() || isPractice() || !list().length) return '';
     return '<button type="button" class="dg-go" data-dg-list data-notr><span class="dg-play" aria-hidden="true"></span>' +
       '<span class="dg-gotext"><b>' + escH(T('legend')) + '</b><small>' + escH(T('count').replace('{n}', list().length)) + '</small></span>' +
       '<span class="dg-chev" aria-hidden="true">›</span></button>';
   }
-  window.dougaSettingsRow = goCard;
-  // 地図の「？」の中の1行（app.js renderLegend が呼ぶ・2026-12-30）
-  window.dougaLegendRow = goCard;
-  // 歯車の設定のいちばん上に出す（差しこみ口・2026.13.145）
-  (window.UI_SLOTS = window.UI_SLOTS || { feat: [], map: [], start: [] }).start.push(function () { return window.dougaSettingsRow(); });
+  // 設定（歯車）には入口を置かない（2026-12-30 R A さん「いりません」）。入口は「ヘルプ」とホームの枠
+  window.dougaLegendRow = goCard; // app.js renderLegend が呼ぶ
   window.dougaHasVideos = function () { return ready() && !isPractice() && list().length > 0; };
   function openList(tab) {
     var L = list(); if (!L.length || typeof setSheet !== 'function') return;
@@ -281,7 +282,8 @@ window.DOUGA = DOUGA;
     L = L.slice().sort(function (a, b) { return here(a) - here(b); }); // いま開いている画面の動画を先に
     load();
     var rows = L.map(function (v) {
-      var img = v.poster ? '<img src="' + escH(DOUGA.base + v.poster) + '" alt="" loading="lazy" width="96" height="54">' : '<span class="dg-noimg"></span>';
+      var img = '<span class="dg-thumb">' + (v.poster ? '<img src="' + escH(DOUGA.base + v.poster) + '" alt="" loading="lazy" width="96" height="54">' : '<span class="dg-noimg"></span>') +
+        '<span class="dg-mark" aria-hidden="true"></span></span>';
       return '<button type="button" class="dg-row" data-dg-play="' + escH(v.id) + '">' + img +
         '<span><b>' + escH(titleOf(v)) + '</b><small>' + escH(secText(v.sec)) + (st.seen[v.id] ? '　✓' + escH(T('seen')) : '') + '</small></span></button>';
     }).join('');
