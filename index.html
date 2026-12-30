@@ -555,8 +555,10 @@ body.focusmode header.top,body.focusmode nav.tabs{display:none}
 /* ===== 表示の設定（歯車） ===== */
 .gearbtn{flex:none;width:46px;height:46px;border-radius:12px;border:2px solid var(--on-brand-dim);background:transparent;color:var(--on-brand);display:grid;place-items:center;padding:0}
 .gearbtn svg{width:26px;height:26px}
-/* 「?」は上の帯の歯車の横（2026-12-30 R A さん）。地図では印の見かた、ほかのタブでは使い方の動画の一覧 */
-.qbtn{font-size:24px;font-weight:700;line-height:1}
+/* 「ヘルプ」（丸に?の印）は上の帯の歯車の横（2026-12-30 R A さん）。地図では印の見かた、ほかのタブでは使い方の動画の一覧 */
+.qbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:50px}
+.gearbtn.qbtn svg{width:22px;height:22px}
+.qlbl{font-size:11px;font-weight:700;line-height:1.1;white-space:nowrap}
 .qbtn[hidden]{display:none}
 .qbtn[aria-expanded="true"]{background:#fff;color:var(--ink)}
 body:has(#view-map:not([hidden])) .qbtn.hasbar{background:var(--terr);color:#fff;border-color:#fff}
@@ -1913,7 +1915,7 @@ body.renshu #btnUpd{display:none!important}
     <h1>区域マップ</h1><span class="pill" id="modePill">試作版</span><span class="pill sync" id="syncState" hidden></span>
     <label class="who"><span id="whoLabel">使う人</span><select id="whoSel"></select><b id="whoName" hidden></b></label>
     <button type="button" class="updbtn" id="btnUpd" hidden aria-label="新しい版があります。押すと更新します"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
-    <button type="button" class="gearbtn qbtn" id="legendBtn" aria-label="この区域のようすと、印の見かた" aria-expanded="false" aria-controls="legend">?</button>
+    <button type="button" class="gearbtn qbtn" id="legendBtn" aria-label="ヘルプ：この区域のようすと、印の見かた" aria-expanded="false" aria-controls="legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.1"/><path d="M12 17.4v.1"/></svg><span class="qlbl">ヘルプ</span></button>
     <button type="button" class="gearbtn" id="btnUi" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
   <div id="renshuBar" hidden role="status"><span>練習中です。本番の記録には入りません。</span><button type="button" id="renshuExit">練習をやめる</button></div>

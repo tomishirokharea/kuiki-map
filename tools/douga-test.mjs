@@ -51,7 +51,9 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   await setReady(pg, true);
   await openLegend(pg);
   const h = await pg.evaluate(() => { const r = document.querySelector('#legend [data-dg-list]'); return r ? r.getBoundingClientRect().height : 0; });
-  ok(h >= 44 && h <= 52, 'DG-2a 「？」の中に小さめの1行', h);
+  ok(h >= 56 && h <= 76, 'DG-2a 「？」の中の動画の入口（印の説明をおしのけない大きさ）', h);
+  const card = await pg.evaluate(() => { const r = document.querySelector('#legend .dg-go'); return r ? { icon: !!r.querySelector('.dg-play'), title: r.querySelector('b').textContent, sub: r.querySelector('small').textContent } : null; });
+  ok(card && card.icon && card.title === '動画で使い方を見る' && card.sub === '短い動画 6本', 'DG-14 再生の丸い印・見出し・本数', card);
   if (h) await pg.click('#legend [data-dg-list]');
   const ids = await listIds(pg);
   ok(JSON.stringify(ids) === JSON.stringify(HAVE), 'DG-2b 一覧（直す・地図の見かたも）', ids);
@@ -164,6 +166,15 @@ for (const q of ['', '?lang=es']) for (const w of [320, 360, 390]) for (const re
   await openLegend(pg);
   ok(await pg.evaluate(() => { showView('cards'); return document.querySelector('#legendBtn').getAttribute('aria-expanded') === 'false'; }), 'DG-12a 別のタブでは押されたままにしない');
   ok(await pg.evaluate(() => { showView('map'); return document.querySelector('#legendBtn').getAttribute('aria-expanded') === String(!document.querySelector('#legend').hidden); }), 'DG-12b 地図に戻ると、開いているパネルと合う');
+  await ctx.close();
+}
+//  DG-13 印だけの「？」は分かりにくい → 丸に「？」の印と「ヘルプ」の文字（2026-12-30）
+for (const [q, word] of [['', 'ヘルプ'], ['?lang=es', 'Ayuda']]) {
+  const { ctx, pg } = await open(q);
+  await pg.waitForTimeout(600);
+  await pg.evaluate(() => showView('map')); await pg.waitForTimeout(200); // 訳は少しあとで入る
+  const r = await pg.evaluate(() => { const b = document.querySelector('#legendBtn'), t = b.querySelector('.qlbl'); return { svg: !!b.querySelector('svg circle'), text: t ? t.textContent.trim() : '', size: t ? parseFloat(getComputedStyle(t).fontSize) : 0, label: b.getAttribute('aria-label') || '' }; });
+  ok(r.svg && r.text === word && r.size >= 11 && r.label.includes(word), `DG-13 丸の印と「${word}」の文字`, r);
   await ctx.close();
 }
 ok(!errs.length, 'DG-8b 画面のエラーがない', errs);

@@ -4981,7 +4981,7 @@ function updateHelpBtn() {
   const onMap = currentView === 'map';
   b.hidden = onMap ? (mode === 'draw' || mode === 'sen' || mode === 'tok')
     : (currentView === 'admin' || !(window.dougaHasVideos && dougaHasVideos()));
-  b.setAttribute('aria-label', onMap ? 'この区域のようすと、印の見かた' : '使い方の動画');
+  b.setAttribute('aria-label', onMap ? 'ヘルプ：この区域のようすと、印の見かた' : 'ヘルプ：使い方の動画');
   b.setAttribute('aria-expanded', String(onMap && !$('#legend').hidden));
 }
 /* 「?」の中身：その区域の進み具合・細かい数と、印の見かた（番号つきの「おすすめ順」は 2026.13.188 でなくした） */
@@ -19080,7 +19080,7 @@ function openTerr(id, opt) {
   showView('map');
   selectTerr(id, { fit: true });
   if (opt && opt.quiet) return; // 呼んだ側が自分の知らせを出すとき（「司会だけする」の地図で見る）は、「右下の？」の案内を重ねない
-  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「?」を押すと、印の見かたと「返す」ボタンが出ます' : '上の「?」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
+  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「ヘルプ」を押すと、印の見かたと「返す」ボタンが出ます' : '上の「ヘルプ」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
 }
 
 /* ---------- ボタンの動き ---------- */
@@ -19289,7 +19289,7 @@ function bindStatic() {
   $('#cardBar').addEventListener('click', e => {
     if (e.target.closest('button, a, input, select, label, .seg')) return;
     barHidden = true; renderCardBar();
-    toast('上の「?」を押すと、また表示されます');
+    toast('上の「ヘルプ」を押すと、また表示されます');
   });
   $('#lgBiz').innerHTML = kindBadge('office'); $('#lgOut').innerHTML = kindBadge('shop'); // 印の見かたのアイコン（HTMLの中では作れないので、ここで入れる）
   $('#lgLock').innerHTML = '集<b class="lk">' + LOCK_SVG + '</b>';

@@ -33,7 +33,7 @@ var DOUGA = {
       later: '設定（歯車）の「使い方の動画」から、いつでも見られます',
       pause: '止める', play: '再生', slow: 'ゆっくり', normal: 'ふつうの速さ', sound: '音を出す', mute: '音を消す', close: '閉じる',
       again: 'もう一度', next: '次', offline: '電波のある所で、もう一度押してください', seen: '見ました', sec: '秒', min: '分',
-      listNote: '音なしでも分かるように、字幕が入っています。電波のある所で見られます。', row: '使い方の動画', legend: '使い方の動画を見る', credit: '地図：地理院タイル（国土地理院）',
+      listNote: '音なしでも分かるように、字幕が入っています。電波のある所で見られます。', row: '使い方の動画', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）',
       tryTitle: 'やってみること', tryDone: '練習はおしまいです。本番に戻りましょう', exit: '練習をやめる',
       steps: ['区域カードを開く', '家の丸を押して「会えた」', '別の家で「留守」', 'アパートの部屋を記録', '区域を返す'],
       /* 開拓者の練習（?renshu=1&c=kaitaku）の「やってみること」 */
@@ -42,7 +42,7 @@ var DOUGA = {
       later: 'Puede verlos cuando quiera en Ajustes (engranaje) › «Videos de ayuda»',
       pause: 'Pausar', play: 'Reproducir', slow: 'Más lento', normal: 'Velocidad normal', sound: 'Activar sonido', mute: 'Silenciar', close: 'Cerrar',
       again: 'Otra vez', next: 'Siguiente', offline: 'Vuelva a intentarlo donde haya señal', seen: 'Visto', sec: ' s', min: ' min',
-      listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', row: 'Videos de ayuda', legend: 'Ver videos de ayuda', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)',
+      listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', row: 'Videos de ayuda', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)',
       tryTitle: 'Qué probar', tryDone: 'La práctica terminó. Volvamos al uso real', exit: 'Salir de la práctica',
       steps: ['Abrir una tarjeta de territorio', 'Tocar el círculo de una casa y elegir «Encontré»', 'En otra casa, elegir «Ausente»', 'Registrar un apartamento', 'Devolver el territorio'],
       stepsK: ['Cambiar el tamaño de la letra (engranaje arriba a la derecha)', 'Activar «Revisitas» y la pestaña de sugerencias', 'Recibir un territorio personal', 'Registrar casas (Encontré / Ausente)', 'Agregar a revisitas a alguien que encontró', 'Agregar una casa o borrar una casa provisional (vista detallada)', 'Agregar o corregir habitaciones de un apartamento', 'Recibir una tarjeta de ausentes o ver las sugerencias', 'Devolver el territorio'] }
@@ -130,11 +130,17 @@ window.DOUGA = DOUGA;
     '.dg-head b{font-size:19px;color:var(--ink,#17324D)}' +
     '.dg-x{position:relative;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:50%;background:#0000001a;color:var(--ink,#17324D);font:700 18px/24px system-ui,sans-serif;cursor:pointer;flex:none}' +
     '.dg-x::before{content:"";position:absolute;inset:-10px}' +
-    '.dg-card .btn,.dg-set{margin-top:8px}' +
+    '.dg-card .btn{margin-top:8px}' +
     '.dg-big{min-height:60px;font-size:20px}' +
     '.dg-note{margin:6px 0 0;font-size:14px;color:var(--ink2,#4A5F73);text-align:center}' +
-    '.dg-set{min-height:56px;font-size:18px}' +
-    '#legend .dg-lg{width:100%;min-height:48px;margin:0 0 8px;font-size:16px}' +
+    '.dg-go{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 8px;padding:8px 12px;border:2px solid var(--brand,#17324D);border-radius:14px;background:var(--terr-soft,#E5F2EE);color:var(--ink,#17324D);font:inherit;text-align:left;cursor:pointer}' +
+    '.dg-go:active{filter:brightness(.94)}' +
+    '.dg-play{flex:none;width:42px;height:42px;border-radius:50%;background:var(--brand,#17324D);display:grid;place-items:center}' +
+    '.dg-play::before{content:"";margin-left:4px;border-style:solid;border-width:9px 0 9px 15px;border-color:transparent transparent transparent var(--on-brand,#fff)}' +
+    '.dg-gotext{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.35}' +
+    '.dg-gotext b{font-size:18px}' +
+    '.dg-gotext small{font-size:14px;color:var(--ink2,#4A5F73)}' +
+    '.dg-chev{flex:none;font-size:28px;line-height:1;color:var(--ink2,#4A5F73)}' +
     '.dg-credit{margin:6px 0 0;font-size:13px;color:var(--ink2,#4A5F73);text-align:center}' +
     '.dg-list{display:flex;flex-direction:column;gap:8px;margin:10px 0}' +
     '.dg-row{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:8px;border:2px solid var(--line,#C8D2CD);border-radius:12px;background:var(--paper,#fff);color:var(--ink,#17324D);text-align:left;font:inherit;cursor:pointer}' +
@@ -256,15 +262,16 @@ window.DOUGA = DOUGA;
   };
 
   /* ---------- 設定（歯車）の「使い方の動画」と一覧 ---------- */
-  window.dougaSettingsRow = function () {
+  // 動画の入口（地図の「ヘルプ」の中と、設定のいちばん上で同じ形）：再生の丸い印・見出し・本数
+  function goCard() {
     if (!ready() || isPractice() || !list().length) return '';
-    return '<button type="button" class="btn block dg-set" data-dg-list data-notr>▶ ' + escH(T('row')) + '</button>';
-  };
+    return '<button type="button" class="dg-go" data-dg-list data-notr><span class="dg-play" aria-hidden="true"></span>' +
+      '<span class="dg-gotext"><b>' + escH(T('legend')) + '</b><small>' + escH(T('count').replace('{n}', list().length)) + '</small></span>' +
+      '<span class="dg-chev" aria-hidden="true">›</span></button>';
+  }
+  window.dougaSettingsRow = goCard;
   // 地図の「？」の中の1行（app.js renderLegend が呼ぶ・2026-12-30）
-  window.dougaLegendRow = function () {
-    if (!ready() || isPractice() || !list().length) return '';
-    return '<button type="button" class="btn dg-lg" data-dg-list data-notr>▶ ' + escH(T('legend')) + '</button>';
-  };
+  window.dougaLegendRow = goCard;
   // 歯車の設定のいちばん上に出す（差しこみ口・2026.13.145）
   (window.UI_SLOTS = window.UI_SLOTS || { feat: [], map: [], start: [] }).start.push(function () { return window.dougaSettingsRow(); });
   window.dougaHasVideos = function () { return ready() && !isPractice() && list().length > 0; };
