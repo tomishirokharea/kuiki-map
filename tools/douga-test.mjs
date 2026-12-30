@@ -64,6 +64,20 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   const note = await pg.evaluate(() => document.querySelector('#sheet').textContent);
   ok(/電波のある所/.test(note) && /地理院/.test(note), 'DG-7a 一覧に電波と出典', note.slice(0, 200));
 
+  // DG-19 地図の「ヘルプ」は、はじめは小さく2行（印の見かた・使い方の動画）。押すと印の説明が開く（2026-12-31 R A さん）
+  await pg.evaluate(() => { closeSheet(); toggleLegend(false); selectTerr('', { toast: false }); }).catch(() => {});
+  await openLegend(pg);
+  const L1 = await pg.evaluate(() => { const g = document.querySelector('#legend'), m = document.querySelector('#legendMarks'); return { title: document.querySelector('#legendTitle').textContent, open: m.open, h: Math.round(g.getBoundingClientRect().height), scroll: g.scrollHeight > g.clientHeight + 1, rows: [...g.querySelectorAll('.lgfold>summary,.dg-go')].filter(e => e.getClientRects().length).length, chk: !!document.querySelector('#lmOnChk')?.checkVisibility() }; });
+  ok(!L1.open && !L1.scroll && L1.rows === 2 && !L1.chk && L1.h < 380, 'DG-19a はじめは2行だけ（スクロールなし）', L1);
+  await pg.click('#legendMarks>summary');
+  ok(await pg.evaluate(() => document.querySelector('#legendMarks').open && document.querySelector('#legendNow').getClientRects().length > 0 && !!document.querySelector('#legendMarks #lmOnChk')), 'DG-19b 押すと印の説明と「目印を出す」が出る');
+  await pg.evaluate(() => renderLegend());
+  ok(await pg.evaluate(() => document.querySelector('#legendMarks').open), 'DG-19c 描きなおしても閉じない');
+  await pg.evaluate(() => { toggleLegend(false); toggleLegend(true); });
+  ok(await pg.evaluate(() => !document.querySelector('#legendMarks').open), 'DG-19d 開き直すと、また小さく');
+  await setReady(pg, false); await openLegend(pg);
+  ok(await pg.evaluate(() => document.querySelector('#legendMarks').open), 'DG-19e 動画の行がない人には、はじめから印の説明');
+  await setReady(pg, true); await pg.evaluate(() => toggleLegend(false));
   const s = await settingsFirst(pg); ok(s.rows === 0, 'DG-3a かんたん：設定には動画の入口を置かない', s);
   await ui(pg, { mode: 'detail' });
   const d = await settingsFirst(pg); ok(d.rows === 0, 'DG-3b くわしく：設定には動画の入口を置かない', d);
@@ -79,11 +93,16 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   const toasts = await pg.evaluate(() => window.__toasts.filter(x => /動画/.test(x)));
   ok(!toasts.length, 'DG-4 動画のお知らせの帯は出ない', toasts);
 
-  await pg.evaluate(() => dougaPlay('record-simple'));
+  await pg.evaluate(() => { DOUGA.list.find(v => v.id === 'record-simple').audio = false; dougaPlay('record-simple'); });
   ok(await pg.evaluate(() => !document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5a 音のない動画に「音を出す」がない');
   ok(await pg.evaluate(() => /地理院/.test(document.querySelector('#dougaPop').textContent)), 'DG-7b 再生の画面に出典');
   await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); DOUGA.list.find(v => v.id === 'record-simple').audio = true; dougaPlay('record-simple'); });
-  ok(await pg.evaluate(() => !!document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5b 音のある動画には「音を出す」が出る');
+  ok(await pg.evaluate(() => !!document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5b 音のある動画には「声の説明を聞く」が出る');
+  ok(await pg.evaluate(() => document.querySelector('#dougaPop video').muted), 'DG-5c はじめは音なし（訪問先でいきなり鳴らない）');
+  await pg.click('#dougaPop [data-dg-snd]');
+  ok(await pg.evaluate(() => !document.querySelector('#dougaPop video').muted && /消す/.test(document.querySelector('#dougaPop [data-dg-snd]').textContent)), 'DG-5d 押すと声が出る');
+  await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); dougaPlay('record-simple'); });
+  ok(await pg.evaluate(() => !document.querySelector('#dougaPop video').muted), 'DG-5e 次からは、はじめから声が出る');
   await pg.evaluate(() => document.querySelector('#dougaPop [data-dg-pop-close]').click());
   for (const m of ['simple', 'detail']) for (const guide of ['auto', 'on']) { // 動画の入口は「ヘルプ」だけ（R A さん 2026-12-30）
     await ui(pg, { mode: m, guide });
@@ -188,9 +207,12 @@ for (const [q, word] of [['', 'ヘルプ'], ['?lang=es', 'Ayuda']]) {
 {
   const fs = await import('node:fs');
   const { ctx, pg } = await open();
-  const v = await pg.evaluate(() => DOUGA.list.filter(x => x.ready).map(x => ({ file: x.file.ja, poster: x.poster })));
+  const v = await pg.evaluate(() => DOUGA.list.filter(x => x.ready).map(x => ({ file: x.file.ja, poster: x.poster, audio: x.audio, sec: x.sec })));
   const missing = v.flatMap(x => [x.file, x.poster]).filter(f => !fs.existsSync(new URL('../douga/' + f, import.meta.url)));
   ok(v.length === 6 && !missing.length, 'DG-16 動画6本と表紙がある', { n: v.length, missing });
+  const { execFileSync } = await import('node:child_process');
+  const info = v.map(x => { try { const o = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', new URL('../douga/' + x.file, import.meta.url).pathname])); return { f: x.file, a: o.streams.some(t => t.codec_type === 'audio'), want: !!x.audio, d: Math.abs(Number(o.format.duration) - x.sec) }; } catch (e) { return null; } });
+  if (info.every(Boolean)) ok(info.every(x => x.a === x.want && x.d < 1), 'DG-20 声が入っていて、秒数が合う', info); else console.log('--  DG-20 ffprobe がないので飛ばした');
   await ctx.close();
 }
 ok(!errs.length, 'DG-8b 画面のエラーがない', errs);
