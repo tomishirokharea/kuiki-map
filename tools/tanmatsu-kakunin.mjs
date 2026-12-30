@@ -32,8 +32,15 @@ for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
     await pg.route(/script\.google|open-meteo/, r => r.abort());
     await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: CFG }));
     const shot = n => pg.screenshot({ path: `${out}/${tag}-${n}.png` });
-    // 横にはみ出していないか（画面全体・上の帯・開いている箱）
-    const over = sel => pg.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.id || String(e.className)), sel);
+    // 横にはみ出していないか。WebKit は文字を大きくすると getBoundingClientRect がずれるので、Playwright の実際の位置で調べる
+    const over = async sel => {
+      const w = pg.viewportSize().width, bad = [];
+      for (const e of await pg.locator(sel).all()) {
+        const r = await e.boundingBox();
+        if (r && (r.x + r.width > w + 1 || r.x < -1)) bad.push(await e.evaluate(n => n.id || String(n.className)));
+      }
+      return bad;
+    };
     try {
       await pg.goto(`http://localhost:${port}/index.html`);
       await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data);
@@ -63,7 +70,8 @@ for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
           await pg.evaluate(id => dougaPlay(id), id);
           const played = await pg.waitForFunction(() => { const v = document.querySelector('#dougaPop video'); if (v && v.paused) v.play().catch(() => {}); return v && v.currentTime > 0.5; }, null, { timeout: 15000 }).then(() => true, () => false);
           if (!played) bad.push('動画が再生されない: ' + id);
-          const fit = await pg.evaluate(() => { const c = document.querySelector('#dougaPop [data-dg-pop-close]'); return !!c && c.getBoundingClientRect().bottom <= innerHeight + 1 && c.getBoundingClientRect().top >= 0; });
+          const c = await pg.locator('#dougaPop [data-dg-pop-close]').boundingBox();
+          const fit = !!c && c.y + c.height <= pg.viewportSize().height + 1 && c.y >= 0;
           if (!fit) bad.push('「閉じる」が画面の外: ' + id);
           if (id === ids[0]) await shot('4-saisei');
           await pg.evaluate(() => document.querySelector('#dougaPop [data-dg-pop-close]')?.click());
