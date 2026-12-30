@@ -12,8 +12,8 @@
    ========================================================= */
 var DOUGA = {
   base: 'douga/',
-  first: { simple: 'record-simple', detail: 'start-detail' }, // ホームのカードで最初に流す動画
-  practice: false, // ホームの「練習してみる」のボタンは出さない（2026-12-30 R A さん：指示していない）。練習モードそのものは、リンク（index.html?renshu=1）で今までどおり開ける
+  // 動画の入口は「ヘルプ」（丸に?）だけ。ホームの「はじめての方へ」の枠と「練習してみる」のボタンはなくした（2026-12-30 R A さん）。
+  // 練習モードそのものは、リンク（index.html?renshu=1）で今までどおり開ける
   list: [
     { id: 'record-simple', tab: 'map', mode: 'simple', sec: 42, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: true },
     { id: 'fix-simple', tab: 'cards',    mode: 'simple', sec: 62, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: true },
@@ -64,7 +64,7 @@ window.DOUGA = DOUGA;
   var isKaitaku = function () { return isPractice() && /[?&]c=kaitaku(&|$)/.test(location.search); }; // 開拓者の練習（2026-11-18）
   var today = function () { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
   var secText = function (s) { return s >= 60 ? Math.round(s / 60) + T('min') : s + T('sec'); };
-  var KEY = 'kuiki_douga', USE_KEY = 'kuiki_use_days';
+  var KEY = 'kuiki_douga';
   /* 練習モード：練習を始めた時刻（開くたびに保存場所が空になるので、そのつど入れ直す） */
   if (isPractice() && typeof lsGet === 'function' && !lsGet('renshu_t0')) lsSet('renshu_t0', String(Date.now()));
 
@@ -78,28 +78,6 @@ window.DOUGA = DOUGA;
     return st;
   }
   function save() { try { if (typeof lsSet === 'function') lsSet(KEY, JSON.stringify(st)); } catch (e) { /* 何もしない */ } }
-
-  /* ---------- 使った日の数（アプリを開いた日） ---------- */
-  var counted = false;
-  function useDays() {
-    var o = {};
-    try { o = JSON.parse((typeof lsGet === 'function' && lsGet(USE_KEY)) || '{}') || {}; } catch (e) { o = {}; }
-    return { n: Number(o.n) || 0, last: o.last || '' };
-  }
-  function count() {
-    if (counted || !ready() || isPractice()) return;
-    counted = true;
-    var o = useDays(), t = today();
-    if (o.last !== t) { o.n += 1; o.last = t; try { lsSet(USE_KEY, JSON.stringify(o)); } catch (e) { /* 何もしない */ } }
-  }
-  /* 使い始めの期間：設定「はじめの案内」に合わせる（auto＝使った日が3日目まで） */
-  function period() {
-    var g = typeof UI !== 'undefined' ? UI.guide : 'auto';
-    if (g === 'off') return false;
-    if (g === 'on') return true;
-    count();
-    return useDays().n <= 3;
-  }
 
   /* ---------- 表示に使う動画の一覧 ---------- */
   function usable(v) {
@@ -116,10 +94,6 @@ window.DOUGA = DOUGA;
   }
   function byId(id) { return list().filter(function (v) { return v.id === id; })[0] || null; }
   function titleOf(v) { return (v.t && (v.t[lang()] || v.t.ja)) || ''; }
-  function firstVideo() {
-    var id = DOUGA.first[simple() ? 'simple' : 'detail'];
-    return byId(id); // はじめの動画がない表示では、ホームの枠を出さない（ほかの動画で代用しない）
-  }
 
   /* ---------- 見た目 ---------- */
   var css = document.createElement('style');
@@ -238,31 +212,10 @@ window.DOUGA = DOUGA;
       (all ? '' : '<ol class="dg-steps">' + li + '</ol>') +
       (all ? '<button type="button" class="btn primary block dg-big" data-dg-exit>' + escH(T('exit')) + '</button>' : '') + '</div>';
   }
-  /* 練習に入る：いまのモードと文字の大きさを、URLで練習モードに引きつぐ */
-  window.dougaGoPractice = function () {
-    var u = typeof UI !== 'undefined' ? UI : {}, url = location.pathname + '?renshu=1&m=' + (simple() ? 'simple' : 'detail');
-    if (u.size) url += '&z=' + encodeURIComponent(u.size);
-    if (u.pct) url += '&p=' + (Number(u.pct) | 0);
-    location.href = url;
-  };
-
-  /* ---------- ホームの「はじめての方へ」カード ---------- */
+  /* ---------- ホーム：練習モードのときだけ「やってみること」を出す（ふだんは何も出さない） ---------- */
   window.dougaHomeCard = function () {
     var box = q('#homeDouga'); if (!box) return;
-    if (!ready()) { box.innerHTML = ''; return; }
-    if (isPractice()) { box.innerHTML = practiceCard(); return; }
-    load(); count();
-    var L = list();
-    var fv = L.length ? firstVideo() : null;
-    if (!fv || !period() || st.card === 'closed') { box.innerHTML = ''; return; }
-    var watchedFirst = st.seen[fv.id];
-    var big = watchedFirst
-      ? '<button type="button" class="btn primary block dg-big" data-dg-more>' + escH(T('more')) + '</button>'
-      : '<button type="button" class="btn primary block dg-big" data-dg-first>▶ ' + escH(T('watch')) + '（' + escH(secText(fv.sec)) + '）</button>';
-    var pr = DOUGA.practice
-      ? '<button type="button" class="btn block" data-dg-practice>' + escH(T('practice')) + '</button><p class="dg-note">' + escH(T('practiceNote')) + '</p>' : '';
-    box.innerHTML = '<div class="dg-card" role="region" aria-label="' + escH(T('hello')) + '" data-notr>' +
-      '<div class="dg-head"><b>' + escH(T('hello')) + '</b><button type="button" class="dg-x" data-dg-close aria-label="' + escH(T('close')) + '">×</button></div>' + big + pr + '</div>';
+    box.innerHTML = ready() && isPractice() ? practiceCard() : '';
   };
 
   /* ---------- 設定（歯車）の「使い方の動画」と一覧 ---------- */
@@ -287,10 +240,8 @@ window.DOUGA = DOUGA;
       return '<button type="button" class="dg-row" data-dg-play="' + escH(v.id) + '">' + img +
         '<span><b>' + escH(titleOf(v)) + '</b><small>' + escH(secText(v.sec)) + (st.seen[v.id] ? '　✓' + escH(T('seen')) : '') + '</small></span></button>';
     }).join('');
-    var pr = DOUGA.practice
-      ? '<button type="button" class="btn block" data-dg-practice>' + escH(T('practice')) + '</button><p class="dg-note">' + escH(T('practiceNote')) + '</p>' : '';
     setSheet('<h2 id="sheetTitle">' + escH(T('title')) + '</h2><p class="muted">' + escH(T('listNote')) + '</p>' +
-      '<div class="dg-list" data-notr>' + rows + '</div>' + pr +
+      '<div class="dg-list" data-notr>' + rows + '</div>' +
       '<button type="button" class="btn block" data-close>' + escH(T('close')) + '</button>' +
       '<p class="dg-credit" data-notr>' + escH(T('credit')) + '</p>');
   }
@@ -403,21 +354,14 @@ window.DOUGA = DOUGA;
 
   /* ---------- ボタンの受け口（画面が描き直されても効くように、まとめて受ける） ---------- */
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-dg-first],[data-dg-more],[data-dg-close],[data-dg-list],[data-dg-play],[data-dg-practice],[data-dg-exit]');
+    var b = e.target.closest && e.target.closest('[data-dg-list],[data-dg-play],[data-dg-exit]');
     if (!b) return;
     e.preventDefault();
     load();
     if (b.closest('#legend') && typeof toggleLegend === 'function') toggleLegend(false); // 「？」から開いたら閉じる
-    if (b.hasAttribute('data-dg-first')) { var fv = firstVideo(); if (fv) play(fv.id); }
-    else if (b.hasAttribute('data-dg-more') || b.hasAttribute('data-dg-list')) openList(typeof currentView === 'string' && currentView !== 'map' ? currentView : null);
+    if (b.hasAttribute('data-dg-list')) openList(typeof currentView === 'string' && currentView !== 'map' ? currentView : null);
     else if (b.hasAttribute('data-dg-play')) play(b.getAttribute('data-dg-play'));
     else if (b.hasAttribute('data-dg-exit')) { if (typeof renshuExit === 'function') renshuExit(); }
-    else if (b.hasAttribute('data-dg-practice')) { if (typeof window.dougaGoPractice === 'function') window.dougaGoPractice(); }
-    else if (b.hasAttribute('data-dg-close')) {
-      st.card = 'closed'; save();
-      var box = q('#homeDouga'); if (box) box.innerHTML = '';
-      if (typeof toast === 'function') toast(T('later'));
-    }
   });
 
   /* ---------- 練習モード：開いた画面のしるし（既存の関数を包む） ---------- */
@@ -434,9 +378,9 @@ window.DOUGA = DOUGA;
     };
     window.showView.__dg = 1;
   }
-  /* アプリが使える状態になったら、使った日を数える（最長60秒待つ） */
+  /* アプリが使える状態になったら、「ヘルプ」のボタンを出す（最長60秒待つ） */
   var tries = 0, wait = setInterval(function () {
-    if (ready()) { clearInterval(wait); load(); count(); if (typeof updateHelpBtn === 'function') updateHelpBtn(); if (typeof dougaHomeCard === 'function' && typeof currentView === 'string' && currentView === 'home') dougaHomeCard(); }
+    if (ready()) { clearInterval(wait); load(); if (typeof updateHelpBtn === 'function') updateHelpBtn(); if (typeof dougaHomeCard === 'function' && typeof currentView === 'string' && currentView === 'home') dougaHomeCard(); }
     else if (++tries > 60) clearInterval(wait);
   }, 1000);
 })();

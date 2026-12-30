@@ -84,14 +84,13 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   ok(await pg.evaluate(() => /地理院/.test(document.querySelector('#dougaPop').textContent)), 'DG-7b 再生の画面に出典');
   await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); DOUGA.list.find(v => v.id === 'record-simple').audio = true; dougaPlay('record-simple'); });
   ok(await pg.evaluate(() => !!document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5b 音のある動画には「音を出す」が出る');
-  await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); showView('home'); dougaHomeCard(); });
-  await pg.evaluate(() => { const x = document.querySelector('#homeDouga [data-dg-first]'); if (x) x.click(); });
-  ok(await pg.evaluate(() => /家を記録する/.test((document.querySelector('#dougaTitle') || {}).textContent || '')), 'DG-2d ホームの枠は「家を記録する」から');
-  const hc = await pg.evaluate(() => { showView('home'); dougaHomeCard(); return { card: !!document.querySelector('#homeDouga .dg-card'), pr: !!document.querySelector('#homeDouga [data-dg-practice]'), txt: document.querySelector('#homeDouga').textContent }; });
-  ok(hc.card && !hc.pr && !/練習/.test(hc.txt), 'DG-17 ホームの枠に「練習してみる」を出さない', hc);
-  await ui(pg, { mode: 'detail' });
-  await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); showView('home'); dougaHomeCard(); });
-  ok(await pg.evaluate(() => !document.querySelector('#homeDouga .dg-card')), 'DG-6d はじめの動画がない表示では、ホームの枠を出さない');
+  await pg.evaluate(() => document.querySelector('#dougaPop [data-dg-pop-close]').click());
+  for (const m of ['simple', 'detail']) for (const guide of ['auto', 'on']) { // 動画の入口は「ヘルプ」だけ（R A さん 2026-12-30）
+    await ui(pg, { mode: m, guide });
+    const hc = await pg.evaluate(() => { showView('home'); dougaHomeCard(); return document.querySelector('#homeDouga').innerHTML; });
+    ok(hc === '', `DG-17 ホームに動画や練習の枠を出さない（${m}・${guide}）`, hc);
+  }
+  ok(await pg.evaluate(() => { dougaOpenList('map'); return !/練習/.test(document.querySelector('#sheet').textContent); }), 'DG-18 動画の一覧に練習のボタンがない');
   await ctx.close();
 }
 for (const [vp, q] of [[{ width: 320, height: 568 }, 'とても小さいスマホ'], [{ width: 390, height: 700 }, 'スマホ'], [{ width: 1366, height: 650 }, 'パソコン']]) {
