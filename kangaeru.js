@@ -1010,7 +1010,7 @@
   wrapFn('recoSrc', (f, a) => f.apply(null, a) || (KF && KF.keys.has(K(a[0], a[1] || '')) ? 'reco:after' : '')); // おすすめの地図を見ている間の記録は、おすすめから訪ねた記録として数える（取り消して記録し直しても）
   // 「?」：おすすめの家を見ていて下の案内を隠しているときは、まず案内をもう一度出す
   document.addEventListener('click', e => {
-    if (!KF || !barHidden || !e.target.closest || !e.target.closest('#legendBtn')) return;
+    if (!KF || !barHidden || currentView !== 'map' || !e.target.closest || !e.target.closest('#legendBtn')) return;
     e.preventDefault(); e.stopImmediatePropagation(); barHidden = false; renderCardBar();
   }, true);
 

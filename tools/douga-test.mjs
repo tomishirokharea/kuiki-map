@@ -1,0 +1,197 @@
+// 使い方：サイトを http://localhost:8765 で開いた状態で  node tools/douga-test.mjs [ポート]
+// 2026-12-30（R A さん）：使い方の動画を組み込むときの弊害を直す（独立監査の指摘）。
+//  DG-1 動画が1本も ready でないあいだは、入口が何も出ない
+//  DG-2 地図の「？」の中に1行（印の説明をおしのけない大きさ）→ 押すと「？」が閉じて一覧
+//  DG-3 設定（歯車）には動画の入口を置かない（R A さん「いりません」）
+//  DG-4 画面を開いても、動画のお知らせの帯は出ない（「取り消す」を上書きしない）
+//  DG-5 音のない動画には「音を出す」を出さない
+//  DG-6 一覧が空の人（スペイン語など）には、入口を出さない。再訪問の動画は「使う」にする前でも出る
+//  DG-7 一覧・再生の画面に、地図の出典と「電波のある所で」
+//  DG-8 練習モードでは入口を出さない／画面のエラーがない
+import { chromium } from 'playwright';
+const port = process.argv[2] || '8765';
+const CFG = "window.KUIKI_CONFIG={apiUrl:'',lang:'ja',homeView:[26.18,127.68],homeZoom:16,ageData:true};";
+const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
+let ng = 0, all = 0;
+const ok = (c, name, got) => { all++; if (!c) ng++; console.log((c ? 'OK  ' : 'NG  ') + name + (c ? '' : `  → ${JSON.stringify(got)}`)); };
+const errs = [];
+async function open(query = '', vp = { width: 390, height: 800 }) {
+  const ctx = await b.newContext({ viewport: vp, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(String(e)));
+  await pg.route('**/*', r => /gsi\.go\.jp|fonts\.g|script\.google|open-meteo|\/douga\//.test(r.request().url()) ? r.abort() : r.continue());
+  await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: CFG }));
+  await pg.goto(`http://localhost:${port}/index.html${query}`);
+  await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data && window.DOUGA);
+  await pg.waitForTimeout(1200);
+  await pg.evaluate(() => { document.querySelectorAll('.splash,#splash,#hello').forEach(e => e.remove()); const n = document.getElementById('news'); if (n) n.hidden = true; try { closeSheet(); } catch (e) { /* なし */ } });
+  return { ctx, pg };
+}
+const HAVE = ['record-simple', 'fix-simple', 'take-simple', 'map-simple', 'apt-simple', 'follow'];
+const setReady = (pg, on) => pg.evaluate(([ids, on]) => DOUGA.list.forEach(v => { v.ready = on && ids.includes(v.id); }), [HAVE, on]);
+const ui = (pg, o) => pg.evaluate(o => { Object.assign(UI, o); uiSave(); applyUi(); updateTabs(); }, o);
+const openLegend = pg => pg.evaluate(() => { showView('map'); toggleLegend(false); toggleLegend(true); });
+const rowsIn = (pg, sel) => pg.evaluate(s => document.querySelectorAll(s + ' [data-dg-list]').length, sel);
+const settingsFirst = pg => pg.evaluate(() => {
+  closeSheet(); openUiSheet();
+  const t = document.querySelector('#sheet #sheetTitle'), n = t && t.nextElementSibling;
+  return { rows: document.querySelectorAll('#sheet [data-dg-list]').length, first: !!n && n.hasAttribute('data-dg-list') };
+});
+const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [data-dg-play]')].map(x => x.dataset.dgPlay));
+
+{
+  const { ctx, pg } = await open();
+  await ui(pg, { mode: 'simple', guide: 'on', fFollow: 'off' });
+  await setReady(pg, false);
+  await openLegend(pg);
+  ok(await rowsIn(pg, '#legend') === 0, 'DG-1a ready でないと「？」に行がない');
+  ok((await settingsFirst(pg)).rows === 0, 'DG-1b ready でないと設定に行がない');
+  await pg.evaluate(() => { closeSheet(); showView('home'); });
+  ok(await pg.evaluate(() => !document.querySelector('#homeDouga .dg-card')), 'DG-1c ready でないとホームの枠がない');
+
+  await setReady(pg, true);
+  await openLegend(pg);
+  const h = await pg.evaluate(() => { const r = document.querySelector('#legend [data-dg-list]'); return r ? r.getBoundingClientRect().height : 0; });
+  ok(h >= 56 && h <= 76, 'DG-2a 「？」の中の動画の入口（印の説明をおしのけない大きさ）', h);
+  const card = await pg.evaluate(() => { const r = document.querySelector('#legend .dg-go'); return r ? { icon: !!r.querySelector('.dg-play'), title: r.querySelector('b').textContent, sub: r.querySelector('small').textContent } : null; });
+  ok(card && card.icon && card.title === '動画で使い方を見る' && card.sub === '短い動画 6本', 'DG-14 再生の丸い印・見出し・本数', card);
+  if (h) await pg.click('#legend [data-dg-list]');
+  const ids = await listIds(pg);
+  ok(JSON.stringify(ids) === JSON.stringify(HAVE), 'DG-2b 一覧（直す・地図の見かたも）', ids);
+  ok(await pg.evaluate(() => document.querySelector('#legend').hidden), 'DG-2c 「？」は閉じる');
+  const marks = await pg.evaluate(() => [...document.querySelectorAll('#sheet .dg-row')].map(r => { const m = r.querySelector('.dg-thumb .dg-mark'); return m ? Math.round(m.getBoundingClientRect().width) : 0; }));
+  ok(marks.length === 6 && marks.every(w => w >= 28), 'DG-15 一覧の画像それぞれに再生マーク', marks);
+  const note = await pg.evaluate(() => document.querySelector('#sheet').textContent);
+  ok(/電波のある所/.test(note) && /地理院/.test(note), 'DG-7a 一覧に電波と出典', note.slice(0, 200));
+
+  const s = await settingsFirst(pg); ok(s.rows === 0, 'DG-3a かんたん：設定には動画の入口を置かない', s);
+  await ui(pg, { mode: 'detail' });
+  const d = await settingsFirst(pg); ok(d.rows === 0, 'DG-3b くわしく：設定には動画の入口を置かない', d);
+  await pg.evaluate(() => closeSheet()); await openLegend(pg); await pg.waitForTimeout(400);
+  await pg.click('#legend [data-dg-list]');
+  const det = await pg.evaluate(() => { return [...document.querySelectorAll('#sheet [data-dg-play]')].map(x => x.dataset.dgPlay); });
+  ok(det.join() === 'follow', 'DG-6a くわしく・再訪問を使う前でも、再訪問の動画は出る', det);
+
+  await ui(pg, { mode: 'simple' });
+  await pg.evaluate(() => { closeSheet(); window.__toasts = []; const t = document.querySelector('#toast'); new MutationObserver(() => window.__toasts.push(t.textContent)).observe(t, { childList: true, subtree: true }); });
+  await pg.evaluate(() => { showView('cards'); }); await pg.waitForTimeout(1800);
+  await pg.evaluate(() => { showView('map'); const t = D().territories.find(x => D().houses.some(h => h.terr === x.id)) || D().territories[0]; if (t) selectTerr(t.id, { toast: false }); }); await pg.waitForTimeout(2500);
+  const toasts = await pg.evaluate(() => window.__toasts.filter(x => /動画/.test(x)));
+  ok(!toasts.length, 'DG-4 動画のお知らせの帯は出ない', toasts);
+
+  await pg.evaluate(() => dougaPlay('record-simple'));
+  ok(await pg.evaluate(() => !document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5a 音のない動画に「音を出す」がない');
+  ok(await pg.evaluate(() => /地理院/.test(document.querySelector('#dougaPop').textContent)), 'DG-7b 再生の画面に出典');
+  await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); DOUGA.list.find(v => v.id === 'record-simple').audio = true; dougaPlay('record-simple'); });
+  ok(await pg.evaluate(() => !!document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5b 音のある動画には「音を出す」が出る');
+  await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); showView('home'); dougaHomeCard(); });
+  await pg.evaluate(() => { const x = document.querySelector('#homeDouga [data-dg-first]'); if (x) x.click(); });
+  ok(await pg.evaluate(() => /家を記録する/.test((document.querySelector('#dougaTitle') || {}).textContent || '')), 'DG-2d ホームの枠は「家を記録する」から');
+  await ui(pg, { mode: 'detail' });
+  await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); showView('home'); dougaHomeCard(); });
+  ok(await pg.evaluate(() => !document.querySelector('#homeDouga .dg-card')), 'DG-6d はじめの動画がない表示では、ホームの枠を出さない');
+  await ctx.close();
+}
+for (const [vp, q] of [[{ width: 320, height: 568 }, 'とても小さいスマホ'], [{ width: 390, height: 700 }, 'スマホ'], [{ width: 1366, height: 650 }, 'パソコン']]) {
+  const { ctx, pg } = await open('', vp);
+  await pg.route('**/douga/*.jpg', r => r.fulfill({ path: '/mnt/project-files/douga-help/candidates/' + r.request().url().split('/').pop(), contentType: 'image/jpeg' }));
+  await pg.route('**/douga/*.mp4', () => { /* 返事をしない：読み込み中の大きさ（表紙の縦長）で測る */ });
+  await setReady(pg, true);
+  await ui(pg, { mode: 'simple' });
+  await pg.evaluate(() => dougaPlay('record-simple'));
+  await pg.waitForTimeout(800);
+  await pg.evaluate(() => { const v = document.querySelector('#dougaPop video'); if (v) v.style.height = '2000px'; }); // 縦長の動画（720x960）が上限いっぱいになった形で測る
+  const r = await pg.evaluate(() => ({ video: !!document.querySelector('#dougaPop video'), b: document.querySelector('#dougaPop [data-dg-pop-close]').getBoundingClientRect().bottom, h: innerHeight }));
+  ok(r.video && r.b <= r.h, `DG-9 [${q}] 再生の画面の「閉じる」が送らずに押せる`, r);
+  if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/play-${vp.width}.png` });
+  await ctx.close();
+}
+{
+  const { ctx, pg } = await open('?lang=es');
+  await setReady(pg, true);
+  await ui(pg, { mode: 'simple', guide: 'on' });
+  await openLegend(pg);
+  ok(await rowsIn(pg, '#legend') === 0, 'DG-6b スペイン語：「？」に行がない');
+  ok((await settingsFirst(pg)).rows === 0, 'DG-6c スペイン語：設定に行がない');
+  await ctx.close();
+}
+{
+  const { ctx, pg } = await open('?renshu=1&m=simple');
+  await setReady(pg, true);
+  await openLegend(pg);
+  ok(await rowsIn(pg, '#legend') === 0, 'DG-8a 練習モードでは「？」に行がない');
+  await ctx.close();
+}
+//  DG-10 「？」は上の帯（歯車の横）。地図では印の見かた、ほかのタブでは動画の一覧だけ（2026-12-30）
+{
+  const { ctx, pg } = await open('', { width: 320, height: 568 });
+  await ui(pg, { mode: 'simple', size: 'xl' });
+  await setReady(pg, false);
+  const vis = v => pg.evaluate(v => { showView(v); const b = document.querySelector('#legendBtn'); return !b.hidden && b.getBoundingClientRect().width > 0; }, v);
+  ok(await pg.evaluate(() => !!document.querySelector('header.top #legendBtn')), 'DG-10a 上の帯にある');
+  ok(await vis('map'), 'DG-10b 地図には、動画がなくても出る');
+  ok(!await vis('home') && !await vis('cards'), 'DG-10c 動画がなければ、ほかのタブには出ない');
+  await setReady(pg, true);
+  ok(await vis('home') && await vis('cards'), 'DG-10d 動画があれば、ほかのタブにも出る');
+  await pg.click('#legendBtn');
+  const l = await listIds(pg);
+  ok(l.slice(0, 2).join() === 'fix-simple,take-simple', 'DG-10e 区域カードでは、その画面の動画が先', l);
+  ok(await pg.evaluate(() => document.querySelector('#legend').hidden && !/印の見かた|この地図に出ている印/.test(document.querySelector('#sheet').textContent)), 'DG-10f 地図の印の内容は出さない');
+  await pg.evaluate(() => closeSheet());
+  await vis('map'); await pg.click('#legendBtn'); await pg.waitForTimeout(200);
+  const g = await pg.evaluate(() => { const r = document.querySelector('#legend'), b = document.querySelector('header.top').getBoundingClientRect(), c = r.getBoundingClientRect(); return { shown: !r.hidden, gap: c.top - b.bottom, bottom: c.bottom, h: innerHeight }; });
+  ok(g.shown && g.gap >= 0 && g.gap < 60 && g.bottom <= g.h, 'DG-10g 地図では、上の帯のすぐ下に印の見かたが開く', g);
+  const hd = await pg.evaluate(() => { const q = document.querySelector('#legendBtn').getBoundingClientRect(), s = document.querySelector('#btnUi').getBoundingClientRect(); return { q: q.right, s: s.right, sl: s.left, w: innerWidth, qw: q.width, o: document.documentElement.scrollWidth }; });
+  ok(hd.s <= hd.w && hd.q <= hd.sl && hd.qw >= 36 && hd.o <= hd.w, 'DG-10h 小さい画面・特大の文字でも上の帯に収まる', hd);
+  if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/head-320.png` });
+  ok(await pg.evaluate(() => { toggleLegend(false); setMode('draw'); const h = document.querySelector('#legendBtn').hidden; setMode('normal'); return h && !document.querySelector('#legendBtn').hidden; }), 'DG-10i 線を引くあいだは出ない');
+  ok(await pg.evaluate(() => { showView('admin'); return currentView !== 'admin' || document.querySelector('#legendBtn').hidden; }), 'DG-10j 係の画面には出ない');
+  await ctx.close();
+}
+//  DG-11 「未送信」の札と更新ボタンが同時に出ても、上の帯がはみ出さない（監査 High）
+for (const q of ['', '?lang=es']) for (const w of [320, 360, 390]) for (const real of [true, false]) {
+  const { ctx, pg } = await open(q, { width: w, height: 700 });
+  await ui(pg, { mode: 'simple' });
+  await setReady(pg, true);
+  const r = await pg.evaluate(real => {
+    showView('map');
+    const $ = s => document.querySelector(s);
+    if (real) { $('#modePill').hidden = true; $('#whoSel').hidden = true; $('#whoLabel').textContent = ''; $('#whoName').hidden = false; $('#whoName').textContent = '見本 はな子さん'; }
+    const s = $('#syncState'); s.hidden = false; s.textContent = '未送信12件'; $('#btnUpd').hidden = false;
+    const g = $('#btnUi').getBoundingClientRect(), b = $('#legendBtn').getBoundingClientRect();
+    return { gear: Math.round(g.right), qw: Math.round(b.width), who: Math.round((real ? $('#whoName') : $('#whoSel')).getBoundingClientRect().width), w: innerWidth, sw: document.documentElement.scrollWidth };
+  }, real);
+  // 使う人の名前は、本番の形（名前の表示）で 360px 以上なら読める幅を残す
+  ok(r.gear <= r.w && r.sw <= r.w && r.qw >= 40 && (real || r.who >= 44), `DG-11 [${q ? 'es' : 'ja'} ${w}px ${real ? '本番の形' : '試作版'}] 上の帯がはみ出さない`, r);
+  await ctx.close();
+}
+//  DG-12 「？」を開いたまま別のタブに移っても、押されたままの色が残らない
+{
+  const { ctx, pg } = await open();
+  await setReady(pg, true);
+  await openLegend(pg);
+  ok(await pg.evaluate(() => { showView('cards'); return document.querySelector('#legendBtn').getAttribute('aria-expanded') === 'false'; }), 'DG-12a 別のタブでは押されたままにしない');
+  ok(await pg.evaluate(() => { showView('map'); return document.querySelector('#legendBtn').getAttribute('aria-expanded') === String(!document.querySelector('#legend').hidden); }), 'DG-12b 地図に戻ると、開いているパネルと合う');
+  await ctx.close();
+}
+//  DG-13 印だけの「？」は分かりにくい → 丸に「？」の印と「ヘルプ」の文字（2026-12-30）
+for (const [q, word] of [['', 'ヘルプ'], ['?lang=es', 'Ayuda']]) {
+  const { ctx, pg } = await open(q);
+  await pg.waitForTimeout(600);
+  await pg.evaluate(() => showView('map')); await pg.waitForTimeout(200); // 訳は少しあとで入る
+  const r = await pg.evaluate(() => { const b = document.querySelector('#legendBtn'), t = b.querySelector('.qlbl'); return { svg: !!b.querySelector('svg circle'), text: t ? t.textContent.trim() : '', size: t ? parseFloat(getComputedStyle(t).fontSize) : 0, label: b.getAttribute('aria-label') || '' }; });
+  ok(r.svg && r.text === word && r.size >= 11 && r.label.includes(word), `DG-13 丸の印と「${word}」の文字`, r);
+  await ctx.close();
+}
+//  DG-16 公開する形：置いた動画と表紙が本当にあり、設定を変えなくても一覧に6本出る
+{
+  const fs = await import('node:fs');
+  const { ctx, pg } = await open();
+  const v = await pg.evaluate(() => DOUGA.list.filter(x => x.ready).map(x => ({ file: x.file.ja, poster: x.poster })));
+  const missing = v.flatMap(x => [x.file, x.poster]).filter(f => !fs.existsSync(new URL('../douga/' + f, import.meta.url)));
+  ok(v.length === 6 && !missing.length, 'DG-16 動画6本と表紙がある', { n: v.length, missing });
+  await ctx.close();
+}
+ok(!errs.length, 'DG-8b 画面のエラーがない', errs);
+await b.close();
+console.log(`${all - ng}/${all}`); process.exit(ng ? 1 : 0);

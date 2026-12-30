@@ -56,7 +56,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "カレンダーを閉じる": "Cerrar el calendario",
 "訪ねた家": "Casa visitada",
 "最近会えた家": "Casa con contacto reciente",
-"右下の「?」を押すと、印の見かたと「返す」ボタンが出ます": "Toque «?» abajo a la derecha para ver el significado de las marcas y el botón «Devolver»",
+"上の「ヘルプ」を押すと、印の見かたと「返す」ボタンが出ます": "Toque «Ayuda» arriba para ver el significado de las marcas y el botón «Devolver»",
 "かんたんな表示のホームに、次の集まりと「あなたの区域カード」を大きく出すようにしました。カレンダーは「カレンダーで見る」で開きます": "En la vista sencilla, el inicio ahora muestra en grande la próxima reunión y «Su tarjeta de territorio». El calendario se abre con «Ver en el calendario»",
 "かんたんな表示の地図に「区域○　あと○軒」の帯を出し、地図は回らないようにしました。留守宅カードをえらぶ画面も見やすくしました": "En la vista sencilla, el mapa muestra una franja «Territorio ○ · Faltan ○ casas» y ya no gira. También se simplificó la pantalla para elegir tarjetas de casas ausentes",
 /* ---- 致命的な3件の直し（2026-10-29・2026.13.99） ---- */
