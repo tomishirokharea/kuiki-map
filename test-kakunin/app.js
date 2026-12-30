@@ -3240,8 +3240,8 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
   { v: '2026.13.256', news: 1, items: [ // 起動時のお知らせに出す（R A さん・2026-12-30）
-    ['地', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。地図では区域のようすと印の見かた、ほかのタブでは使い方の動画の一覧が出ます。'],
-    ['使', '指の動きで分かる短い使い方の動画を見られるようにしました（かんたん表示では6本。字幕つき・音なし・電波のある所で）。「ヘルプ」から開けます。'],
+    ['地', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。地図では区域のようす・印の見かた・使い方の動画、ほかのタブでは使い方の動画の一覧が出ます。'],
+    ['使', '指の動きで分かる短い使い方の動画を見られるようにしました（かんたん表示では6本。字幕と声の説明つき・電波のある所で）。「ヘルプ」から開けます。'],
   ] },
   { v: '2026.13.253', items: [ // 起動時のお知らせには出さない（番号の出し方の直し・2026-12-29）
     ['地', '地図の区域の番号は、縮めているときは親の番号（例：14）だけを出し、拡大すると枝番（例：14-3）になるようにしました。'],
@@ -4973,8 +4973,13 @@ function setZoomHint(need) {
 }
 function toggleLegend(open) {
   const on = open === undefined ? $('#legend').hidden : open;
-  if (on && $('#legend').hidden) $('#legendKeys').open = false; // 開くときだけ決める（すべての印の見かたは、はじめはたたむ。描きなおしでは閉じない）
+  const opening = on && $('#legend').hidden;
   if (on) renderLegend();
+  if (opening) { // 開くときだけ決める（描きなおしでは閉じない）。はじめは小さく、「印の見かた」と「動画で使い方を見る」の2行だけ（2026-12-31）
+    $('#legendKeys').open = false;
+    $('#legendMarks').open = !$('#legendVideo').firstChild; // 動画の行がない人（スペイン語など）は、行が1つになるので開いておく
+    $('#legend').scrollTop = 0;
+  }
   $('#legend').hidden = !on;
   $('#legendBtn').setAttribute('aria-expanded', String(on));
 }
@@ -4993,7 +4998,7 @@ function renderLegend() {
   const box = $('#legendInfo'); if (!box) return;
   const r = roundTerr ? roundInfo(roundTerr) : null;
   const vb = $('#legendVideo'); if (vb) vb.innerHTML = window.dougaLegendRow ? dougaLegendRow() : '';
-  $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : '印の見かた';
+  $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : 'ヘルプ';
   renderLegendNow();
   if (!r) { box.innerHTML = ''; return; } // すべての印の見かたは、はじめはたたんでおく（「この地図に出ている印」を先に見る。開いた人の操作を描きなおしで閉じない・独立監査 10）
   const n = r.c, total = n.todo + n.done + n.recent, pct = r.pct;
@@ -15666,7 +15671,7 @@ function helloWxLine() {
   return `<p class="hwx">${parts.length ? `<span>${esc(parts.join('／'))}</span>` : ''}<small>天気：Open-Meteo</small></p>`;
 }
 function showHello() {
-  if (!helloDue()) return;
+  if (!helloDue() || !$('#hello')) return;
   const now = new Date(), today = ymd(now), hr = now.getHours(), o = myData();
   lsSet(helloKey(), today);
   const hi = hr < 5 ? 'こんばんは' : hr < 10 ? 'おはようございます' : hr < 17 ? 'こんにちは' : 'こんばんは';
@@ -19289,6 +19294,7 @@ function bindStatic() {
     toggleLegend();
     if (e.detail === 0 && !$('#legend').hidden) $('#legendClose').focus(); // キーボードで開いたときは、パネルへ
   };
+  $$('[data-maphelp]').forEach(b => b.onclick = () => toggleLegend()); // 家を追加・範囲を分ける間は上の帯が隠れるので、作業の帯から開く
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
   $('#cardBar').addEventListener('click', e => {
     if (e.target.closest('button, a, input, select, label, .seg')) return;
