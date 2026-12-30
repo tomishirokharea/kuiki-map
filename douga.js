@@ -13,7 +13,7 @@
 var DOUGA = {
   base: 'douga/',
   first: { simple: 'record-simple', detail: 'start-detail' }, // ホームのカードで最初に流す動画
-  practice: true, // 「練習してみる」のボタンを出す（練習モードは index.html の ?renshu=1）
+  practice: false, // ホームの「練習してみる」のボタンは出さない（2026-12-30 R A さん：指示していない）。練習モードそのものは、リンク（index.html?renshu=1）で今までどおり開ける
   list: [
     { id: 'record-simple', tab: 'map', mode: 'simple', sec: 42, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: true },
     { id: 'fix-simple', tab: 'cards',    mode: 'simple', sec: 62, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: true },

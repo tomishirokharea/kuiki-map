@@ -87,6 +87,8 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); showView('home'); dougaHomeCard(); });
   await pg.evaluate(() => { const x = document.querySelector('#homeDouga [data-dg-first]'); if (x) x.click(); });
   ok(await pg.evaluate(() => /家を記録する/.test((document.querySelector('#dougaTitle') || {}).textContent || '')), 'DG-2d ホームの枠は「家を記録する」から');
+  const hc = await pg.evaluate(() => { showView('home'); dougaHomeCard(); return { card: !!document.querySelector('#homeDouga .dg-card'), pr: !!document.querySelector('#homeDouga [data-dg-practice]'), txt: document.querySelector('#homeDouga').textContent }; });
+  ok(hc.card && !hc.pr && !/練習/.test(hc.txt), 'DG-17 ホームの枠に「練習してみる」を出さない', hc);
   await ui(pg, { mode: 'detail' });
   await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); showView('home'); dougaHomeCard(); });
   ok(await pg.evaluate(() => !document.querySelector('#homeDouga .dg-card')), 'DG-6d はじめの動画がない表示では、ホームの枠を出さない');
