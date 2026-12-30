@@ -18,7 +18,7 @@ const errs = [];
 async function open(query = '', vp = { width: 390, height: 800 }) {
   const ctx = await b.newContext({ viewport: vp, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
   const pg = await ctx.newPage();
-  pg.on('pageerror', e => errs.push(String(e)));
+  pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
   await pg.route('**/*', r => /gsi\.go\.jp|fonts\.g|script\.google|open-meteo|\/douga\//.test(r.request().url()) ? r.abort() : r.continue());
   await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: CFG }));
   await pg.goto(`http://localhost:${port}/index.html${query}`);
