@@ -64,6 +64,24 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   const note = await pg.evaluate(() => document.querySelector('#sheet').textContent);
   ok(/電波のある所/.test(note) && /地理院/.test(note), 'DG-7a 一覧に電波と出典', note.slice(0, 200));
 
+  // DG-21 圏外・読み込みの失敗でも「閉じる」が残る（独立監査 H-1）
+  await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]')?.click(); dougaPlay('record-simple'); document.querySelector('#dougaPop video').dispatchEvent(new Event('error')); });
+  const zE = await pg.evaluate(() => ({ msg: !!document.querySelector('#dougaPop .dg-msg'), close: document.querySelector('#dougaPop [data-dg-pop-close]').checkVisibility(), snd: document.querySelector('#dougaPop [data-dg-snd]').checkVisibility() }));
+  ok(zE.msg && zE.close && !zE.snd, 'DG-21 見られないときも「閉じる」が残る', zE);
+  await pg.click('#dougaPop [data-dg-pop-close]');
+  ok(await pg.evaluate(() => document.querySelector('#dougaPop').hidden), 'DG-21b その「閉じる」で閉じる');
+  // DG-22 見終わったあとに再生すると、幕が消える（M-2）
+  ok(await pg.evaluate(() => { dougaPlay('record-simple'); const v = document.querySelector('#dougaPop video'), e = document.querySelector('#dougaPop .dg-end'); v.dispatchEvent(new Event('ended')); const a = !e.hidden; v.dispatchEvent(new Event('play')); const r = a && e.hidden; document.querySelector('#dougaPop [data-dg-pop-close]').click(); return r; }), 'DG-22 もう一度再生すると「もう一度／次」の幕が消える');
+  // DG-23 家を追加・範囲を分ける間も、作業の帯からヘルプが開く（M-3）
+  for (const m of ['add', 'part']) {
+    await pg.evaluate(m => { closeSheet(); showView('map'); setMode(m); }, m);
+    await pg.click(`#${m}Bar [data-maphelp]`);
+    const z = await pg.evaluate(() => { const c = document.querySelector('#legendClose'), r = c.getBoundingClientRect(); return !document.querySelector('#legend').hidden && c.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+    ok(z, `DG-23 ${m} の間もヘルプが開いて閉じられる`);
+    await pg.click('#legendClose');
+    if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/${m}-bar.png` });
+    await pg.evaluate(() => setMode('normal'));
+  }
   // DG-19 地図の「ヘルプ」は、はじめは小さく2行（印の見かた・使い方の動画）。押すと印の説明が開く（2026-12-31 R A さん）
   await pg.evaluate(() => { closeSheet(); toggleLegend(false); selectTerr('', { toast: false }); }).catch(() => {});
   await openLegend(pg);
@@ -93,6 +111,7 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   const toasts = await pg.evaluate(() => window.__toasts.filter(x => /動画/.test(x)));
   ok(!toasts.length, 'DG-4 動画のお知らせの帯は出ない', toasts);
 
+  await pg.route('**/douga/*.mp4', () => { /* 返事をしない：読み込みの失敗と競争しないように */ });
   await pg.evaluate(() => { DOUGA.list.find(v => v.id === 'record-simple').audio = false; dougaPlay('record-simple'); });
   ok(await pg.evaluate(() => !document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5a 音のない動画に「音を出す」がない');
   ok(await pg.evaluate(() => /地理院/.test(document.querySelector('#dougaPop').textContent)), 'DG-7b 再生の画面に出典');
@@ -166,6 +185,15 @@ for (const [vp, q] of [[{ width: 320, height: 568 }, 'とても小さいスマ�
   if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/head-320.png` });
   ok(await pg.evaluate(() => { toggleLegend(false); setMode('draw'); const h = document.querySelector('#legendBtn').hidden; setMode('normal'); return h && !document.querySelector('#legendBtn').hidden; }), 'DG-10i 線を引くあいだは出ない');
   ok(await pg.evaluate(() => { showView('admin'); return currentView !== 'admin' || document.querySelector('#legendBtn').hidden; }), 'DG-10j 係の画面には出ない');
+  await ctx.close();
+}
+//  DG-24 小さい画面・文字とても大きくでも、ヘルプの2行が送らずに見える
+for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 664 }]) {
+  const { ctx, pg } = await open('', vp);
+  await ui(pg, { mode: 'simple', size: 'xlarge' }); await setReady(pg, true); await openLegend(pg);
+  const r = await pg.evaluate(() => { const g = document.querySelector('#legend').getBoundingClientRect(); return [...document.querySelectorAll('#legendMarks>summary,#legendVideo .dg-go')].map(e => e.getBoundingClientRect().bottom <= g.bottom + 1); });
+  ok(r.length === 2 && r.every(Boolean), `DG-24 ${vp.width}x${vp.height} とても大きくで2行とも見える`, r);
+  if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/xl-${vp.width}.png` });
   await ctx.close();
 }
 //  DG-11 「未送信」の札と更新ボタンが同時に出ても、上の帯がはみ出さない（監査 High）

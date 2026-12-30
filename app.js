@@ -15671,7 +15671,7 @@ function helloWxLine() {
   return `<p class="hwx">${parts.length ? `<span>${esc(parts.join('／'))}</span>` : ''}<small>天気：Open-Meteo</small></p>`;
 }
 function showHello() {
-  if (!helloDue()) return;
+  if (!helloDue() || !$('#hello')) return;
   const now = new Date(), today = ymd(now), hr = now.getHours(), o = myData();
   lsSet(helloKey(), today);
   const hi = hr < 5 ? 'こんばんは' : hr < 10 ? 'おはようございます' : hr < 17 ? 'こんにちは' : 'こんばんは';
@@ -19294,6 +19294,7 @@ function bindStatic() {
     toggleLegend();
     if (e.detail === 0 && !$('#legend').hidden) $('#legendClose').focus(); // キーボードで開いたときは、パネルへ
   };
+  $$('[data-maphelp]').forEach(b => b.onclick = () => toggleLegend()); // 家を追加・範囲を分ける間は上の帯が隠れるので、作業の帯から開く
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
   $('#cardBar').addEventListener('click', e => {
     if (e.target.closest('button, a, input, select, label, .seg')) return;

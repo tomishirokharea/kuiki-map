@@ -2,9 +2,9 @@
    使い方の動画（douga.js）
    ・動画を足すときは、douga フォルダに mp4 と表紙の jpg を入れ、下の list の ready を true にします。
    ・mode：'simple'（簡単モードの人だけ）／'detail'（くわしいモードの人だけ）／'all'（両方）
-   ・入口は、上の帯の「ヘルプ」と、はじめの数日のホームの枠の2つ（2026-12-30）。
+   ・入口は、上の帯の「ヘルプ」だけ（設定・ホームには置かない・2026-12-30 R A さん）。
      画面を開いたときのお知らせの帯は、記録の直後の「取り消す」を上書きするので出さない。
-   ・audio：音が入っている動画だけ true にします（「音を出す」のボタンが出ます）。
+   ・audio：音が入っている動画だけ true にします（「声の説明を聞く」のボタンが出ます。はじめは音なし）。
    ・need：その機能を使う人だけに出す（'reco'＝おすすめ）
    ・file に es が無い動画は、スペイン語の画面では出ません。
    ・動画が1本も ready でないときは、カードも「ヘルプ」の中の入口も、何も出ません。
@@ -139,6 +139,7 @@ window.DOUGA = DOUGA;
     '#dougaPop h2{font-size:21px;line-height:1.4;margin:2px 0 10px}' +
     '#dougaPop .dg-stage{position:relative;background:#000;border-radius:12px;overflow:hidden;display:flex;justify-content:center}' +
     '#dougaPop video{display:block;width:100%;max-height:60vh;max-height:max(160px,min(60dvh,100dvh - 330px));background:#000;object-fit:contain}' +
+    '@media (max-height:420px){#dougaPop video{max-height:120px}}' +
     '#dougaPop .dg-ctl{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:12px 0 4px}' +
     '#dougaPop .dg-snd{min-height:56px;font-size:20px;margin-top:12px}' +
     '#dougaPop .dg-ctl button{min-height:56px;font-size:17px;padding:6px 2px}' +
@@ -288,7 +289,7 @@ window.DOUGA = DOUGA;
       if (b.hasAttribute('data-dg-pop-close')) closePop();
       else if (b.hasAttribute('data-dg-pp')) togglePlay();
       else if (b.hasAttribute('data-dg-slow')) { rate = rate === 1 ? 0.75 : 1; if (vid) vid.playbackRate = rate; refreshCtl(); }
-      else if (b.hasAttribute('data-dg-snd')) { if (vid) { vid.muted = !vid.muted; st.sound = vid.muted ? 0 : 1; save(); if (!vid.muted && vid.currentTime < 12) vid.currentTime = 0; if (!vid.muted && vid.paused && !vid.ended) togglePlay(); } refreshCtl(); }
+      else if (b.hasAttribute('data-dg-snd')) { if (vid) { vid.muted = !vid.muted; st.sound = vid.muted ? 0 : 1; save(); if (!vid.muted && (vid.ended || vid.currentTime < 12)) vid.currentTime = 0; if (!vid.muted && vid.paused) togglePlay(); } refreshCtl(); }
       else if (b.hasAttribute('data-dg-again')) { var id = cur && cur.id; if (id) play(id); }
       else if (b.hasAttribute('data-dg-next')) { play(b.getAttribute('data-dg-next')); }
     });
@@ -308,7 +309,7 @@ window.DOUGA = DOUGA;
     var stage = q('.dg-stage', pop); if (!stage) return;
     stopVideo();
     stage.innerHTML = '<div class="dg-msg">' + escH(T('offline')) + '</div>';
-    var ctl = q('.dg-ctl', pop); if (ctl) ctl.hidden = true;
+    pop.querySelectorAll('[data-dg-pp],[data-dg-slow],[data-dg-snd]').forEach(function (b) { b.hidden = true; }); // 「閉じる」だけは必ず残す
   }
   function play(id) {
     load();
@@ -335,7 +336,8 @@ window.DOUGA = DOUGA;
     if (navigator.onLine === false) { showError(); return; }
     vid = q('video', pop);
     vid.muted = !(v.audio && st.sound); // 音なしで始める（訪問先でいきなり音が出ないように）。前に「声の説明を聞く」を押した人は、音ありで始める
-    vid.addEventListener('play', refreshCtl); vid.addEventListener('pause', refreshCtl); vid.addEventListener('volumechange', refreshCtl);
+    vid.addEventListener('play', function () { var en = q('.dg-end', pop); if (en) en.hidden = true; refreshCtl(); }); // 見終わったあとの幕を残さない
+    vid.addEventListener('pause', refreshCtl); vid.addEventListener('volumechange', refreshCtl);
     vid.addEventListener('error', showError);
     vid.addEventListener('ended', function () {
       st.seen[v.id] = today(); save();
