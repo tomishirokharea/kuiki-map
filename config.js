@@ -6,7 +6,7 @@ window.KUIKI_CONFIG = {
   // ① GAS の「ウェブアプリのURL」を '' の中に貼り付けます。空のままだと試作モード（その端末だけに保存）で動きます。
   //    Pegue entre las comillas la URL de la aplicación web de Apps Script. Vacío = modo de prueba (solo en ese teléfono).
   //    例 / Ejemplo: apiUrl: 'https://script.google.com/macros/s/xxxxxxxx/exec'
-  apiUrl: 'https://script.google.com/macros/s/AKfycbxMThstsm7d2fe-lOMBtJmkGBXTKiGTc-lntyMRTlN7nSMkftRhESHqY0cafqT7IsNT/exec',
+  apiUrl: '', // 確認用（次のコミットで元に戻す）
 
   // ② はじめに表示する言語：'ja'（日本語）または 'es'（スペイン語）。各自が設定（歯車）で切りかえられます。
   //    Idioma inicial: 'ja' (japonés) o 'es' (español). Cada persona puede cambiarlo en Ajustes (⚙).
