@@ -15,17 +15,17 @@ var DOUGA = {
   first: { simple: 'record-simple', detail: 'start-detail' }, // ホームのカードで最初に流す動画
   practice: true, // 「練習してみる」のボタンを出す（練習モードは index.html の ?renshu=1）
   list: [
-    { id: 'record-simple', tab: 'map', mode: 'simple', sec: 42, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: false },
-    { id: 'fix-simple', tab: 'cards',    mode: 'simple', sec: 62, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: false },
-    { id: 'take-simple', tab: 'cards',   mode: 'simple', sec: 41, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-simple-ja.mp4' }, poster: 'take-simple.jpg', ready: false },
-    { id: 'map-simple', tab: 'map',    mode: 'simple', sec: 42, t: { ja: '地図の見かた' }, file: { ja: 'map-simple-ja.mp4' }, poster: 'map-simple.jpg', ready: false },
-    { id: 'apt-simple', tab: 'map',    mode: 'simple', sec: 29, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-simple-ja.mp4' }, poster: 'apt-simple.jpg', ready: false },
+    { id: 'record-simple', tab: 'map', mode: 'simple', sec: 42, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: true },
+    { id: 'fix-simple', tab: 'cards',    mode: 'simple', sec: 62, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: true },
+    { id: 'take-simple', tab: 'cards',   mode: 'simple', sec: 41, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-simple-ja.mp4' }, poster: 'take-simple.jpg', ready: true },
+    { id: 'map-simple', tab: 'map',    mode: 'simple', sec: 43, t: { ja: '地図の見かた' }, file: { ja: 'map-simple-ja.mp4' }, poster: 'map-simple.jpg', ready: true },
+    { id: 'apt-simple', tab: 'map',    mode: 'simple', sec: 29, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-simple-ja.mp4' }, poster: 'apt-simple.jpg', ready: true },
     { id: 'start-detail',  mode: 'detail', sec: 60,  t: { ja: 'くわしい表示のはじめかた' },  file: { ja: 'start-detail-ja.mp4' },  poster: 'start-detail.jpg',  ready: false },
     { id: 'record-detail', mode: 'detail', sec: 60,   t: { ja: '家を記録する（年代・再訪問まで）' }, file: { ja: 'record-detail-ja.mp4' }, poster: 'record-detail.jpg', ready: false },
     { id: 'add-detail',    mode: 'detail', sec: 45,    t: { ja: '家・アパートを足す・直す' },  file: { ja: 'add-detail-ja.mp4' },    poster: 'add-detail.jpg',    ready: false },
     { id: 'away-detail',   mode: 'detail', sec: 45,    t: { ja: '留守宅カードを受け取る' },    file: { ja: 'away-detail-ja.mp4' },   poster: 'away-detail.jpg',   ready: false },
     { id: 'together',      mode: 'all',    sec: 40,    t: { ja: '一緒に回る' },                file: { ja: 'together-ja.mp4' },      poster: 'together.jpg',      ready: false },
-    { id: 'follow', tab: 'follow',        mode: 'all',    sec: 48, t: { ja: '再訪問を使う' }, file: { ja: 'follow-ja.mp4' }, poster: 'follow.jpg',     ready: false },
+    { id: 'follow', tab: 'follow',        mode: 'all',    sec: 48, t: { ja: '再訪問を使う' }, file: { ja: 'follow-ja.mp4' }, poster: 'follow.jpg',     ready: true },
     { id: 'reco',          mode: 'detail', sec: 45,  need: 'reco', t: { ja: 'おすすめタブの見かた' }, file: { ja: 'reco-ja.mp4' },  poster: 'reco.jpg',          ready: false }
   ],
   ui: {

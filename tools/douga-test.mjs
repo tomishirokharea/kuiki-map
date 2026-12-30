@@ -42,6 +42,7 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
 {
   const { ctx, pg } = await open();
   await ui(pg, { mode: 'simple', guide: 'on', fFollow: 'off' });
+  await setReady(pg, false);
   await openLegend(pg);
   ok(await rowsIn(pg, '#legend') === 0, 'DG-1a ready でないと「？」に行がない');
   ok((await settingsFirst(pg)).rows === 0, 'DG-1b ready でないと設定に行がない');
@@ -125,6 +126,7 @@ for (const [vp, q] of [[{ width: 320, height: 568 }, 'とても小さいスマ�
 {
   const { ctx, pg } = await open('', { width: 320, height: 568 });
   await ui(pg, { mode: 'simple', size: 'xl' });
+  await setReady(pg, false);
   const vis = v => pg.evaluate(v => { showView(v); const b = document.querySelector('#legendBtn'); return !b.hidden && b.getBoundingClientRect().width > 0; }, v);
   ok(await pg.evaluate(() => !!document.querySelector('header.top #legendBtn')), 'DG-10a 上の帯にある');
   ok(await vis('map'), 'DG-10b 地図には、動画がなくても出る');
@@ -179,6 +181,15 @@ for (const [q, word] of [['', 'ヘルプ'], ['?lang=es', 'Ayuda']]) {
   await pg.evaluate(() => showView('map')); await pg.waitForTimeout(200); // 訳は少しあとで入る
   const r = await pg.evaluate(() => { const b = document.querySelector('#legendBtn'), t = b.querySelector('.qlbl'); return { svg: !!b.querySelector('svg circle'), text: t ? t.textContent.trim() : '', size: t ? parseFloat(getComputedStyle(t).fontSize) : 0, label: b.getAttribute('aria-label') || '' }; });
   ok(r.svg && r.text === word && r.size >= 11 && r.label.includes(word), `DG-13 丸の印と「${word}」の文字`, r);
+  await ctx.close();
+}
+//  DG-16 公開する形：置いた動画と表紙が本当にあり、設定を変えなくても一覧に6本出る
+{
+  const fs = await import('node:fs');
+  const { ctx, pg } = await open();
+  const v = await pg.evaluate(() => DOUGA.list.filter(x => x.ready).map(x => ({ file: x.file.ja, poster: x.poster })));
+  const missing = v.flatMap(x => [x.file, x.poster]).filter(f => !fs.existsSync(new URL('../douga/' + f, import.meta.url)));
+  ok(v.length === 6 && !missing.length, 'DG-16 動画6本と表紙がある', { n: v.length, missing });
   await ctx.close();
 }
 ok(!errs.length, 'DG-8b 画面のエラーがない', errs);

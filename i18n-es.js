@@ -1926,6 +1926,8 @@ window.KUIKI_I18N.es = {
 "ヘルプ": "Ayuda",
 "ヘルプ：この区域のようすと、印の見かた": "Ayuda: estado del territorio y significado de las marcas",
 "ヘルプ：使い方の動画": "Ayuda: videos de ayuda",
+"地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。地図では区域のようすと印の見かた、ほかのタブでは使い方の動画の一覧が出ます。": "El «?» de abajo a la derecha del mapa pasó a «Ayuda», junto al engranaje de arriba. En el mapa muestra el estado del territorio y el significado de las marcas; en las otras pestañas, los videos de ayuda.",
+"指の動きで分かる短い使い方の動画を6本見られるようにしました（字幕つき・音なし・電波のある所で）。「ヘルプ」から開けます。": "Ahora hay 6 videos cortos que muestran con los dedos cómo usar la aplicación (con subtítulos en japonés, sin sonido; se necesita señal). Se abren desde «Ayuda».",
 "上の「ヘルプ」を押すと、また表示されます": "Toque «Ayuda» arriba para verlo otra vez",
 "この端末の試作データを最初の状態に戻します。よろしいですか？": "Se volverá a los datos de prueba iniciales de este dispositivo. ¿Continuar?",
 "試作データに戻しました": "Se volvió a los datos de prueba",
