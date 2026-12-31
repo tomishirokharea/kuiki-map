@@ -218,7 +218,7 @@
     return '土地の区切りは、' + set.join('・');
   }
   function tkLegendPaint() {
-    const lg = document.getElementById('legendMarks'); if (!lg) return;
+    const lg = document.getElementById('legend'); if (!lg) return;
     if (TK.top === undefined) { tkTop().then(() => { if (TK.top) tkLegendPaint(); }).catch(() => {}); return; }
     if (!TK.top || !TK.top.munis) return; // 表がない会衆には出さない（読み込みの途中＝Promise のあいだも出さない・監査 Minor4）
     let b = document.getElementById('tkLegend');

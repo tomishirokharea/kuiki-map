@@ -678,7 +678,7 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
   window.lmRepaint = () => { try { lmRender(); } catch (e) { console.error(e); } }; // 歯車の「目印の名前」を変えたとき
   /* 凡例（「?」）の中：目印を出す（入／切）・印の見かた・出典 */
   function lmLegendPaint() {
-    const lg = document.getElementById('legendMarks'); if (!lg) return;
+    const lg = document.getElementById('legend'); if (!lg) return;
     let b = document.getElementById('lmLegend');
     if (!b) {
       b = document.createElement('div'); b.id = 'lmLegend'; lg.appendChild(b);
