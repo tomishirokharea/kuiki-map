@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.256"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.258"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>【確認用】区域マップ</title>
@@ -562,7 +562,6 @@ body.focusmode header.top,body.focusmode nav.tabs{display:none}
 .qlbl{font-size:11px;font-weight:700;line-height:1.1;white-space:nowrap}
 .qbtn[hidden]{display:none}
 .qbtn[aria-expanded="true"]{background:#fff;color:var(--ink)}
-body:has(#view-map:not([hidden])) .qbtn.hasbar{background:var(--terr);color:#fff;border-color:#fff}
 /* せまい画面：「未送信」の札や更新ボタンが出ている間は、題名を引っこめて帯を1行に保つ（歯車が画面の外へ出ないように） */
 @media (max-width:420px){
   header.top{gap:6px;padding-left:10px;padding-right:10px}
@@ -1067,18 +1066,7 @@ body:has(#s13View:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #nex
    集合住宅の「今回は訪ねなくてよい部屋」（.uchip.st-off）と同じ意味の灰色。自分の区域以外（.locked・白黒で薄い）・訪問しない（濃い灰の「ー」）とは、濃さ・字・札で見分ける */
 .pin.out,.pin.apt.out{background:#E6E9EB;border-color:#B5BEC4;color:#6B7A82;box-shadow:0 0 0 1px #9AA5AB}
 .pin.out .kb{filter:saturate(.4);opacity:.9}
-/* 「ヘルプ」の中の2行。形は使い方の動画の行（douga.js の .dg-go）とそろえる */
-/* 大きい文字のスマホでも、ヘルプの2行（印の見かた・動画）が送らずに見えるようにする */
-@media (max-width:480px){body.big .legend{max-height:calc(100% - 16px)}body.big #legend .lgfold small,body.big #legend .dg-go small{display:none}body.big #legend .lgfold>summary,body.big #legend .dg-go{gap:8px;padding:6px 8px}}
-.lgfold{margin:0 0 8px}
-.lgfold>summary{display:flex;align-items:center;gap:12px;min-height:64px;box-sizing:border-box;padding:8px 12px;border:2px solid var(--brand);border-radius:14px;background:var(--terr-soft,#E5F2EE);color:var(--ink);cursor:pointer;list-style:none}
-.lgfold>summary::-webkit-details-marker{display:none}
-.lgfold>summary::after{content:"";flex:none;width:9px;height:9px;margin:0 4px 0 0;border:solid var(--ink2);border-width:2px 2px 0 0;transform:rotate(45deg)}
-.lgfold[open]>summary::after{transform:rotate(135deg);margin-top:-6px}
-.lgfold>summary>.pin{flex:none;margin:4px}
-.lgfoldt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.35}
-.lgfoldt b{font-size:18px}
-.lgfoldt small{font-size:14px;color:var(--ink2)}
+@media (max-width:480px){body.big .legend{max-height:calc(100% - 16px)}}
 #legendNow{margin:10px 0 4px}
 #legendNow .lgnowh{font-size:17px;margin:0 0 4px}
 #legendNow .lgrow{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:16px;line-height:1.5}
@@ -2005,8 +1993,8 @@ body.renshu #btnUpd{display:none!important}
       <div class="legend" id="legend" hidden role="dialog" aria-labelledby="legendTitle">
         <div class="legendhead"><b id="legendTitle">この区域のようす</b><button type="button" class="foldbtn" id="legendClose">閉じる</button></div>
         <div id="legendInfo"></div>
-        <!-- はじめは小さく2行だけ（印の見かた・使い方の動画）。押すと印の説明が開く（2026-12-31 R A さん） -->
-        <details class="lgfold" id="legendMarks"><summary><i class="pin st-met done" aria-hidden="true">会<u>✓</u></i><span class="lgfoldt"><b>印の見かた</b><small>丸や色の意味・地図に出す目印</small></span></summary>
+        <!-- 「ヘルプ」の「印の見かた」の行から開く（2026-12-31） -->
+        <div id="legendMarks">
         <div id="legendNow" hidden></div><!-- この地図に出ている印（app.js renderLegendNow・2026-12-25） -->
         <details class="keyhelp" id="legendKeys"><summary>すべての印の見かた</summary>
         <div class="legendgrid">
@@ -2033,8 +2021,7 @@ body.renshu #btnUpd{display:none!important}
         <p class="hint" id="ichiHint">右下の現在地ボタンを<b>長押し</b>すると、今いる場所をなかまに知らせられます（待ち合わせ用。30分で自動で消えます）。</p>
         <div class="row" id="ichiRow" hidden><button type="button" class="btn small" id="ichiBtn">現在地を知らせる</button></div>
         </details>
-        </details>
-        <div id="legendVideo"></div><!-- 使い方の動画の1行（douga.js・動画があるときだけ） -->
+        </div>
       </div>
       <div class="modebar" id="addBar" hidden>
         <div class="minirow" id="addMiniRow" hidden>

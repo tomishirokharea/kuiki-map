@@ -7,16 +7,19 @@ section{background:#fff;border-radius:14px;padding:12px;margin:14px 0}
 video{display:block;width:100%;max-height:70vh;background:#17324D;border-radius:10px}
 button{width:100%;min-height:60px;margin:8px 0 0;border:0;border-radius:12px;background:#17324D;color:#fff;font:700 19px system-ui,sans-serif}
 </style></head><body><h1>動画と声の確認</h1><p>ボタンを押すと、すぐ声が出ます。音が出ないときは、スマホの音量とマナーモードを確かめてください。</p>
-<button id="all">▶ 6本をつづけて聞く</button><div id="l"></div><p>声：VOICEVOX:WhiteCUL　地図：地理院タイル（国土地理院）</p>
+<div id="l"></div><p>声：VOICEVOX:WhiteCUL　地図：地理院タイル（国土地理院）</p>
 <script src="douga.js"></script><script>
-var V=[],next=false,l=document.getElementById('l');
-DOUGA.list.filter(function(v){return v.ready&&v.file.ja}).forEach(function(v,i){
+var V=[],G=[],next=false,l=document.getElementById('l');
+[['detail','「くわしい表示」の人に出る6本'],['simple','「かんたん表示」の人に出る6本']].forEach(function(g){
+  var h=document.createElement('h1'),a=document.createElement('button'),f=V.length;h.style.marginTop='28px';
+  h.textContent=g[1];a.textContent='▶ この6本をつづけて聞く';a.onclick=function(){next=true;go(f)};l.append(h,a);
+DOUGA.list.filter(function(v){return v.ready&&v.file.ja&&v.mode===g[0]}).forEach(function(v,n){
+  var i=V.length;G.push(g[0]);
   var s=document.createElement('section'),h=document.createElement('h2'),m=document.createElement('video'),b=document.createElement('button');
-  h.textContent=(i+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja+'?v=3';
+  h.textContent=(n+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja+'?v=5';
   b.textContent='▶ 声つきで見る';b.onclick=function(){next=false;go(i)};
   m.onplay=function(){V.forEach(function(x){if(x!==m)x.pause()})};
-  m.onended=function(){if(next&&V[i+1])go(i+1)};
-  s.append(h,m,b);l.append(s);V.push(m)});
+  m.onended=function(){if(next&&G[i+1]===G[i])go(i+1)};
+  s.append(h,m,b);l.append(s);V.push(m)})});
 function go(i){V[i].muted=false;V[i].currentTime=0;V[i].play();V[i].scrollIntoView({block:'center',behavior:'smooth'})}
-document.getElementById('all').onclick=function(){next=true;go(0)};
 </script></body></html>
