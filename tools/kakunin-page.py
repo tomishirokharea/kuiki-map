@@ -51,6 +51,29 @@ idx = out / 'index.html'
 s = idx.read_text(encoding='utf-8')
 s, n = re.subn(r'<title>([^<]*)</title>', r'<title>【確認用】\1</title>\n<meta name="robots" content="noindex">', s, count=1)
 assert n == 1
+# いつも最新の版で見られるように（2026-12-31：R A さんのスマホに前の版が残り、直した所が見えなかった）
+#  ・部品（js・css）の住所に版を付け、前の版と混ざらないようにする
+#  ・開いたとき・画面にもどったときに kid.txt を見て、新しい版があれば自動で開き直す。いま何の版かを、開いたときに下に出す
+from datetime import datetime, timedelta, timezone
+now = datetime.now(timezone(timedelta(hours=9)))
+KID = now.strftime('%m%d%H%M%S')
+s, n = re.subn(r'(<(?:script src|link rel="stylesheet" href)="(?!https?:)[^"?]+\.(?:js|css))"', rf'\1?k={KID}"', s)
+assert n > 30, n
+WATCH = f"""/* 確認用のページだけ */(function () {{
+  var id = '{KID}';
+  function chk() {{
+    fetch('kid.txt?x=' + Date.now(), {{ cache: 'no-store' }}).then(function (r) {{ return r.ok ? r.text() : ''; }}).then(function (t) {{
+      t = t.trim(); if (/^\\d{{10}}$/.test(t) && t !== id && location.search.indexOf('k=' + t) < 0) location.replace('?k=' + t);
+    }}).catch(function () {{}});
+  }}
+  addEventListener('pageshow', chk); document.addEventListener('visibilitychange', function () {{ if (!document.hidden) chk(); }});
+  addEventListener('load', function () {{ setTimeout(function () {{ if (typeof toast === 'function') toast('確認用のページ：{now.month}月{now.day}日 {now:%H:%M} の版です'); }}, 2500); }});
+}})();
+"""
+assert s.count('</body>') == 1
+(out / 'kid.js').write_text(WATCH, encoding='utf-8') # index.html の中に直接書くと、アプリの安全の決まり（CSP）で動かない
+s = s.replace('</body>', f'<script src="kid.js?k={KID}"></script>\n</body>')
+(out / 'kid.txt').write_text(KID + '\n', encoding='utf-8')
 idx.write_text(s, encoding='utf-8')
 # kiku.html：動画（6本×2つの表示）を、押すだけで声つきで確かめるページ（R A さん「すぐ確認できるように」2026-12-31）
 KIKU = """<!DOCTYPE html>
