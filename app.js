@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.257';
+var APP_JS_VER = '2026.13.258';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3239,6 +3239,11 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.258', items: [ // 起動時のお知らせには出さない（R A さん 2026-12-31「お知らせなしで公開」）
+    ['地', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。どのタブでも同じ使い方の動画が出ます。地図では、いちばん上の行から区域のようすと印の見かたも見られます。'],
+    ['使', '指の動きで分かる短い使い方の動画を見られるようにしました（6本。字幕と声の説明つき・電波のある所で）。「ヘルプ」の「使い方の動画」を押すと、一覧が開きます。'],
+    ['使', '「こまったこと・提案を送る」を、ホームのいちばん下から「ヘルプ」のいちばん下に移しました。どのタブからでも送れます（区域係が受け付けているときだけ出ます）。'],
+  ] },
   { v: '2026.13.257', items: [ // 起動時のお知らせには出さない（元に戻すだけ・2026-12-31）
     ['地', '13.256 で入れた「ヘルプ」と使い方の動画を取りやめ、前の画面（地図の右下の「?」）に戻しました。'],
   ] },
@@ -4975,10 +4980,31 @@ function setZoomHint(need) {
 }
 function toggleLegend(open) {
   const on = open === undefined ? $('#legend').hidden : open;
-  if (on && $('#legend').hidden) $('#legendKeys').open = false; // 開くときだけ決める（すべての印の見かたは、はじめはたたむ。描きなおしでは閉じない）
+  const opening = on && $('#legend').hidden;
   if (on) renderLegend();
+  if (opening) { // 開くときだけ決める（描きなおしでは閉じない）
+    $('#legendKeys').open = false;
+    $('#legend').scrollTop = 0;
+  }
   $('#legend').hidden = !on;
   $('#legendBtn').setAttribute('aria-expanded', String(on));
+}
+/* 上の帯の「ヘルプ」：どのタブ・どの表示でも、同じ形で同じ動画の一覧を出す（2026-12-31 R A さん「タブごとで表示が違います」）。
+   地図だけ、いちばん上に「印の見かた」の行がつく。いちばん下は「こまったこと・提案を送る」（送れる人だけ・iken.js）。
+   動画も送る入口もない人（スペイン語で受け付けていないときなど）は、地図で印の見かたがすぐ開き、ほかのタブには出さない */
+const helpVideos = () => !!(window.dougaHasVideos && dougaHasVideos());
+const helpList = () => helpVideos() || !!(window.dougaOpenList && window.IkenR && IkenR.can());
+function openHelp() {
+  if (helpList()) { toggleLegend(false); dougaOpenList(currentView === 'map' ? (roundTerr ? 'terr' : 'map') : ''); }
+  else if (currentView === 'map') toggleLegend();
+}
+function updateHelpBtn() {
+  const b = $('#legendBtn'); if (!b) return;
+  const onMap = currentView === 'map';
+  b.hidden = onMap ? (mode === 'draw' || mode === 'sen' || mode === 'tok')
+    : !helpList();
+  b.setAttribute('aria-label', helpList() ? 'ヘルプ' : 'ヘルプ：この区域のようすと、印の見かた');
+  b.setAttribute('aria-expanded', String(onMap && !$('#legend').hidden));
 }
 /* 「?」の中身：その区域の進み具合・細かい数と、印の見かた（番号つきの「おすすめ順」は 2026.13.188 でなくした） */
 function renderLegend() {
@@ -5593,7 +5619,7 @@ function setMode(m) {
   if (m === 'normal' && LIVE && Store.inbox.length) setTimeout(applyInbox, 0);
   document.body.classList.toggle('focusmode', m !== 'normal'); // 作業中は上下の帯を隠して地図を広く
   toggleLegend(false);
-  $('#legendBtn').hidden = m === 'draw' || m === 'sen' || m === 'tok';
+  updateHelpBtn();
   $('#btnLocate').hidden = m !== 'normal';
   if (m !== 'normal') stopHeading(false); // 線引き・家の追加などのときは向きモードを止める
   if (map) {
@@ -11266,7 +11292,7 @@ function lowOld(tid) {
 
 /* ---------- 留守宅カード ---------- */
 let focusCard = null, roundTerr = null, roundNums = null, barMini = false, curTerr = null;
-let barHidden = true; // 下の案内（留守宅カード・おすすめの家の地図）を隠しているか。はじめは出さない（文字を大きくした画面では地図がほとんど隠れるため・2026-12-18 R A さんの声）。右下の「?」を押すと出る。案内を押すと、また隠れる
+let barHidden = true; // 下の案内（留守宅カード・おすすめの家の地図）を隠しているか。はじめは出さない（文字を大きくした画面では地図がほとんど隠れるため・2026-12-18 R A さんの声）。上の「?」を押すと出る。案内を押すと、また隠れる
 const slotText = s => { const [dt, b] = String(s || '').split('・'); return esc(`${dt}の${b}（${BAND_HINT[b] || ''}）`); }; // 時間帯の文字は画面にそのまま入るので、必ず esc する
 /* 時間帯の見せ方。記録の値は「土日・夜」のまま変えず、画面では「週末の夜」と出す（「土日の夜」が土曜日と読まれやすいため。2026.13.89） */
 const dtName = dt => (dt === '土日' ? '週末' : dt);
@@ -13035,7 +13061,7 @@ function setBase(name) {
   }
 }
 /* 歯車の設定に、ほかのファイルが部品を差しこむ口（2026.13.145）。文字の置きかえで差しこむと、目印の文が変わったときに黙って消えるため
-   feat：使う機能（おすすめのタブ・ふり返り）／map：地図（保存した地図）／start：起動と案内（使い方の動画）
+   feat：使う機能（おすすめのタブ・ふり返り）／map：地図（保存した地図）／start：起動と案内
    UI_AFTER：シートを作ったあとに呼ぶ（差しこんだ部品の後処理） */
 window.UI_SLOTS = window.UI_SLOTS || { feat: [], map: [], start: [] };
 window.UI_AFTER = window.UI_AFTER || [];
@@ -13112,7 +13138,7 @@ function openUiSheet() {
     // 現在地を追いかける（スマホだけ・2026.13.214）。かんたん・くわしくのどちらの設定にも出す
     const S_FOLLOW = isMobile() ? `<h3 class="sub">現在地</h3>
       <div class="featrow"><p><b>現在地を追いかける</b><small>「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。区域カードなどから場所を見に行ったときは、その場所を出したままにします。電池を少し多く使います</small></p>${seg('follow', [['off', 'ボタンを押したときだけ'], ['on', '地図を開いたら']], UI.follow || 'off')}</div>` : '';
-    const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（使い方の動画のお知らせなど）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
+    const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
     const tail = `<button class="btn block" id="uiReset">見え方を最初にもどす</button><button class="btn primary block" data-close>閉じる</button>` +
       // この端末で動いているアプリの版（更新が届いたかを、だれでも確かめられるように。2026-10-29）
       `<button type="button" class="appverbtn" data-page="ver"><span class="appver">区域マップ 版 ${esc(APP_VERSION)}</span><span class="vh"> 変更の一覧を見る</span><span aria-hidden="true"> ›</span></button>`; // hint は「説明を出さない」で消えるので使わない。押すと変更の一覧（2026.13.174）。読み上げでも版の番号が伝わるように、aria-label は使わない。.appver の中は版の文字だけ（auto の ban.e2e.js が見ている）
@@ -13176,7 +13202,7 @@ function openUiSheet() {
         <p class="q">起動のあいさつ（「さぁ、奉仕に行こう！」）</p>${seg('splash', [['on', '出す'], ['off', '出さない']])}
         ${UI.splash !== 'off' ? `<div class="zoomrow"><input type="range" id="uiSplash" min="1" max="5" step="0.5" value="${UI.splashSec || 1.8}" aria-label="あいさつを出す時間（秒）"><output id="uiSplashOut">${UI.splashSec || 1.8}秒</output></div>
           <div class="row"><button type="button" class="btn small" id="uiSplashTry">ためしに見る</button></div>` : ''}
-        <p class="q">はじめの案内（使い方の動画のお知らせ・「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
+        <p class="q">はじめの案内（「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
         ${uiSlot('start')}${diagSetHtml()}`;
       } else if (page === 'lang') {
         body = window.KI ? KI.picker(false, { noHead: true }) : '';
@@ -15657,7 +15683,7 @@ function helloWxLine() {
   return `<p class="hwx">${parts.length ? `<span>${esc(parts.join('／'))}</span>` : ''}<small>天気：Open-Meteo</small></p>`;
 }
 function showHello() {
-  if (!helloDue()) return;
+  if (!helloDue() || !$('#hello')) return;
   const now = new Date(), today = ymd(now), hr = now.getHours(), o = myData();
   lsSet(helloKey(), today);
   const hi = hr < 5 ? 'こんばんは' : hr < 10 ? 'おはようございます' : hr < 17 ? 'こんにちは' : 'こんばんは';
@@ -16669,7 +16695,6 @@ function renderHome() {
   // かんたんモードはカレンダーが「カレンダーで見る」の中なので、集まりを入れられる人には同じ入口（今日の日で開く）をここにも出す
   $('#homeSchedTools').innerHTML = (isSimple() && canAddSched() ? '<button type="button" class="btn primary block" id="kcTopAdd">＋ 予定を入れる</button>' : '')
     + (isAdmin() || isOverseer() ? printMonthPicker('homeScPrint') : '');
-  if (window.IkenR) IkenR.home(); // こまったこと・提案を送る（iken.js）
   if (window.dougaHomeCard) dougaHomeCard(); // はじめての方へ（使い方の動画のカード）
 }
 /* スワイプの動き（指でもマウスでも）：左に半分以上ずらすと開き、ほかをさわると閉じる */
@@ -18945,6 +18970,7 @@ function showView(name) {
   if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.214）
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
+  updateHelpBtn();
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
   $$('#tabs button').forEach(b => { if (b.dataset.view === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (name === 'map') {
@@ -19034,6 +19060,7 @@ function renderAll(skipIndex) {
   if (skipIndex !== true) buildIndex(skipIndex === 'houses' ? 'houses' : undefined); // true：記録だけが届いた（索引は1件ずつ直してある）／'houses'：記録は変わっていない
   if (!extEndBusy && D().awayCards.some(c => c.ext && !c.endedAt && c.by === me().id && extTakenAt(c))) setTimeout(endTakenExtCards, 300);
   updateTabs();
+  updateHelpBtn();
   if (currentView === 'reco' && !recoOn()) { showView('home'); return; }
   if (currentView === 'reco') renderRecoView();
   purgeMemos();
@@ -19073,7 +19100,7 @@ function openTerr(id, opt) {
   showView('map');
   selectTerr(id, { fit: true });
   if (opt && opt.quiet) return; // 呼んだ側が自分の知らせを出すとき（「司会だけする」の地図で見る）は、「右下の？」の案内を重ねない
-  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '右下の「?」を押すと、印の見かたと「返す」ボタンが出ます' : '右下の「?」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
+  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「ヘルプ」から、使い方の動画・印の見かた・「返す」ボタンが見られます' : '上の「ヘルプ」から、使い方の動画・この区域の進み具合・「返す」ボタンが見られます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
 }
 
 /* ---------- ボタンの動き ---------- */
@@ -19271,16 +19298,18 @@ function bindStatic() {
     followResume = false;
   });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
-  // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
-  $('#legendBtn').onclick = () => {
-    if (barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
-    toggleLegend();
+  // 「ヘルプ」：どのタブ・どの地図でも、1回押すと同じ一覧が開く
+  $('#legendBtn').onclick = e => {
+    if (currentView === 'map' && barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); } // 留守宅カードで隠した下の案内も、いっしょに出し直す（一覧はどの地図でも1回で開く・2026-12-31）
+    openHelp();
+    if (e.detail === 0 && !$('#legend').hidden) $('#legendClose').focus(); // キーボードで開いたときは、パネルへ
   };
+  $$('[data-maphelp]').forEach(b => b.onclick = () => openHelp()); // 家を追加・範囲を分ける間は上の帯が隠れるので、作業の帯から開く
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
   $('#cardBar').addEventListener('click', e => {
     if (e.target.closest('button, a, input, select, label, .seg')) return;
     barHidden = true; renderCardBar();
-    toast('右下の「?」を押すと、また表示されます');
+    toast('上の「ヘルプ」を押すと、また表示されます');
   });
   $('#lgBiz').innerHTML = kindBadge('office'); $('#lgOut').innerHTML = kindBadge('shop'); // 印の見かたのアイコン（HTMLの中では作れないので、ここで入れる）
   $('#lgLock').innerHTML = '集<b class="lk">' + LOCK_SVG + '</b>';
