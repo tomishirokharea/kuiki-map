@@ -33,7 +33,7 @@ var DOUGA = {
       later: '上の「ヘルプ」から、いつでも見られます',
       pause: '止める', play: '再生', slow: 'ゆっくり', sound: '声を出す', mute: '声を消す', seek: '動画の位置', close: '閉じる',
       again: 'もう一度', next: '次', offline: '電波のある所で、もう一度押してください', seen: '見ました', sec: '秒', min: '分',
-      help: 'ヘルプ', listNote: '短い使い方の動画です（字幕・声つき）。電波のある所で見られます。', vids: '使い方の動画', vidsSub: '本・字幕と声つき', marks: '印の見かた', terrMarks: '区域のようす・印の見かた', marksSub: '地図の丸や色の意味', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）　声：VOICEVOX:WhiteCUL',
+      help: 'ヘルプ', listNote: '短い使い方の動画です（字幕・声つき）。電波のある所で見られます。', vids: '使い方の動画', vidsSub: '本', marks: '印の見かた', terrMarks: '区域のようす・印の見かた', marksSub: '地図の丸や色の意味', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）　声：VOICEVOX:WhiteCUL',
       tryTitle: 'やってみること', tryDone: '練習はおしまいです。本番に戻りましょう', exit: '練習をやめる',
       steps: ['区域カードを開く', '家の丸を押して「会えた」', '別の家で「留守」', 'アパートの部屋を記録', '区域を返す'],
       /* 開拓者の練習（?renshu=1&c=kaitaku）の「やってみること」 */
@@ -42,7 +42,7 @@ var DOUGA = {
       later: 'Puede verlos cuando quiera en «Ayuda», arriba',
       pause: 'Pausar', play: 'Reproducir', slow: 'Lento', sound: 'Con voz', mute: 'Sin voz', seek: 'Posición del video', close: 'Cerrar',
       again: 'Otra vez', next: 'Siguiente', offline: 'Vuelva a intentarlo donde haya señal', seen: 'Visto', sec: ' s', min: ' min',
-      help: 'Ayuda', vids: 'Videos de ayuda', vidsSub: ' videos con subtítulos y voz', marks: 'Significado de las marcas', terrMarks: 'Estado del territorio y marcas', marksSub: 'Círculos y colores del mapa', listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)  Voz: VOICEVOX:WhiteCUL',
+      help: 'Ayuda', vids: 'Videos de ayuda', vidsSub: ' videos', marks: 'Significado de las marcas', terrMarks: 'Estado del territorio y marcas', marksSub: 'Círculos y colores del mapa', listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)  Voz: VOICEVOX:WhiteCUL',
       tryTitle: 'Qué probar', tryDone: 'La práctica terminó. Volvamos al uso real', exit: 'Salir de la práctica',
       steps: ['Abrir una tarjeta de territorio', 'Tocar el círculo de una casa y elegir «Encontré»', 'En otra casa, elegir «Ausente»', 'Registrar un apartamento', 'Devolver el territorio'],
       stepsK: ['Cambiar el tamaño de la letra (engranaje arriba a la derecha)', 'Activar «Revisitas» y la pestaña de sugerencias', 'Recibir un territorio personal', 'Registrar casas (Encontré / Ausente)', 'Agregar a revisitas a alguien que encontró', 'Agregar una casa o borrar una casa provisional (vista detallada)', 'Agregar o corregir habitaciones de un apartamento', 'Recibir una tarjeta de ausentes o ver las sugerencias', 'Devolver el territorio'] }
