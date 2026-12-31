@@ -16,7 +16,7 @@ var V=[],G=[],next=false,l=document.getElementById('l');
 DOUGA.list.filter(function(v){return v.ready&&v.file.ja&&v.mode===g[0]}).forEach(function(v,n){
   var i=V.length;G.push(g[0]);
   var s=document.createElement('section'),h=document.createElement('h2'),m=document.createElement('video'),b=document.createElement('button');
-  h.textContent=(n+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja+'?v=5';
+  h.textContent=(n+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja+'?v=6';
   b.textContent='▶ 声つきで見る';b.onclick=function(){next=false;go(i)};
   m.onplay=function(){V.forEach(function(x){if(x!==m)x.pause()})};
   m.onended=function(){if(next&&G[i+1]===G[i])go(i+1)};
