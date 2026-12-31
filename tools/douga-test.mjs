@@ -66,7 +66,7 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
 
   // DG-21 圏外・読み込みの失敗でも「閉じる」が残る（独立監査 H-1）
   await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]')?.click(); dougaPlay('record-simple'); document.querySelector('#dougaPop video').dispatchEvent(new Event('error')); });
-  const zE = await pg.evaluate(() => ({ msg: !!document.querySelector('#dougaPop .dg-msg'), close: document.querySelector('#dougaPop [data-dg-pop-close]').checkVisibility(), snd: document.querySelector('#dougaPop [data-dg-snd]').checkVisibility() }));
+  const zE = await pg.evaluate(() => ({ msg: !!document.querySelector('#dougaPop .dg-msg'), close: document.querySelector('#dougaPop [data-dg-pop-close]').checkVisibility(), snd: !!document.querySelector('#dougaPop .dg-ov') }));
   ok(zE.msg && zE.close && !zE.snd, 'DG-21 見られないときも「閉じる」が残る', zE);
   await pg.click('#dougaPop [data-dg-pop-close]');
   ok(await pg.evaluate(() => document.querySelector('#dougaPop').hidden), 'DG-21b その「閉じる」で閉じる');
@@ -116,7 +116,7 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   ok(await pg.evaluate(() => !document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5a 音のない動画に「音を出す」がない');
   ok(await pg.evaluate(() => /地理院/.test(document.querySelector('#dougaPop').textContent)), 'DG-7b 再生の画面に出典');
   await pg.evaluate(() => { document.querySelector('#dougaPop [data-dg-pop-close]').click(); DOUGA.list.find(v => v.id === 'record-simple').audio = true; dougaPlay('record-simple'); });
-  ok(await pg.evaluate(() => !!document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5b 音のある動画には「声の説明を聞く」が出る');
+  ok(await pg.evaluate(() => !!document.querySelector('#dougaPop [data-dg-snd]')), 'DG-5b 音のある動画には「声を出す」が出る');
   ok(await pg.evaluate(() => document.querySelector('#dougaPop video').muted), 'DG-5c はじめは音なし（訪問先でいきなり鳴らない）');
   await pg.click('#dougaPop [data-dg-snd]');
   ok(await pg.evaluate(() => !document.querySelector('#dougaPop video').muted && /消す/.test(document.querySelector('#dougaPop [data-dg-snd]').textContent)), 'DG-5d 押すと声が出る');
@@ -194,6 +194,38 @@ for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { wi
   const r = await pg.evaluate(() => { const g = document.querySelector('#legend').getBoundingClientRect(); return [...document.querySelectorAll('#legendMarks>summary,#legendVideo .dg-go')].map(e => e.getBoundingClientRect().bottom <= g.bottom + 1); });
   ok(r.length === 2 && r.every(Boolean), `DG-24 ${vp.width}x${vp.height} とても大きくで2行とも見える`, r);
   if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/xl-${vp.width}.png` });
+  await ctx.close();
+}
+//  DG-25 再生・声・速さ・進み具合のバーは、ふつうの動画のように動画の上に重ねる（2026-12-31 R A さん）
+for (const vp of [{ width: 390, height: 664 }, { width: 320, height: 568 }, { width: 667, height: 331 }]) {
+  const ctx = await b.newContext({ viewport: vp, hasTouch: true, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
+  const pg = await ctx.newPage(), n = `${vp.width}x${vp.height}`;
+  pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
+  await pg.route('**/*', r => /gsi\.go\.jp|fonts\.g|script\.google|open-meteo/.test(r.request().url()) ? r.abort() : r.continue());
+  await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: CFG }));
+  const fs = await import('node:fs'); // 簡単なサーバーは途中からの読み出し（Range）ができないので、GitHub Pages と同じ返事をここで作る
+  await pg.route('**/douga/*.mp4', r => { const f = fs.readFileSync(new URL('../douga/' + r.request().url().split('/').pop(), import.meta.url)), m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || 'bytes=0-'), from = +m[1], to = m[2] ? +m[2] : f.length - 1; r.fulfill({ status: 206, headers: { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${f.length}` }, body: f.subarray(from, to + 1) }); });
+  await pg.goto(`http://localhost:${port}/index.html`);
+  await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data && window.DOUGA); await pg.waitForTimeout(1200);
+  await pg.evaluate(() => { document.querySelectorAll('#splash,#hello,#news').forEach(e => { e.hidden = true; e.style.display = 'none'; }); });
+  await ui(pg, { mode: 'simple' });
+  await pg.evaluate(() => dougaPlay('record-simple'));
+  const on = () => pg.evaluate(() => document.querySelector('#dougaPop .dg-ov').classList.contains('on'));
+  const cur = () => pg.evaluate(() => document.querySelector('#dougaPop video').currentTime);
+  if (!await pg.waitForFunction(() => document.querySelector('#dougaPop video').currentTime > .3, null, { timeout: 8000 }).then(() => true, () => false)) { ok(false, `DG-25 ${n} 動画が再生できない（H.264 のブラウザが要る）`); await ctx.close(); continue; }
+  const g = await pg.evaluate(() => { const st = document.querySelector('#dougaPop .dg-stage').getBoundingClientRect(), R = [...document.querySelectorAll('#dougaPop .dg-ov button,#dougaPop .dg-seek')].map(e => e.getBoundingClientRect()); const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; return { n: R.length, inside: R.every(r => r.left >= st.left && r.right <= st.right && r.top >= st.top && r.bottom <= st.bottom), over: R.some((a, i) => R.some((b, j) => i < j && hit(a, b))), close: document.querySelector('#dougaPop [data-dg-pop-close]').getBoundingClientRect().bottom <= innerHeight, others: document.querySelectorAll('#dougaPop>.dg-ctl,#dougaPop>.dg-snd').length }; });
+  ok(g.n === 4 && g.inside && !g.over && g.close && !g.others, `DG-25a ${n} 4つの操作が動画の中に収まり、重ならない`, g);
+  await pg.tap('#dougaPop [data-dg-pp]'); await pg.waitForTimeout(4600);
+  ok(await on() && await pg.evaluate(() => document.querySelector('#dougaPop video').paused && document.querySelector('[data-dg-pp]').getAttribute('aria-label') === '再生'), `DG-25b ${n} 止めると、操作は出たまま`);
+  const sk = await pg.locator('#dougaPop .dg-seek').boundingBox();
+  await pg.touchscreen.tap(sk.x + sk.width * .5, sk.y + sk.height / 2); await pg.waitForTimeout(400);
+  const c = await cur(); ok(c > 20 && c < 31, `DG-25c ${n} バーを押した所に動く`, c);
+  ok(/^0:2\d \/ 0:51$/.test(await pg.textContent('#dougaPop .dg-time')), `DG-25d ${n} 時間の表示`, await pg.textContent('#dougaPop .dg-time'));
+  await pg.tap('#dougaPop [data-dg-pp]'); await pg.waitForTimeout(4600);
+  ok(!await on() && await cur() > c + 2, `DG-25e ${n} 再生中は、少したつと消える`);
+  const v = await pg.locator('#dougaPop video').boundingBox();
+  await pg.touchscreen.tap(v.x + v.width / 2, v.y + v.height / 2); await pg.waitForTimeout(100);
+  ok(await on() && !await pg.evaluate(() => document.querySelector('#dougaPop video').paused), `DG-25f ${n} 動画を押すと出るだけ（止まらない）`);
   await ctx.close();
 }
 //  DG-11 「未送信」の札と更新ボタンが同時に出ても、上の帯がはみ出さない（監査 High）
