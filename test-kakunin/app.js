@@ -3242,6 +3242,7 @@ const CHANGELOG = [
   { v: '2026.13.258', news: 1, items: [ // 起動時のお知らせに出すかは、公開の前に R A さんに確かめる
     ['地', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。どのタブでも同じ使い方の動画が出ます。地図では、いちばん上の行から区域のようすと印の見かたも見られます。'],
     ['使', '指の動きで分かる短い使い方の動画を見られるようにしました（6本。字幕と声の説明つき・電波のある所で）。「ヘルプ」の「使い方の動画」を押すと、一覧が開きます。'],
+    ['使', '「こまったこと・提案を送る」を、ホームのいちばん下から「ヘルプ」のいちばん下に移しました。どのタブからでも送れます（区域係が受け付けているときだけ出ます）。'],
   ] },
   { v: '2026.13.257', items: [ // 起動時のお知らせには出さない（元に戻すだけ・2026-12-31）
     ['地', '13.256 で入れた「ヘルプ」と使い方の動画を取りやめ、前の画面（地図の右下の「?」）に戻しました。'],
@@ -4989,17 +4990,20 @@ function toggleLegend(open) {
   $('#legendBtn').setAttribute('aria-expanded', String(on));
 }
 /* 上の帯の「ヘルプ」：どのタブ・どの表示でも、同じ形で同じ動画の一覧を出す（2026-12-31 R A さん「タブごとで表示が違います」）。
-   地図だけ、いちばん上に「印の見かた」の行がつく。動画がない人（スペイン語など）は、地図で印の見かたがすぐ開き、ほかのタブには出さない */
+   地図だけ、いちばん上に「印の見かた」の行がつく。いちばん下は「こまったこと・提案を送る」（送れる人だけ・iken.js）。
+   動画も送る入口もない人（スペイン語で受け付けていないときなど）は、地図で印の見かたがすぐ開き、ほかのタブには出さない */
+const helpVideos = () => !!(window.dougaHasVideos && dougaHasVideos());
+const helpList = () => helpVideos() || !!(window.dougaOpenList && window.IkenR && IkenR.can());
 function openHelp() {
-  if (window.dougaHasVideos && dougaHasVideos()) { toggleLegend(false); dougaOpenList(currentView === 'map' ? (roundTerr ? 'terr' : 'map') : ''); }
+  if (helpList()) { toggleLegend(false); dougaOpenList(currentView === 'map' ? (roundTerr ? 'terr' : 'map') : ''); }
   else if (currentView === 'map') toggleLegend();
 }
 function updateHelpBtn() {
   const b = $('#legendBtn'); if (!b) return;
   const onMap = currentView === 'map';
   b.hidden = onMap ? (mode === 'draw' || mode === 'sen' || mode === 'tok')
-    : !(window.dougaHasVideos && dougaHasVideos());
-  b.setAttribute('aria-label', window.dougaHasVideos && dougaHasVideos() ? 'ヘルプ：使い方の動画' : 'ヘルプ：この区域のようすと、印の見かた');
+    : !helpList();
+  b.setAttribute('aria-label', helpList() ? 'ヘルプ' : 'ヘルプ：この区域のようすと、印の見かた');
   b.setAttribute('aria-expanded', String(onMap && !$('#legend').hidden));
 }
 /* 「?」の中身：その区域の進み具合・細かい数と、印の見かた（番号つきの「おすすめ順」は 2026.13.188 でなくした） */
@@ -16691,7 +16695,6 @@ function renderHome() {
   // かんたんモードはカレンダーが「カレンダーで見る」の中なので、集まりを入れられる人には同じ入口（今日の日で開く）をここにも出す
   $('#homeSchedTools').innerHTML = (isSimple() && canAddSched() ? '<button type="button" class="btn primary block" id="kcTopAdd">＋ 予定を入れる</button>' : '')
     + (isAdmin() || isOverseer() ? printMonthPicker('homeScPrint') : '');
-  if (window.IkenR) IkenR.home(); // こまったこと・提案を送る（iken.js）
   if (window.dougaHomeCard) dougaHomeCard(); // はじめての方へ（使い方の動画のカード）
 }
 /* スワイプの動き（指でもマウスでも）：左に半分以上ずらすと開き、ほかをさわると閉じる */
