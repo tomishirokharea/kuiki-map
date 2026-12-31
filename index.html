@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.255"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.256"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -138,11 +138,9 @@ details.all>summary,details.more>summary{min-height:52px;display:flex;align-item
 .maptools select{min-height:52px;border-radius:12px;border:2px solid var(--ink);background:#fff;padding:0 8px;font-weight:700;max-width:44vw}
 .zoomhint{position:absolute;top:130px;left:50%;transform:translateX(-50%);z-index:500;background:var(--brand);color:var(--on-brand);border:0;border-radius:99px;padding:6px 16px;font-size:16px;font-weight:700;min-height:48px;max-width:calc(100% - 20px);display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px #0005}
 .zoomhint span{font-size:22px;line-height:1}
-.helpbtn{position:absolute;right:10px;bottom:104px;z-index:520;width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:26px;font-weight:700;line-height:1;box-shadow:0 2px 6px #0003}
-.helpbtn[aria-expanded="true"]{background:var(--brand);border-color:var(--brand-ink);color:var(--on-brand)}
-.legend{position:absolute;left:10px;right:10px;bottom:22px;z-index:700;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:10px 12px;box-shadow:0 4px 14px #0005;max-height:62%;overflow:auto}
+.legend{position:absolute;left:10px;right:10px;top:8px;z-index:700;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:10px 12px;box-shadow:0 4px 14px #0005;max-height:62%;overflow:auto}
 .legendhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:18px}
-.legendgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px;font-size:16px}
+.legendgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:8px 14px;font-size:16px}
 .legendgrid>span{display:flex;align-items:center;gap:12px}
 .legendgrid .pin{flex:none;margin:8px}
 .terr-label.gray span{border-color:#9AA5A0;color:#7B8782}
@@ -557,6 +555,23 @@ body.focusmode header.top,body.focusmode nav.tabs{display:none}
 /* ===== 表示の設定（歯車） ===== */
 .gearbtn{flex:none;width:46px;height:46px;border-radius:12px;border:2px solid var(--on-brand-dim);background:transparent;color:var(--on-brand);display:grid;place-items:center;padding:0}
 .gearbtn svg{width:26px;height:26px}
+/* 「ヘルプ」（丸に?の印）は上の帯の歯車の横（2026-12-30 R A さん）。地図では印の見かた、ほかのタブでは使い方の動画の一覧 */
+.qbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:50px}
+.gearbtn.qbtn svg{width:22px;height:22px}
+.qlbl{font-size:11px;font-weight:700;line-height:1.1;white-space:nowrap}
+.qbtn[hidden]{display:none}
+.qbtn[aria-expanded="true"]{background:#fff;color:var(--ink)}
+body:has(#view-map:not([hidden])) .qbtn.hasbar{background:var(--terr);color:#fff;border-color:#fff}
+/* せまい画面：「未送信」の札や更新ボタンが出ている間は、題名を引っこめて帯を1行に保つ（歯車が画面の外へ出ないように） */
+@media (max-width:420px){
+  header.top{gap:6px;padding-left:10px;padding-right:10px}
+  header.top:has(#syncState:not([hidden])) h1,header.top:has(#btnUpd:not([hidden])) h1{display:none}
+  header.top:has(#syncState:not([hidden])) #modePill,header.top:has(#btnUpd:not([hidden])) #modePill{display:none}
+  header.top:has(#syncState:not([hidden])) #whoLabel,header.top:has(#btnUpd:not([hidden])) #whoLabel{display:none}
+}
+@media (max-width:420px){html[lang="es"] header.top h1{display:none}}
+/* スマホで大きい文字のときは、「試作版」「練習中」などの札を引っこめる（歯車が画面の外に出ないように。練習中は下の帯にも出る） */
+@media (max-width:420px){header.top #modePill{flex-shrink:1;min-width:0;overflow:hidden}body.big header.top #modePill{display:none}}
 /* 新しい版があるときの更新マーク（青い丸・白い矢印） */
 .updbtn{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid #fff;background:#1A73E8;color:#fff;display:grid;place-items:center;padding:0;box-shadow:0 0 0 0 #1A73E8aa;animation:updPulse 2s ease-out infinite}
 .updbtn svg{width:26px;height:26px}
@@ -884,7 +899,6 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .schedrow .chev{font-size:34px;line-height:1;color:var(--ink2);padding:0 2px 0 6px}
 .schedrow:active{background:var(--terr-soft)}
 /* 地図：現在地のボタン（右下） */
-.helpbtn.hasbar{background:var(--terr);color:#fff;border-color:#fff}
 #map{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .cardbar{cursor:pointer}
 .dirpop .leaflet-popup-content{margin:14px 16px 12px;font-size:16px;zoom:var(--z,1)}
@@ -946,7 +960,6 @@ body:has(#s13View:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #nex
 .locbtn.busy svg{animation:locBusy 1s ease-in-out infinite}
 @keyframes locBusy{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.locbtn.busy svg{animation:none;opacity:.5}}
-.helpbtn{bottom:92px}
 /* 地図を回したときだけ出る「北」のボタン（押すと北が上にもどる）。針と「北」の字は、地図の北の向きを指す */
 /* 再訪問のタブの右上：バックアップ・復元の雲のボタン */
 .fhead2{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
@@ -962,7 +975,7 @@ body:has(#s13View:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #nex
 .grabrow{position:relative;min-height:22px}
 .grabrow .grab{margin:4px auto 6px}
 .xmini{position:absolute;right:-8px;top:-10px;width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--ink2);font-size:26px;line-height:1}
-.northbtn{position:absolute;right:10px;bottom:152px;z-index:520;width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:#fff;color:var(--ink);box-shadow:0 2px 6px #0003;padding:0;display:grid;place-items:center}
+.northbtn{position:absolute;right:10px;bottom:92px;z-index:520;width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:#fff;color:var(--ink);box-shadow:0 2px 6px #0003;padding:0;display:grid;place-items:center}
 .northbtn .ndl{display:block;width:40px;height:40px;rotate:var(--ndeg,0deg)}
 .northbtn svg{width:40px;height:40px;display:block}
 .northbtn svg text{font:700 12px/1 "BIZ UDPGothic","Hiragino Sans",sans-serif}
@@ -1053,7 +1066,19 @@ body:has(#s13View:not([hidden])) #ichiBand,body:has(#view-map:not([hidden]) #nex
    集合住宅の「今回は訪ねなくてよい部屋」（.uchip.st-off）と同じ意味の灰色。自分の区域以外（.locked・白黒で薄い）・訪問しない（濃い灰の「ー」）とは、濃さ・字・札で見分ける */
 .pin.out,.pin.apt.out{background:#E6E9EB;border-color:#B5BEC4;color:#6B7A82;box-shadow:0 0 0 1px #9AA5AB}
 .pin.out .kb{filter:saturate(.4);opacity:.9}
-#legendNow{margin:10px 0 4px;border-top:2px solid var(--line);padding-top:8px}
+/* 「ヘルプ」の中の2行。形は使い方の動画の行（douga.js の .dg-go）とそろえる */
+/* 大きい文字のスマホでも、ヘルプの2行（印の見かた・動画）が送らずに見えるようにする */
+@media (max-width:480px){body.big .legend{max-height:calc(100% - 16px)}body.big #legend .lgfold small,body.big #legend .dg-go small{display:none}body.big #legend .lgfold>summary,body.big #legend .dg-go{gap:8px;padding:6px 8px}}
+.lgfold{margin:0 0 8px}
+.lgfold>summary{display:flex;align-items:center;gap:12px;min-height:64px;box-sizing:border-box;padding:8px 12px;border:2px solid var(--brand);border-radius:14px;background:var(--terr-soft,#E5F2EE);color:var(--ink);cursor:pointer;list-style:none}
+.lgfold>summary::-webkit-details-marker{display:none}
+.lgfold>summary::after{content:"";flex:none;width:9px;height:9px;margin:0 4px 0 0;border:solid var(--ink2);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.lgfold[open]>summary::after{transform:rotate(135deg);margin-top:-6px}
+.lgfold>summary>.pin{flex:none;margin:4px}
+.lgfoldt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.35}
+.lgfoldt b{font-size:18px}
+.lgfoldt small{font-size:14px;color:var(--ink2)}
+#legendNow{margin:10px 0 4px}
 #legendNow .lgnowh{font-size:17px;margin:0 0 4px}
 #legendNow .lgrow{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:16px;line-height:1.5}
 #legendNow .lgrow>.pin{flex:none;margin:8px 8px 8px 12px}
@@ -1438,10 +1463,9 @@ img,canvas,video{max-width:100%}
   .view{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
   #sheet{max-height:calc(94vh / var(--z,1));max-height:calc(94dvh / var(--z,1));bottom:6px}
   .cardbar{max-height:calc(58vh / var(--z,1));right:max(76px,calc(env(safe-area-inset-right) + 76px));left:max(10px,env(safe-area-inset-left));bottom:10px}
-  .helpbtn{bottom:76px}
-  .northbtn{bottom:134px}
+  .northbtn{bottom:76px}
   .locbtn{bottom:12px}
-  .legend{max-height:80%;bottom:10px}
+  .legend{max-height:calc(100% - 16px)}
   .modebar{max-height:calc(70vh / var(--z,1));overflow:auto}
   #toast{bottom:calc(60px + env(safe-area-inset-bottom))}
   .choice{min-height:64px}
@@ -1905,6 +1929,7 @@ body.renshu #btnUpd{display:none!important}
     <h1>区域マップ</h1><span class="pill" id="modePill">試作版</span><span class="pill sync" id="syncState" hidden></span>
     <label class="who"><span id="whoLabel">使う人</span><select id="whoSel"></select><b id="whoName" hidden></b></label>
     <button type="button" class="updbtn" id="btnUpd" hidden aria-label="新しい版があります。押すと更新します"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+    <button type="button" class="gearbtn qbtn" id="legendBtn" aria-label="ヘルプ：この区域のようすと、印の見かた" aria-expanded="false" aria-controls="legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.1"/><path d="M12 17.4v.1"/></svg><span class="qlbl">ヘルプ</span></button>
     <button type="button" class="gearbtn" id="btnUi" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
   <div id="renshuBar" hidden role="status"><span>練習中です。本番の記録には入りません。</span><button type="button" id="renshuExit">練習をやめる</button></div>
@@ -1976,10 +2001,11 @@ body.renshu #btnUpd{display:none!important}
       <div class="nextpanel" id="nextPanel" hidden role="region" aria-label="記録のあと"></div>
       <button type="button" class="locbtn" id="btnLocate" aria-label="現在地を表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/><path class="hd" d="M12 0 16.9 8.8H7.1z" fill="currentColor" stroke="#fff" stroke-width="1.2" paint-order="stroke"/></svg></button>
       <button type="button" class="northbtn" id="btnNorth" hidden aria-label="地図の北を上にもどす" title="北を上にもどす"><span class="ndl" aria-hidden="true"><svg viewBox="0 0 40 40"><text x="20" y="12" text-anchor="middle" fill="#D32F2F">北</text><path d="M20 14 24.5 25.5H15.5z" fill="#D32F2F"/><path d="M20 37 24.5 25.5H15.5z" fill="#90A4AE"/></svg></span></button>
-      <button type="button" class="helpbtn" id="legendBtn" aria-label="この区域のようすと、印の見かた" aria-expanded="false" aria-controls="legend">?</button>
       <div class="legend" id="legend" hidden role="dialog" aria-labelledby="legendTitle">
         <div class="legendhead"><b id="legendTitle">この区域のようす</b><button type="button" class="foldbtn" id="legendClose">閉じる</button></div>
         <div id="legendInfo"></div>
+        <!-- はじめは小さく2行だけ（印の見かた・使い方の動画）。押すと印の説明が開く（2026-12-31 R A さん） -->
+        <details class="lgfold" id="legendMarks"><summary><i class="pin st-met done" aria-hidden="true">会<u>✓</u></i><span class="lgfoldt"><b>印の見かた</b><small>丸や色の意味・地図に出す目印</small></span></summary>
         <div id="legendNow" hidden></div><!-- この地図に出ている印（app.js renderLegendNow・2026-12-25） -->
         <details class="keyhelp" id="legendKeys"><summary>すべての印の見かた</summary>
         <div class="legendgrid">
@@ -2006,6 +2032,8 @@ body.renshu #btnUpd{display:none!important}
         <p class="hint" id="ichiHint">右下の現在地ボタンを<b>長押し</b>すると、今いる場所をなかまに知らせられます（待ち合わせ用。30分で自動で消えます）。</p>
         <div class="row" id="ichiRow" hidden><button type="button" class="btn small" id="ichiBtn">現在地を知らせる</button></div>
         </details>
+        </details>
+        <div id="legendVideo"></div><!-- 使い方の動画の1行（douga.js・動画があるときだけ） -->
       </div>
       <div class="modebar" id="addBar" hidden>
         <div class="minirow" id="addMiniRow" hidden>
@@ -2022,6 +2050,7 @@ body.renshu #btnUpd{display:none!important}
           <div class="row"><button class="btn primary" id="addCancel">追加を終わる</button>
             <button class="btn" id="addBase">写真にする</button>
             <button class="btn" id="addFold">小さくする</button>
+            <button type="button" class="btn" data-maphelp>ヘルプ</button>
             <span class="muted" id="addCount"></span></div>
         </div>
       </div>
@@ -2035,6 +2064,7 @@ body.renshu #btnUpd{display:none!important}
           <button class="btn small" id="partUndo">1つ戻す</button>
           <button class="btn small primary" id="partDone">この範囲をわたす</button>
           <button class="btn small" id="partCancel">終わる</button>
+          <button type="button" class="btn small" data-maphelp>ヘルプ</button>
         </div>
         <div class="row partlistrow"><p class="muted" id="partList"></p>
           <button class="btn small" id="partListBtn" hidden>わたした範囲を見る・取り消す</button></div>
