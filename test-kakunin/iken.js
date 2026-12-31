@@ -30,7 +30,7 @@
 
   const st = () => (D() && D().settings) || {};
   const allowed = () => {
-    if (!D() || RENSHU) return false;
+    return !!D() && !RENSHU; // 確認用のページでは、「使う人」がだれでも出す
     if (Number(st().ikenWho) === 0) return true;
     const m = me() || {};
     return isAdmin() || !!m.overseer || !!m.leader;
