@@ -1924,6 +1924,7 @@ window.KUIKI_I18N.es = {
 "場所がわかるまで地図を拡大してから、タップしてください": "Acerque el mapa hasta ver bien el lugar y luego toque",
 "追加した家を送っています。上の「未送信」の表示が消えるまで、アプリを閉じないでください": "Enviando las casas agregadas. No cierre la aplicación hasta que desaparezca «Sin enviar» arriba",
 "ヘルプ": "Ayuda",
+"「こまったこと・提案を送る」を、ホームのいちばん下から「ヘルプ」のいちばん下に移しました。どのタブからでも送れます（区域係が受け付けているときだけ出ます）。": "«Enviar un problema o sugerencia» pasó del final de Inicio al final de «Ayuda». Se puede enviar desde cualquier pestaña (solo aparece cuando el encargado las recibe).",
 "地図の印": "Marcas del mapa",
 "上の帯の「ヘルプ」と使い方の動画をいったん取りやめ、前の形（地図の右下の「?」）に戻しました。": "Se retiraron por ahora el botón «Ayuda» de arriba y los videos de ayuda; todo vuelve a como estaba antes (el «?» abajo a la derecha del mapa).",
 "13.256 で入れた「ヘルプ」と使い方の動画を取りやめ、前の画面（地図の右下の「?」）に戻しました。": "Se retiraron «Ayuda» y los videos de ayuda de la 13.256; la pantalla volvió a como estaba antes (el «?» abajo a la derecha del mapa).",

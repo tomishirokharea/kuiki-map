@@ -10,18 +10,20 @@
 //  DG-28 動画の一覧は、はじめは「使い方の動画（6本）」の1行にたたんでおき、押すと開く（R A さん 2026-12-31）
 //  DG-8 練習モードでは入口を出さない／画面のエラーがない
 import { chromium } from 'playwright';
+import fs from 'node:fs';
 const port = process.argv[2] || '8765';
 const CFG = "window.KUIKI_CONFIG={apiUrl:'',lang:'ja',homeView:[26.18,127.68],homeZoom:16,ageData:true};";
 const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 let ng = 0, all = 0;
 const ok = (c, name, got) => { all++; if (!c) ng++; console.log((c ? 'OK  ' : 'NG  ') + name + (c ? '' : `  → ${JSON.stringify(got)}`)); };
 const errs = [];
-async function open(query = '', vp = { width: 390, height: 800 }) {
+async function open(query = '', vp = { width: 390, height: 800 }, iken = false) {
   const ctx = await b.newContext({ viewport: vp, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
   await pg.route('**/*', r => /gsi\.go\.jp|fonts\.g|script\.google|open-meteo|\/douga\//.test(r.request().url()) ? r.abort() : r.continue());
   await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: CFG }));
+  if (iken) await pg.route('**/iken.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(new URL('../iken.js', import.meta.url), 'utf8').replace('!LIVE || ', '') })); // 試作モードでも入口を出して見る（送る動きは auto の iken.e2e.js）
   await pg.goto(`http://localhost:${port}/index.html${query}`);
   await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data && window.DOUGA);
   await pg.waitForTimeout(1200);
@@ -189,6 +191,21 @@ for (const [vp, q] of [[{ width: 320, height: 568 }, 'とても小さいスマ�
   ok(await pg.evaluate(() => { showView('admin'); return currentView !== 'admin' || !document.querySelector('#legendBtn').hidden; }), 'DG-10j 係の画面にも出る');
   await ctx.close();
 }
+//  DG-29 「こまったこと・提案を送る」は、どのタブのヘルプでもいちばん下（動画を開いても下）。ホームには出さない。送れない人・受け付けないときは出ない（R A さん 2026-12-31）
+{
+  const { ctx, pg } = await open('', { width: 320, height: 568 }, true);
+  const last = () => pg.evaluate(() => { const L = [...document.querySelectorAll('#sheet .dg-list .dg-row')].filter(e => e.checkVisibility()); return L.length ? L[L.length - 1].hasAttribute('data-iken') : null; });
+  for (const [k, uid, on, all, want] of [['司会者', 'u1', 1, 1, true], ['監督', 'u2', 1, 1, true], ['区域係', 'u3', 1, 1, true], ['伝道者', 'u4', 1, 1, false], ['伝道者（全員）', 'u4', 1, 0, true], ['司会者（受け付けない）', 'u1', 0, 1, false]])
+    for (const mode of ['detail', 'simple']) {
+      await pg.evaluate(([uid, on, all]) => { closeSheet(); D().currentUser = uid; D().settings.ikenOn = on; D().settings.ikenWho = all; Store.save(); uiLoad(); }, [uid, on, all]);
+      await ui(pg, { mode, size: 'xlarge', fFollow: 'on', fReco: 'on' }); await pg.evaluate(() => renderAll());
+      const tabs = await pg.evaluate(() => [...document.querySelectorAll('#tabs button[data-view]')].filter(b => !b.hidden && b.getClientRects().length).map(b => b.dataset.view)), v = [];
+      for (const t of tabs) { await pg.evaluate(t => { closeSheet(); showView(t); }, t); await pg.click('#legendBtn'); const a = await last(); await pg.click('#sheet .dg-fold>summary'); v.push([t, a, await last()]); }
+      const home = await pg.evaluate(() => /こまったこと・提案を送る/.test(document.getElementById('view-home').textContent));
+      ok(!home && v.every(([, a, c]) => a === want && c === want), `DG-29 [${k}・${mode}] ${tabs.join('・')}：${want ? 'いちばん下に出る' : '出ない'}・ホームには出ない`, { home, v });
+    }
+  await ctx.close();
+}
 //  DG-24 小さい画面・文字とても大きくでも、印の行と動画の行が送らずに見える
 for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 664 }]) {
   const { ctx, pg } = await open('', vp);
@@ -279,7 +296,6 @@ for (const [q, word] of [['', 'ヘルプ'], ['?lang=es', 'Ayuda']]) {
 }
 //  DG-16 公開する形：置いた動画と表紙が本当にあり、設定を変えなくても一覧に6本出る
 {
-  const fs = await import('node:fs');
   const { ctx, pg } = await open();
   const v = await pg.evaluate(() => DOUGA.list.filter(x => x.ready).map(x => ({ file: x.file.ja, poster: x.poster, audio: x.audio, sec: x.sec })));
   const missing = v.flatMap(x => [x.file, x.poster]).filter(f => !fs.existsSync(new URL('../douga/' + f, import.meta.url)));

@@ -31,6 +31,7 @@ for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
     pg.on('pageerror', e => errs.push(String(e)));
     await pg.route(/script\.google|open-meteo/, r => r.abort());
     await pg.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: CFG }));
+    await pg.route('**/iken.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(new URL('../iken.js', import.meta.url), 'utf8').replace('!LIVE || ', '') })); // 試作モードでも「こまったこと・提案を送る」を出して見る
     const shot = n => pg.screenshot({ path: `${out}/${tag}-${n}.png` });
     // 横にはみ出していないか。WebKit は文字を大きくすると getBoundingClientRect がずれるので、Playwright の実際の位置で調べる
     const over = async sel => {
@@ -49,6 +50,7 @@ for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
         document.querySelectorAll('.splash,#splash,#hello').forEach(e => e.remove());
         const n = document.getElementById('news'); if (n) n.hidden = true;
         try { closeSheet(); } catch (e) { /* なし */ }
+        D().settings.ikenOn = 1; D().settings.ikenWho = 0;
         Object.assign(UI, { mode: 'simple', size }); uiSave(); applyUi(); updateTabs(); showView('map');
       }, size);
       await pg.waitForTimeout(2500);
@@ -67,11 +69,15 @@ for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
             const n = await pg.locator('#sheet [data-dg-play]').count(); if (n !== 6) bad.push(`${m}・${t} のヘルプの動画が ${n} 本`);
             if (await pg.locator('#sheet [data-dg-play]').first().isVisible()) bad.push(`${m}・${t} の動画の一覧が、はじめから開いている`);
             await shot(`3-ichiran-${m}-${t}`);
+            const li = await pg.locator('#sheet .dg-list .dg-row:visible').last().getAttribute('data-iken'); if (li === null) bad.push(`${m}・${t} のヘルプのいちばん下が「こまったこと・提案を送る」でない`);
             await pg.tap('#sheet .dg-fold>summary'); await pg.waitForTimeout(300);
             if (!await pg.locator('#sheet [data-dg-play]').first().isVisible()) bad.push(`${m}・${t} の動画の一覧が、押しても開かない`);
             if (t === 'home' || t === 'map') await shot(`3-ichiran-aita-${m}-${t}`);
           }
         }
+        await pg.tap('#sheet [data-iken]'); await pg.waitForSelector('#ikText', { timeout: 5000 }); await pg.waitForTimeout(400); await shot('6-komatta');
+        o = await over('#sheet button, #sheet textarea'); if (o.length) bad.push('送る画面がはみ出す: ' + o.join(','));
+        await pg.evaluate(() => closeSheet()); await pg.click('#legendBtn'); await pg.waitForTimeout(400);
         const ids = await pg.evaluate(() => [...document.querySelectorAll('#sheet [data-dg-play]')].map(x => x.dataset.dgPlay));
         if (!ids.length) bad.push('動画の一覧が空');
         o = await over('#sheet button'); if (o.length) bad.push('一覧がはみ出す: ' + o.join(','));

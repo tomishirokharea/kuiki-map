@@ -39,6 +39,14 @@ for m in tar.getmembers():
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(tar.extractfile(m).read())
 (out / 'config.js').write_text(CONFIG, encoding='utf-8')
+# 「こまったこと・提案を送る」：サーバーがなくても入口と送る画面を見られるようにする（送れる人の決まりは本番と同じ。送るを押しても、どこにも送らない）
+ik = out / 'iken.js'
+t = ik.read_text(encoding='utf-8')
+for a, b in (("if (!LIVE || !D() || Number(st().ikenOn) !== 1) return false;", "if (!D()) return false;"),
+             ("    const ph = photos.slice(0, PH_MAX);\n", "    sheetGuard = null; closeSheet(); photos = []; toast('確認用のページなので、送っていません'); return;\n    const ph = photos.slice(0, PH_MAX);\n")):
+    assert t.count(a) == 1, a
+    t = t.replace(a, b)
+ik.write_text(t, encoding='utf-8')
 idx = out / 'index.html'
 s = idx.read_text(encoding='utf-8')
 s, n = re.subn(r'<title>([^<]*)</title>', r'<title>【確認用】\1</title>\n<meta name="robots" content="noindex">', s, count=1)
@@ -63,7 +71,7 @@ var V=[],G=[],next=false,l=document.getElementById('l');
 DOUGA.list.filter(function(v){return v.ready&&v.file.ja&&v.mode===g[0]}).forEach(function(v,n){
   var i=V.length;G.push(g[0]);
   var s=document.createElement('section'),h=document.createElement('h2'),m=document.createElement('video'),b=document.createElement('button');
-  h.textContent=(n+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja+'?v=6';
+  h.textContent=(n+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja+'?v=7';
   b.textContent='▶ 声つきで見る';b.onclick=function(){next=false;go(i)};
   m.onplay=function(){V.forEach(function(x){if(x!==m)x.pause()})};
   m.onended=function(){if(next&&G[i+1]===G[i])go(i+1)};

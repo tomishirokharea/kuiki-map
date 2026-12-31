@@ -1,7 +1,7 @@
 /* =========================================================
    区域マップ：こまったこと・提案を送る（iken.js・2026-11-05）
 
-   ・ホームのいちばん下に1行だけ「こまったこと・提案を送る」。区域係の設定「こまったこと・提案」が「受け付ける」のときだけ出る。
+   ・上の帯の「ヘルプ」のいちばん下に「こまったこと・提案を送る」（どのタブからでも。2026.13.258 でホームから移した・R A さん 2026-12-31）。区域係の設定「こまったこと・提案」が「受け付ける」のときだけ出る。
      送れる人は係が決める（監督・司会者・係だけ／全員）。サーバー（iken.gs）でも同じ決まりで確かめる。
    ・送った人（名前・役割）はサーバーに残り、区域係の画面で、だれが何を送ったかが分かる（2026-11-05 変更）。
    ・送る人がすること：種類を1つえらぶ → 書く（キーボードのマイクで話してもよい）→ 送る。
@@ -38,13 +38,6 @@
   /** シートで式にしないために付けた先頭の ' を外して見せる */
   const plain = s => String(s || '').replace(/^'(?=[=+\-@＝＋－＠])/, '');
 
-  /* ---- 直前に見ていた画面（下のタブで切りかえたもの） ---- */
-  let lastView = '', lastViewAt = 0;
-  document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('#tabs button[data-view]');
-    if (b && b.dataset.view !== 'home') { lastView = b.dataset.view; lastViewAt = Date.now(); }
-  }, true);
-
   function ctx() {
     const ua = navigator.userAgent || '';
     const dev = /iPhone|iPod/.test(ua) ? 'iphone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ipad'
@@ -54,7 +47,7 @@
       const j = JSON.parse(lsGet(LASTERR_KEY) || 'null');
       if (j && Date.now() - Date.parse(j.at) < 30 * 60000) err = `${String(j.action || '').slice(0, 30)}:${String(j.code || '').slice(0, 30)}`;
     } catch (e) { /* 何もしない */ }
-    const scr = lastView && Date.now() - lastViewAt < 10 * 60000 ? lastView : (typeof currentView === 'string' ? currentView : 'home');
+    const scr = typeof currentView === 'string' ? currentView : 'home'; // 「ヘルプ」はどのタブからも開けるので、いま開いているタブがそのまま「見ていた画面」
     return {
       scr: /^[a-z0-9_-]{1,30}$/.test(scr) ? scr : '', ver: APP_VERSION, mode: UI.mode === 'detail' ? 'kuwashii' : 'kantan', dev,
       net: navigator.onLine === false ? 'off' : 'on', err, lang: document.documentElement.lang === 'es' ? 'es' : 'ja'
@@ -63,13 +56,6 @@
   function ctxLines(c) {
     return [`直前に見ていた画面：${VIEW_NAME[c.scr] || c.scr || '—'}`, `アプリの版：${c.ver}`, `表示：${MODE_NAME[c.mode]}`,
       `端末：${DEV_NAME[c.dev]}`, `電波：${c.net === 'off' ? 'なし' : 'あり'}`, `30分以内の通信のエラー：${c.err || 'なし'}`];
-  }
-
-  /* ---- ホームの入口 ---- */
-  function home() {
-    const box = $('#homeIken'); if (!box) return;
-    box.innerHTML = allowed()
-      ? `<div class="ikenhome"><button type="button" class="btn block" data-iken>こまったこと・提案を送る</button></div>` : '';
   }
 
   /* ---- 送る画面 ---- */
@@ -101,7 +87,7 @@
     const pk = $('#ikPick'); if (pk) { pk.disabled = photos.length >= PH_MAX; pk.textContent = photos.length ? `写真をえらぶ（あと${PH_MAX - photos.length}枚）` : `写真をえらぶ（${PH_MAX}枚まで）`; }
   }
   function open() {
-    if (!allowed()) { toast('いまは受け付けていません'); home(); return; }
+    if (!allowed()) { toast('いまは受け付けていません'); updateHelpBtn(); return; }
     kind = ''; photos = []; curCid = newCid(); // 押し直しても同じ番号で送る（届いていれば2件にならない）
     const c = ctx();
     setSheet(`<h2>こまったこと・提案を送る</h2>
@@ -244,7 +230,7 @@
     if (!LIVE) { box.innerHTML = ''; return; }
     const on = Number(st().ikenOn) === 1, all = Number(st().ikenWho) === 0;
     box.innerHTML = `<h2 class="sec">こまったこと・提案</h2>
-      <div class="setrow"><span>ホームに「こまったこと・提案を送る」を出す<br><small class="hint">届いた声は、送った人の名前と一緒にこの下で見られます。AIに渡す形でコピーするときは、名前を外します</small></span>
+      <div class="setrow"><span>「ヘルプ」に「こまったこと・提案を送る」を出す<br><small class="hint">届いた声は、送った人の名前と一緒にこの下で見られます。AIに渡す形でコピーするときは、名前を外します</small></span>
         <div class="seg" role="group" aria-label="こまったこと・提案を受け付ける"><button type="button" data-sset="ikenOn" data-v="1" aria-pressed="${on}">受け付ける</button>
         <button type="button" data-sset="ikenOn" data-v="0" aria-pressed="${!on}">受け付けない</button></div></div>
       ${on ? `<div class="setrow"><span>送れる人</span>
@@ -421,5 +407,5 @@
   // 今日の対応の「見る」：一覧を「まだのもの」にしてから飛ぶ（飛ぶのは schedule.js の data-tgo）
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-ikgo]')) filt = 'open'; }, true);
 
-  window.IkenR = { home, open, renderAdmin, flush, todayInfo, _aiText: aiText, _ctx: ctx };
+  window.IkenR = { can: allowed, open, renderAdmin, flush, todayInfo, _aiText: aiText, _ctx: ctx };
 })();
