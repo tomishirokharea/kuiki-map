@@ -1,9 +1,0 @@
-<!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>【確認用】声の聞き比べ</title><style>
-body{margin:auto;padding:16px;max-width:560px;font:18px/1.5 system-ui,sans-serif;color:#17324D;background:#EEF3F1}h1{font-size:22px;margin:4px 0}
-button{display:block;width:100%;min-height:72px;margin:12px 0;border:2px solid #17324D;border-radius:14px;background:#fff;color:#17324D;font:700 20px/1.3 system-ui,sans-serif}button.on{background:#17324D;color:#fff}small{font-weight:400;font-size:15px}
-</style></head><body><h1>声の聞き比べ</h1><p>押すと、すぐ声が出ます。もう一度押すと止まります。</p>
-<button data-n="1">▶ 1番　女性の声<br><small>新しい声</small></button><button data-n="2">▶ 2番　男性の声<br><small>新しい声</small></button><button data-n="3">▶ 3番　今の声の抑揚を直したもの</button><button data-n="0">▶ くらべる用：今の動画の声</button>
-<p><small>読んでいる文：家を記録する方法です。訪ねたい家の丸を押します。会えたときは「会えた」ボタン、留守のときは「留守」ボタンを押します。これで記録できました。地図に印が付いて、「あと何軒」の数が減ります。</small></p><p><small>1番・2番：Qwen3-TTS で作った声　3番・今の声：VOICEVOX:WhiteCUL</small></p>
-<script>var a=new Audio(),c=null,off=function(){if(c)c.classList.remove('on');c=null};a.onended=off;
-document.querySelectorAll('button').forEach(function(b){b.onclick=function(){a.pause();if(c===b){off();return}off();c=b;b.classList.add('on');a.src='koe/'+b.dataset.n+'.mp3';a.play()}})</script></body></html>

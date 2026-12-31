@@ -12,7 +12,7 @@ button{width:100%;min-height:60px;margin:8px 0 0;border:0;border-radius:12px;bac
 var V=[],next=false,l=document.getElementById('l');
 DOUGA.list.filter(function(v){return v.ready&&v.file.ja}).forEach(function(v,i){
   var s=document.createElement('section'),h=document.createElement('h2'),m=document.createElement('video'),b=document.createElement('button');
-  h.textContent=(i+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja;
+  h.textContent=(i+1)+'. '+v.t.ja;m.controls=true;m.setAttribute('playsinline','');m.preload='none';m.poster=DOUGA.base+v.poster;m.src=DOUGA.base+v.file.ja+'?v=3';
   b.textContent='▶ 声つきで見る';b.onclick=function(){next=false;go(i)};
   m.onplay=function(){V.forEach(function(x){if(x!==m)x.pause()})};
   m.onended=function(){if(next&&V[i+1])go(i+1)};
