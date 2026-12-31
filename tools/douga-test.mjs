@@ -205,6 +205,15 @@ for (const [vp, q] of [[{ width: 320, height: 568 }, 'とても小さいスマ�
       ok(!home && v.every(([, a, c]) => a === want && c === want), `DG-29 [${k}・${mode}] ${tabs.join('・')}：${want ? 'いちばん下に出る' : '出ない'}・ホームには出ない`, { home, v });
     }
   await ctx.close();
+  const es = await open('?lang=es', { width: 320, height: 568 }, true); // スペイン語：動画はなくても、どのタブからも送れる。いちばん大きい文字でも枠からはみ出さない・語の途中で折れない
+  await es.pg.evaluate(() => { D().currentUser = 'u1'; D().settings.ikenOn = 1; D().settings.ikenWho = 1; Store.save(); });
+  await ui(es.pg, { mode: 'detail', size: 'xlarge', fFollow: 'on', fReco: 'on' }); await es.pg.evaluate(() => renderAll());
+  for (const t of ['home', 'cards', 'map', 'reco', 'follow']) {
+    await es.pg.evaluate(t => { closeSheet(); showView(t); }, t); await es.pg.click('#legendBtn');
+    const r = await es.pg.evaluate(() => { const L = [...document.querySelectorAll('#sheet .dg-list .dg-row')].filter(e => e.checkVisibility()); return { last: L.length && L[L.length - 1].hasAttribute('data-iken'), n: L.length, out: L.some(e => [...e.querySelectorAll('b,small')].some(b => { const g = document.createRange(); g.selectNodeContents(b); return [...g.getClientRects()].some(q => q.right > e.getBoundingClientRect().right - 4); })), cut: L.some(e => { const b = e.querySelector('b'), tn = b.firstChild, g = document.createRange(); let i = 0; return b.textContent.split(' ').some(w => { g.setStart(tn, i); g.setEnd(tn, i + w.length); i += w.length + 1; return g.getClientRects().length > 1; }); }) }; });
+    ok(r.last && r.n === (t === 'map' ? 2 : 1) && !r.out && !r.cut, `DG-30 [スペイン語・とても大きく・${t}] いちばん下に出る・枠からはみ出さない`, r);
+  }
+  await es.ctx.close();
 }
 //  DG-24 小さい画面・文字とても大きくでも、印の行と動画の行が送らずに見える
 for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 664 }]) {

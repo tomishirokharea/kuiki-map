@@ -120,7 +120,7 @@ window.DOUGA = DOUGA;
     '.dg-row.dg-marks .dg-thumb{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;background:var(--terr-soft,#E5F2EE);border-radius:8px}' +
     '.dg-marks .pin{flex:none;margin:0}' +
     '.dg-fold>summary{list-style:none;box-sizing:border-box}.dg-fold>summary::-webkit-details-marker{display:none}' +
-    '.dg-row .dg-vic,.dg-row.dg-marks .dg-thumb,.dg-row.dg-iken .dg-thumb{width:clamp(44px,calc(290px - 150px*var(--z,1)),96px)}' + // とても大きい文字では絵を細くして、題名が1文字ずつ折れないように
+    '.dg-row .dg-vic,.dg-row.dg-marks .dg-thumb,.dg-row.dg-iken .dg-thumb{width:clamp(44px,calc(420px - 275px*var(--z,1)),96px)}.dg-row span{min-width:0;overflow-wrap:anywhere}.dg-row .dg-kb{word-break:keep-all}' + // とても大きい文字では絵を細くして、題名が1文字ずつ折れないように
     '.dg-row.dg-iken .dg-thumb{display:flex;flex-direction:row;align-items:center;justify-content:center}.dg-row .dg-vic,.dg-row.dg-iken .dg-thumb{background:var(--terr-soft,#E5F2EE);border-radius:8px}' +
     '.dg-fold .dg-chev{flex:none;margin:0 10px 0 auto;width:11px;height:11px;border:solid var(--ink,#17324D);border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg)}' +
     '.dg-fold[open] .dg-chev{transform:translateY(3px) rotate(225deg)}' +
@@ -258,10 +258,10 @@ window.DOUGA = DOUGA;
     setSheet('<h2 id="sheetTitle">' + escH(T('help')) + '</h2>' +
       // はじめは1行にたたんでおき、押すと6本が開く（R A さん 2026-12-31。どのタブ・どの表示でも同じ）
       '<div class="dg-list" data-notr>' + marks + (!L.length ? '' : '<details class="dg-fold"><summary class="dg-row"><span class="dg-thumb dg-vic" aria-hidden="true"><span class="dg-mark"></span></span>' +
-      '<span><b>' + escH(T('vids')) + '</b><small>' + escH(L.length + T('vidsSub')) + '</small></span><i class="dg-chev" aria-hidden="true"></i></summary>' +
+      '<span><b class="dg-kb">' + escH(T('vids')).replace('の', 'の<wbr>') + '</b><small>' + escH(L.length + T('vidsSub')) + '</small></span><i class="dg-chev" aria-hidden="true"></i></summary>' +
       '<p class="muted">' + escH(T('listNote')) + '</p><div class="dg-list">' + rows + '</div></details>') +
       // いちばん下：困ったことや提案を区域係に送る（送れる人だけ。押したあとは iken.js の [data-iken]）
-      (ik ? '<button type="button" class="dg-row dg-iken" data-iken><span class="dg-thumb" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></svg></span><span><b>' + escH(T('iken')) + '</b></span></button>' : '') + '</div>' +
+      (ik ? '<button type="button" class="dg-row dg-iken" data-iken><span class="dg-thumb" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></svg></span><span><b class="dg-kb">' + escH(T('iken')).replace('・', '・<wbr>') + '</b></span></button>' : '') + '</div>' +
       '<button type="button" class="btn block" data-close>' + escH(T('close')) + '</button>' +
       (L.length ? '<p class="dg-credit" data-notr>' + escH(T('credit')) + '</p>' : ''));
   }
