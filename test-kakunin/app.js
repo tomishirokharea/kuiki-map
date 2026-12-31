@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.256';
+var APP_JS_VER = '2026.13.258';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3239,9 +3239,15 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
-  { v: '2026.13.256', news: 1, items: [ // 起動時のお知らせに出す（R A さん・2026-12-30）
-    ['地', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。地図では区域のようす・印の見かた・使い方の動画、ほかのタブでは使い方の動画の一覧が出ます。'],
-    ['使', '指の動きで分かる短い使い方の動画を見られるようにしました（かんたん表示では6本。字幕と声の説明つき・電波のある所で）。「ヘルプ」から開けます。'],
+  { v: '2026.13.258', news: 1, items: [ // 起動時のお知らせに出すかは、公開の前に R A さんに確かめる
+    ['地', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。どのタブでも同じ使い方の動画が出ます。地図では、いちばん上の行から区域のようすと印の見かたも見られます。'],
+    ['使', '指の動きで分かる短い使い方の動画を見られるようにしました（6本。字幕と声の説明つき・電波のある所で）。「ヘルプ」から開けます。'],
+  ] },
+  { v: '2026.13.257', items: [ // 起動時のお知らせには出さない（元に戻すだけ・2026-12-31）
+    ['地', '13.256 で入れた「ヘルプ」と使い方の動画を取りやめ、前の画面（地図の右下の「?」）に戻しました。'],
+  ] },
+  { v: '2026.13.255', items: [ // 起動時のお知らせには出さない（元に戻すだけ・2026-12-30）
+    ['地', '上の帯の「ヘルプ」と使い方の動画をいったん取りやめ、前の形（地図の右下の「?」）に戻しました。'],
   ] },
   { v: '2026.13.253', items: [ // 起動時のお知らせには出さない（番号の出し方の直し・2026-12-29）
     ['地', '地図の区域の番号は、縮めているときは親の番号（例：14）だけを出し、拡大すると枝番（例：14-3）になるようにしました。'],
@@ -4975,30 +4981,32 @@ function toggleLegend(open) {
   const on = open === undefined ? $('#legend').hidden : open;
   const opening = on && $('#legend').hidden;
   if (on) renderLegend();
-  if (opening) { // 開くときだけ決める（描きなおしでは閉じない）。はじめは小さく、「印の見かた」と「動画で使い方を見る」の2行だけ（2026-12-31）
+  if (opening) { // 開くときだけ決める（描きなおしでは閉じない）
     $('#legendKeys').open = false;
-    $('#legendMarks').open = !$('#legendVideo').firstChild; // 動画の行がない人（スペイン語など）は、行が1つになるので開いておく
     $('#legend').scrollTop = 0;
   }
   $('#legend').hidden = !on;
   $('#legendBtn').setAttribute('aria-expanded', String(on));
 }
-/* 上の帯の「?」（2026-12-30）：地図では印の見かた（と使い方の動画の1行）、ほかのタブでは使い方の動画の一覧だけ。
-   出すものがないタブと、線を引く間、係の画面には出さない */
+/* 上の帯の「ヘルプ」：どのタブ・どの表示でも、同じ形で同じ動画の一覧を出す（2026-12-31 R A さん「タブごとで表示が違います」）。
+   地図だけ、いちばん上に「印の見かた」の行がつく。動画がない人（スペイン語など）は、地図で印の見かたがすぐ開き、ほかのタブには出さない */
+function openHelp() {
+  if (window.dougaHasVideos && dougaHasVideos()) { toggleLegend(false); dougaOpenList(currentView === 'map' ? (roundTerr ? 'terr' : 'map') : ''); }
+  else if (currentView === 'map') toggleLegend();
+}
 function updateHelpBtn() {
   const b = $('#legendBtn'); if (!b) return;
   const onMap = currentView === 'map';
   b.hidden = onMap ? (mode === 'draw' || mode === 'sen' || mode === 'tok')
-    : (currentView === 'admin' || !(window.dougaHasVideos && dougaHasVideos()));
-  b.setAttribute('aria-label', onMap ? 'ヘルプ：この区域のようすと、印の見かた' : 'ヘルプ：使い方の動画');
+    : !(window.dougaHasVideos && dougaHasVideos());
+  b.setAttribute('aria-label', window.dougaHasVideos && dougaHasVideos() ? 'ヘルプ：使い方の動画' : 'ヘルプ：この区域のようすと、印の見かた');
   b.setAttribute('aria-expanded', String(onMap && !$('#legend').hidden));
 }
 /* 「?」の中身：その区域の進み具合・細かい数と、印の見かた（番号つきの「おすすめ順」は 2026.13.188 でなくした） */
 function renderLegend() {
   const box = $('#legendInfo'); if (!box) return;
   const r = roundTerr ? roundInfo(roundTerr) : null;
-  const vb = $('#legendVideo'); if (vb) vb.innerHTML = window.dougaLegendRow ? dougaLegendRow() : '';
-  $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : 'ヘルプ';
+  $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : '印の見かた';
   renderLegendNow();
   if (!r) { box.innerHTML = ''; return; } // すべての印の見かたは、はじめはたたんでおく（「この地図に出ている印」を先に見る。開いた人の操作を描きなおしで閉じない・独立監査 10）
   const n = r.c, total = n.todo + n.done + n.recent, pct = r.pct;
@@ -13126,7 +13134,7 @@ function openUiSheet() {
     // 現在地を追いかける（スマホだけ・2026.13.214）。かんたん・くわしくのどちらの設定にも出す
     const S_FOLLOW = isMobile() ? `<h3 class="sub">現在地</h3>
       <div class="featrow"><p><b>現在地を追いかける</b><small>「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。区域カードなどから場所を見に行ったときは、その場所を出したままにします。電池を少し多く使います</small></p>${seg('follow', [['off', 'ボタンを押したときだけ'], ['on', '地図を開いたら']], UI.follow || 'off')}</div>` : '';
-    const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（使い方の動画のお知らせなど）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
+    const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
     const tail = `<button class="btn block" id="uiReset">見え方を最初にもどす</button><button class="btn primary block" data-close>閉じる</button>` +
       // この端末で動いているアプリの版（更新が届いたかを、だれでも確かめられるように。2026-10-29）
       `<button type="button" class="appverbtn" data-page="ver"><span class="appver">区域マップ 版 ${esc(APP_VERSION)}</span><span class="vh"> 変更の一覧を見る</span><span aria-hidden="true"> ›</span></button>`; // hint は「説明を出さない」で消えるので使わない。押すと変更の一覧（2026.13.174）。読み上げでも版の番号が伝わるように、aria-label は使わない。.appver の中は版の文字だけ（auto の ban.e2e.js が見ている）
@@ -13190,7 +13198,7 @@ function openUiSheet() {
         <p class="q">起動のあいさつ（「さぁ、奉仕に行こう！」）</p>${seg('splash', [['on', '出す'], ['off', '出さない']])}
         ${UI.splash !== 'off' ? `<div class="zoomrow"><input type="range" id="uiSplash" min="1" max="5" step="0.5" value="${UI.splashSec || 1.8}" aria-label="あいさつを出す時間（秒）"><output id="uiSplashOut">${UI.splashSec || 1.8}秒</output></div>
           <div class="row"><button type="button" class="btn small" id="uiSplashTry">ためしに見る</button></div>` : ''}
-        <p class="q">はじめの案内（使い方の動画のお知らせ・「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
+        <p class="q">はじめの案内（「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
         ${uiSlot('start')}${diagSetHtml()}`;
       } else if (page === 'lang') {
         body = window.KI ? KI.picker(false, { noHead: true }) : '';
@@ -19089,7 +19097,7 @@ function openTerr(id, opt) {
   showView('map');
   selectTerr(id, { fit: true });
   if (opt && opt.quiet) return; // 呼んだ側が自分の知らせを出すとき（「司会だけする」の地図で見る）は、「右下の？」の案内を重ねない
-  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「ヘルプ」を押すと、印の見かたと「返す」ボタンが出ます' : '上の「ヘルプ」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
+  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「ヘルプ」から、使い方の動画・印の見かた・「返す」ボタンが見られます' : '上の「ヘルプ」から、使い方の動画・この区域の進み具合・「返す」ボタンが見られます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
 }
 
 /* ---------- ボタンの動き ---------- */
@@ -19287,14 +19295,13 @@ function bindStatic() {
     followResume = false;
   });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
-  // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
+  // 「ヘルプ」：どのタブ・どの地図でも、1回押すと同じ一覧が開く
   $('#legendBtn').onclick = e => {
-    if (currentView !== 'map') { if (window.dougaOpenList) dougaOpenList(currentView); return; } // 地図以外では、動画の一覧だけ
-    if (barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
-    toggleLegend();
+    if (currentView === 'map' && barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); } // 留守宅カードで隠した下の案内も、いっしょに出し直す（一覧はどの地図でも1回で開く・2026-12-31）
+    openHelp();
     if (e.detail === 0 && !$('#legend').hidden) $('#legendClose').focus(); // キーボードで開いたときは、パネルへ
   };
-  $$('[data-maphelp]').forEach(b => b.onclick = () => toggleLegend()); // 家を追加・範囲を分ける間は上の帯が隠れるので、作業の帯から開く
+  $$('[data-maphelp]').forEach(b => b.onclick = () => openHelp()); // 家を追加・範囲を分ける間は上の帯が隠れるので、作業の帯から開く
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
   $('#cardBar').addEventListener('click', e => {
     if (e.target.closest('button, a, input, select, label, .seg')) return;
