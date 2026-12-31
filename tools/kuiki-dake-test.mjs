@@ -99,7 +99,7 @@ async function run(vp, tag, touch) {
     for (const k of ['mine', 'other']) { await tap(ids[k]); r.push(await st()); }
     const base = ids.none || ids.free;
     ok(r.every(s => s.sel === base && s.card === 'kdcard'), `KD-5 [${tag}] 留守宅カードから入ってほかの区域を押す：カードの表示のまま`, r);
-    await pg.click('#legendBtn'); await pg.waitForTimeout(300); // 下の案内は「?」で出す（2026.13.212）
+    await pg.click('#legendBtn'); await pg.waitForTimeout(300); await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(400); // 下の案内は「ヘルプ」で出る（2026.13.212。258 からは一覧も開くので閉じる）
     await pg.click('#cardBarClose'); await pg.waitForTimeout(300);
     const s2 = await st();
     ok(s2.lock === null && s2.card === null, `KD-8a [${tag}] 留守宅カードの「表示を戻す」で決まりが外れる`, s2);
@@ -120,7 +120,7 @@ async function run(vp, tag, touch) {
       const r = [];
       for (const k of ['mine', 'free']) { await tap(ids[k]); r.push(await st()); }
       ok(r.every(s => s.sel === ids.other && s.kf === '__kf' && s.lock && s.lock.join() === ids.other), `KD-6 [${tag}] おすすめから入ってほかの区域を押す：おすすめの表示のまま`, r);
-      await pg.click('#legendBtn'); await pg.waitForTimeout(300);
+      await pg.click('#legendBtn'); await pg.waitForTimeout(300); await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(400);
       await pg.click('#kfClose'); await pg.waitForTimeout(300);
       const s2 = await st();
       ok(s2.lock === null && s2.kf !== '__kf', `KD-8b [${tag}] おすすめの「表示を戻す」で決まりが外れる`, s2);
