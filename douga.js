@@ -31,7 +31,7 @@ var DOUGA = {
   ui: {
     ja: { title: '使い方の動画', hello: 'はじめての方へ', watch: '使い方を見る', more: 'ほかの使い方も見る', practice: '練習してみる', practiceNote: '本番の記録には入りません',
       later: '上の「ヘルプ」から、いつでも見られます',
-      pause: '止める', play: '再生', slow: 'ゆっくり', normal: 'ふつうの速さ', sound: '声を出す', mute: '声を消す', seek: '動画の位置', close: '閉じる',
+      pause: '止める', play: '再生', slow: 'ゆっくり', sound: '声を出す', mute: '声を消す', seek: '動画の位置', close: '閉じる',
       again: 'もう一度', next: '次', offline: '電波のある所で、もう一度押してください', seen: '見ました', sec: '秒', min: '分',
       listNote: '字幕つきです。声の説明も聞けます。電波のある所で見られます。', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）　声：VOICEVOX:WhiteCUL',
       tryTitle: 'やってみること', tryDone: '練習はおしまいです。本番に戻りましょう', exit: '練習をやめる',
@@ -40,7 +40,7 @@ var DOUGA = {
       stepsK: ['文字の大きさを変える（右上の歯車）', '「再訪問」と「おすすめのタブ」を使う設定にする', '個人の区域をもらう', '家を記録する（会えた・留守）', '会えた方を再訪問に入れる', '家を足す、または仮の家を消す（くわしい表示）', 'アパートの部屋を足す・直す', '留守宅カードを受け取る、またはおすすめを見る', '区域を返す'] },
     es: { title: 'Videos de ayuda', hello: 'Para quienes empiezan', watch: 'Ver cómo se usa', more: 'Ver más videos', practice: 'Practicar', practiceNote: 'No se guarda en los registros reales',
       later: 'Puede verlos cuando quiera en «Ayuda», arriba',
-      pause: 'Pausar', play: 'Reproducir', slow: 'Más lento', normal: 'Velocidad normal', sound: 'Con voz', mute: 'Sin voz', seek: 'Posición del video', close: 'Cerrar',
+      pause: 'Pausar', play: 'Reproducir', slow: 'Lento', sound: 'Con voz', mute: 'Sin voz', seek: 'Posición del video', close: 'Cerrar',
       again: 'Otra vez', next: 'Siguiente', offline: 'Vuelva a intentarlo donde haya señal', seen: 'Visto', sec: ' s', min: ' min',
       listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)  Voz: VOICEVOX:WhiteCUL',
       tryTitle: 'Qué probar', tryDone: 'La práctica terminó. Volvamos al uso real', exit: 'Salir de la práctica',
@@ -142,24 +142,26 @@ window.DOUGA = DOUGA;
     '@media (max-height:420px){#dougaPop video{height:max(170px,100dvh - 200px);max-height:none}}' +
     /* 動画の上に重ねる操作（ふつうの動画と同じ：まん中に再生、下にバー・声・速さ）。再生中は少したつと消え、動画を押すとまた出る */
     '#dougaPop .dg-ov{position:absolute;inset:0;display:flex;flex-direction:column;color:#fff;background:linear-gradient(to top,#000000d9 0,#00000080 84px,#0000 132px);opacity:0;pointer-events:none;transition:opacity .2s}' +
-    '#dougaPop .dg-ov.on{opacity:1}#dougaPop .dg-ov.on button,#dougaPop .dg-ov.on input{pointer-events:auto}' +
+    '#dougaPop .dg-ov.on{opacity:1}#dougaPop .dg-ov.on button,#dougaPop .dg-ov.on .dg-track{pointer-events:auto}' +
     '#dougaPop .dg-mid{flex:1;min-height:0;display:grid;place-items:center}' +
-    '#dougaPop .dg-ov button{border:0;margin:0;color:#fff;font:700 15px/1.2 system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '#dougaPop .dg-ov button{border:0;margin:0;color:#fff;font:700 17px/1.2 system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
     '#dougaPop .dg-ov svg{display:block;fill:currentColor}' +
     '#dougaPop .dg-pp{width:72px;height:72px;min-height:0;padding:0;border-radius:50%;background:#000000a6;display:grid;place-items:center}' +
     '#dougaPop .dg-pp svg{width:40px;height:40px}' +
     '@media (max-height:420px){#dougaPop .dg-pp{width:56px;height:56px}}' +
     '#dougaPop .dg-bar{padding:0 10px 6px}' +
-    '#dougaPop .dg-seek{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;padding:0;background:transparent;cursor:pointer;touch-action:none;--p:0%}' +
-    '#dougaPop .dg-seek::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,#fff var(--p),#ffffff66 var(--p))}' +
-    '#dougaPop .dg-seek::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,#fff var(--p),#ffffff66 var(--p))}' +
-    '#dougaPop .dg-seek::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border:0;border-radius:50%;background:#fff}' +
-    '#dougaPop .dg-seek::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff}' +
-    '#dougaPop .dg-brow{display:flex;align-items:center;gap:6px}' +
-    '#dougaPop .dg-time{flex:1;min-width:0;font:700 14px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}' +
-    '#dougaPop .dg-tool{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 10px;border-radius:22px;background:#ffffff33;white-space:nowrap}' +
+    '#dougaPop .dg-track{padding:6px 0;cursor:pointer;touch-action:none}' + /* 高さ44px。どこを押しても、その位置に動く */
+    '#dougaPop .dg-seek{pointer-events:none;-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;padding:0;background:transparent;--p:0%}' +
+    '#dougaPop .dg-seek::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,#fff var(--p),#ffffff40 var(--p))}' +
+    '#dougaPop .dg-seek::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,#fff var(--p),#ffffff40 var(--p))}' +
+    '#dougaPop .dg-seek::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border:0;border-radius:50%;background:#fff}' +
+    '#dougaPop .dg-seek::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#fff}' +
+    '#dougaPop .dg-brow{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}' +
+    '#dougaPop .dg-time{flex:1 0 auto;font:700 16px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}' +
+    '#dougaPop .dg-tool{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 10px;border-radius:22px;border:2px solid #fff!important;background:#000000a6!important;white-space:nowrap}' +
+    '@media (max-width:379px){#dougaPop .dg-ov .dg-tool{font-size:14px;padding:0 6px;gap:3px}#dougaPop .dg-tool svg{width:18px;height:18px}#dougaPop .dg-time{font-size:14px}#dougaPop .dg-brow{gap:4px}}' +
     '#dougaPop .dg-tool svg{width:22px;height:22px}' +
-    '#dougaPop .dg-tool[data-dg-snd].off{background:#fff;color:#17324D}' +
+    '#dougaPop .dg-tool.lit{background:#fff!important;color:#17324D}' +
     '#dougaPop .dg-ov button:focus-visible,#dougaPop .dg-seek:focus-visible{outline:3px solid #FFD54A;outline-offset:2px}' +
     '#dougaPop .dg-end{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px;background:#000000b3}' +
     '#dougaPop .dg-end[hidden]{display:none}' +
@@ -280,23 +282,55 @@ window.DOUGA = DOUGA;
   function showOv(ms) {
     var ov = pop && q('.dg-ov', pop); if (!ov) return;
     ov.classList.add('on'); clearTimeout(ovTimer);
-    ovTimer = setTimeout(hideOv, ms || 4000);
+    ovTimer = setTimeout(function () { hideOv(); }, ms || 4000);
   }
-  function hideOv() {
+  function hideOv(force) { // force＝動画を押して隠した（止めている間も、下の画面をよく見られるように）
     clearTimeout(ovTimer);
-    var ov = pop && q('.dg-ov', pop); if (!ov || !vid || vid.paused || seeking) return;
+    var ov = pop && q('.dg-ov', pop); if (!ov || !vid || seeking) return;
+    if (force === true) { ov.classList.remove('on'); return; }
+    if (vid.paused) return;
     var a = document.activeElement; // キーボードで操作している間は消さない
     try { if (a && ov.contains(a) && a.matches(':focus-visible')) return; } catch (e) { /* 古いブラウザ */ }
     ov.classList.remove('on');
   }
-  function refreshTime() {
+  function refreshTime(say) {
     var sk = pop && q('.dg-seek', pop); if (!sk || !vid) return;
     var d = isFinite(vid.duration) && vid.duration > 0 ? vid.duration : (cur ? cur.sec : 1);
     sk.max = d; if (!seeking) sk.value = vid.currentTime;
     var t = Number(sk.value);
     sk.style.setProperty('--p', (t / d * 100).toFixed(2) + '%');
-    sk.setAttribute('aria-valuetext', mmss(t) + ' / ' + mmss(d));
+    if (say) sk.setAttribute('aria-valuetext', mmss(t) + ' / ' + mmss(d)); // 再生中に時間を読み上げ続けないように、操作した時だけ
     q('.dg-time', pop).textContent = mmss(t) + ' / ' + mmss(d);
+  }
+  /* バーを指でなぞる・押す。iPhone の標準のバーは丸をつかまないと動かないので、指の位置から自分で決める */
+  var wasPlaying = false;
+  function endShown(on) {
+    var en = pop && q('.dg-end', pop), ov = pop && q('.dg-ov', pop);
+    if (en) en.hidden = !on;
+    if (ov) ov.inert = !!on; // 幕の下の操作は、キーボードや読み上げでも押せないように
+  }
+  function finish() {
+    if (!cur) return;
+    st.seen[cur.id] = today(); save();
+    endShown(true);
+    if (q('#homeDouga') && typeof dougaHomeCard === 'function') dougaHomeCard();
+  }
+  function seekTo(t) {
+    var sk = pop && q('.dg-seek', pop); if (!sk || !vid) return;
+    sk.value = Math.max(0, Math.min(Number(sk.max), t)); vid.currentTime = Number(sk.value);
+    refreshTime(true); showOv();
+  }
+  function seekAt(x) {
+    var sk = q('.dg-seek', pop), r = sk.getBoundingClientRect(), w = 12; // w＝丸の半分
+    seekTo(Math.max(0, Math.min(1, (x - r.left - w) / Math.max(1, r.width - w * 2))) * Number(sk.max));
+  }
+  function endSeek() {
+    if (!seeking) return;
+    seeking = false;
+    if (!vid) return;
+    if (vid.ended) { finish(); return; }
+    if (wasPlaying && vid.paused) togglePlay(); // いちど終わりまでなぞって戻したとき
+    refreshTime(); showOv();
   }
   function stopVideo() {
     clearTimeout(ovTimer); seeking = false;
@@ -318,7 +352,7 @@ window.DOUGA = DOUGA;
     /* 下にスワイプで閉じる（90px） */
     var y0 = null, dy = 0;
     pop.addEventListener('touchstart', function (e) {
-      if (pop.scrollTop > 0 || e.touches.length !== 1 || e.target.closest('.dg-seek')) { y0 = null; return; }
+      if (pop.scrollTop > 0 || e.touches.length !== 1 || e.target.closest('.dg-track')) { y0 = null; return; }
       y0 = e.touches[0].clientY; dy = 0; pop.classList.remove('snap');
     }, { passive: true });
     pop.addEventListener('touchmove', function (e) {
@@ -333,8 +367,9 @@ window.DOUGA = DOUGA;
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop && !pop.hidden) { e.stopPropagation(); closePop(); } }, true);
     document.addEventListener('visibilitychange', function () { if (document.hidden && vid) { try { vid.pause(); } catch (e) { /* 何もしない */ } } });
+    var ptr = ''; pop.addEventListener('pointerdown', function (e) { ptr = e.pointerType; }, true);
     pop.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) { if (e.target.closest('video')) { var ov = q('.dg-ov', pop); if (ov && ov.classList.contains('on')) hideOv(); else showOv(); } return; }
+      var b = e.target.closest('button'); if (!b) { if (e.target.closest('video')) { var ov = q('.dg-ov', pop); if (ptr === 'mouse') { togglePlay(); showOv(); } else if (ov && ov.classList.contains('on')) hideOv(true); else showOv(); } return; }
       if (b.closest('.dg-ov')) showOv();
       if (b.hasAttribute('data-dg-pop-close')) closePop();
       else if (b.hasAttribute('data-dg-pp')) togglePlay();
@@ -345,11 +380,22 @@ window.DOUGA = DOUGA;
     });
     pop.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && e.target.closest('.dg-stage')) showOv(); });
     pop.addEventListener('focusin', function (e) { if (e.target.closest('.dg-ov')) showOv(); });
-    pop.addEventListener('input', function (e) { // バーを動かした所から見る
-      if (!vid || !e.target.classList.contains('dg-seek')) return;
-      seeking = true; vid.currentTime = Number(e.target.value); refreshTime(); showOv();
+    pop.addEventListener('focusout', function (e) { var ov = q('.dg-ov', pop); if (ov && ov.classList.contains('on') && e.target.closest && e.target.closest('.dg-ov')) showOv(); });
+    var pid = null;
+    pop.addEventListener('pointerdown', function (e) {
+      var tr = e.target.closest('.dg-track'); if (!tr || !vid || e.button > 0 || pid !== null) return;
+      e.preventDefault(); pid = e.pointerId; seeking = true; wasPlaying = !vid.paused;
+      try { tr.setPointerCapture(pid); } catch (err) { /* 何もしない */ }
+      seekAt(e.clientX);
     });
-    pop.addEventListener('change', function (e) { if (e.target.classList.contains('dg-seek')) { seeking = false; showOv(); } });
+    pop.addEventListener('pointermove', function (e) { if (seeking && e.pointerId === pid) seekAt(e.clientX); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.pointerId === pid) { pid = null; endSeek(); } }); });
+    pop.addEventListener('input', function (e) { if (vid && e.target.classList.contains('dg-seek')) seekTo(Number(e.target.value)); }); // キーボード・読み上げ
+    pop.addEventListener('keydown', function (e) { // 矢印は5秒ずつ
+      if (!vid || !e.target.classList.contains('dg-seek')) return;
+      var d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key]; if (!d) return;
+      e.preventDefault(); seekTo(vid.currentTime + d);
+    });
   }
   function togglePlay() {
     if (!vid) return;
@@ -359,9 +405,9 @@ window.DOUGA = DOUGA;
     if (!pop || !vid) return;
     var pp = q('[data-dg-pp]', pop), sl = q('[data-dg-slow]', pop), sn = q('[data-dg-snd]', pop);
     if (pp) { pp.innerHTML = vid.paused ? ICON.play : ICON.pause; pp.setAttribute('aria-label', vid.paused ? T('play') : T('pause')); }
-    if (sl) sl.textContent = rate === 1 ? T('slow') : T('normal');
-    if (sn) { sn.innerHTML = (vid.muted ? ICON.off : ICON.on) + '<span>' + escH(vid.muted ? T('sound') : T('mute')) + '</span>'; sn.classList.toggle('off', vid.muted); }
-    refreshTime();
+    if (sl) { sl.textContent = T('slow'); sl.setAttribute('aria-pressed', rate === 1 ? 'false' : 'true'); sl.classList.toggle('lit', rate !== 1); }
+    if (sn) { sn.innerHTML = (vid.muted ? ICON.off : ICON.on) + '<span>' + escH(vid.muted ? T('sound') : T('mute')) + '</span>'; sn.classList.toggle('lit', vid.muted); }
+    refreshTime(vid.paused);
     if (vid.paused) showOv();
   }
   function showError() {
@@ -381,7 +427,7 @@ window.DOUGA = DOUGA;
       '<h2 id="dougaTitle" tabindex="-1">' + escH(titleOf(v)) + '　' + escH(secText(v.sec)) + '</h2>' +
       '<div class="dg-stage"><video playsinline muted preload="metadata"' + (v.poster ? ' poster="' + escH(DOUGA.base + v.poster) + '"' : '') + '></video>' +
         '<div class="dg-ov on"><div class="dg-mid"><button type="button" class="dg-pp" data-dg-pp></button></div>' +
-          '<div class="dg-bar"><input type="range" class="dg-seek" min="0" step="0.1" value="0" aria-label="' + escH(T('seek')) + '">' +
+          '<div class="dg-bar"><div class="dg-track"><input type="range" class="dg-seek" min="0" step="0.1" value="0" aria-label="' + escH(T('seek')) + '"></div>' +
           '<div class="dg-brow"><span class="dg-time"></span><button type="button" class="dg-tool" data-dg-slow></button>' +
           (v.audio ? '<button type="button" class="dg-tool" data-dg-snd></button>' : '') + '</div></div></div>' +
         '<div class="dg-end" hidden><button type="button" class="btn block" data-dg-again>' + escH(T('again')) + '</button>' +
@@ -395,18 +441,15 @@ window.DOUGA = DOUGA;
     vid = q('video', pop);
     vid.muted = !(v.audio && st.sound); // 音なしで始める（訪問先でいきなり音が出ないように）。前に「声を出す」を押した人は、音ありで始める
     var first = true; // はじめの1回だけ、「声を出す」に気づけるように長めに出す
-    vid.addEventListener('play', function () { var en = q('.dg-end', pop); if (en) en.hidden = true; refreshCtl(); showOv(first && vid && vid.muted ? 7000 : 4000); first = false; }); // 見終わったあとの幕を残さない
+    vid.addEventListener('play', function () { endShown(false); refreshCtl(); showOv(first && vid && vid.muted ? 7000 : 4000); first = false; }); // 見終わったあとの幕を残さない
     vid.addEventListener('pause', refreshCtl); vid.addEventListener('volumechange', refreshCtl);
     vid.addEventListener('timeupdate', refreshTime); vid.addEventListener('loadedmetadata', refreshTime);
     vid.addEventListener('error', showError);
-    vid.addEventListener('ended', function () {
-      st.seen[v.id] = today(); save();
-      var en = q('.dg-end', pop); if (en) en.hidden = false;
-      if (q('#homeDouga') && typeof dougaHomeCard === 'function') dougaHomeCard();
-    });
+    vid.addEventListener('ended', function () { if (!seeking) finish(); }); // なぞっている間は、指を離すまで終わりにしない
     vid.src = DOUGA.base + v.file[lang()];
-    var p = vid.play();
+    var mine = vid, p = vid.play();
     if (p && p.catch) p.catch(function (err) {
+      if (vid !== mine) return; // もう閉じた・次の動画に移った
       if (err && err.name === 'NotAllowedError') { vid.muted = true; var p2 = vid.play(); if (p2 && p2.catch) p2.catch(function () { /* 何もしない */ }); return; }
       if (err && err.name === 'AbortError') return;
       showError();

@@ -197,7 +197,7 @@ for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { wi
   await ctx.close();
 }
 //  DG-25 再生・声・速さ・進み具合のバーは、ふつうの動画のように動画の上に重ねる（2026-12-31 R A さん）
-for (const vp of [{ width: 390, height: 664 }, { width: 320, height: 568 }, { width: 667, height: 331 }]) {
+await Promise.all([{ width: 390, height: 664 }, { width: 320, height: 568 }, { width: 667, height: 331 }].map(async vp => {
   const ctx = await b.newContext({ viewport: vp, hasTouch: true, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
   const pg = await ctx.newPage(), n = `${vp.width}x${vp.height}`;
   pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
@@ -212,9 +212,9 @@ for (const vp of [{ width: 390, height: 664 }, { width: 320, height: 568 }, { wi
   await pg.evaluate(() => dougaPlay('record-simple'));
   const on = () => pg.evaluate(() => document.querySelector('#dougaPop .dg-ov').classList.contains('on'));
   const cur = () => pg.evaluate(() => document.querySelector('#dougaPop video').currentTime);
-  if (!await pg.waitForFunction(() => document.querySelector('#dougaPop video').currentTime > .3, null, { timeout: 8000 }).then(() => true, () => false)) { ok(false, `DG-25 ${n} 動画が再生できない（H.264 のブラウザが要る）`); await ctx.close(); continue; }
-  const g = await pg.evaluate(() => { const st = document.querySelector('#dougaPop .dg-stage').getBoundingClientRect(), R = [...document.querySelectorAll('#dougaPop .dg-ov button,#dougaPop .dg-seek')].map(e => e.getBoundingClientRect()); const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; return { n: R.length, inside: R.every(r => r.left >= st.left && r.right <= st.right && r.top >= st.top && r.bottom <= st.bottom), over: R.some((a, i) => R.some((b, j) => i < j && hit(a, b))), close: document.querySelector('#dougaPop [data-dg-pop-close]').getBoundingClientRect().bottom <= innerHeight, others: document.querySelectorAll('#dougaPop>.dg-ctl,#dougaPop>.dg-snd').length }; });
-  ok(g.n === 4 && g.inside && !g.over && g.close && !g.others, `DG-25a ${n} 4つの操作が動画の中に収まり、重ならない`, g);
+  if (!await pg.waitForFunction(() => document.querySelector('#dougaPop video').currentTime > .3, null, { timeout: 8000 }).then(() => true, () => false)) { ok(false, `DG-25 ${n} 動画が再生できない（H.264 のブラウザが要る）`); await ctx.close(); return; }
+  const g = await pg.evaluate(() => { const st = document.querySelector('#dougaPop .dg-stage').getBoundingClientRect(), R = [...document.querySelectorAll('#dougaPop .dg-ov button,#dougaPop .dg-track,#dougaPop .dg-time')].map(e => e.getBoundingClientRect()); const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; return { n: R.length, inside: R.every(r => r.left >= st.left && r.right <= st.right && r.top >= st.top && r.bottom <= st.bottom), over: R.some((a, i) => R.some((b, j) => i < j && hit(a, b))), close: document.querySelector('#dougaPop [data-dg-pop-close]').getBoundingClientRect().bottom <= innerHeight, others: document.querySelectorAll('#dougaPop>.dg-ctl,#dougaPop>.dg-snd').length }; });
+  ok(g.n === 5 && g.inside && !g.over && g.close && !g.others, `DG-25a ${n} 操作と時間が動画の中に収まり、重ならない`, g);
   await pg.tap('#dougaPop [data-dg-pp]'); await pg.waitForTimeout(4600);
   ok(await on() && await pg.evaluate(() => document.querySelector('#dougaPop video').paused && document.querySelector('[data-dg-pp]').getAttribute('aria-label') === '再生'), `DG-25b ${n} 止めると、操作は出たまま`);
   const sk = await pg.locator('#dougaPop .dg-seek').boundingBox();
@@ -226,8 +226,21 @@ for (const vp of [{ width: 390, height: 664 }, { width: 320, height: 568 }, { wi
   const v = await pg.locator('#dougaPop video').boundingBox();
   await pg.touchscreen.tap(v.x + v.width / 2, v.y + v.height / 2); await pg.waitForTimeout(100);
   ok(await on() && !await pg.evaluate(() => document.querySelector('#dougaPop video').paused), `DG-25f ${n} 動画を押すと出るだけ（止まらない）`);
+  // DG-26 なぞる：元の場所で離す・途中で中断・終わりまで行って戻す（独立監査 H-1・M-2）
+  const X = f => sk.x + 12 + (sk.width - 24) * f, Y = sk.y + sk.height / 2, st = () => pg.evaluate(() => ({ t: document.querySelector('#dougaPop video').currentTime, txt: document.querySelector('#dougaPop .dg-time').textContent, p: document.querySelector('#dougaPop video').paused, end: !document.querySelector('#dougaPop .dg-end').hidden }));
+  await pg.mouse.move(X(.4), Y); await pg.mouse.down(); await pg.mouse.move(X(1), Y, { steps: 4 }); await pg.waitForTimeout(500);
+  const e1 = await st(); await pg.mouse.move(X(.4), Y, { steps: 4 }); await pg.waitForTimeout(300); await pg.mouse.up(); await pg.waitForTimeout(1500);
+  const e2 = await st(); ok(!e1.end && !e2.end && !e2.p && e2.t > 20.5 && e2.t < 24 && e2.txt.startsWith('0:2'), `DG-26a ${n} 終わりまでなぞって戻しても、続きが見られる`, { e1, e2 });
+  await pg.mouse.move(X(.5), Y); await pg.mouse.down();
+  await pg.evaluate(() => { const t = document.querySelector('#dougaPop .dg-track'); for (let i = 0; i < 20; i++) t.dispatchEvent(new PointerEvent('pointercancel', { pointerId: i, bubbles: true })); });
+  await pg.waitForTimeout(1500); const e3 = await st(); await pg.mouse.up(); ok(!e3.p && e3.txt.startsWith('0:' + Math.floor(e3.t)), `DG-26b ${n} 途中で中断されても、時間が止まらない`, e3);
+  await pg.mouse.move(X(1), Y); await pg.mouse.down(); await pg.waitForTimeout(300); await pg.mouse.up(); await pg.waitForTimeout(500);
+  ok((await st()).end && await pg.evaluate(() => document.querySelector('#dougaPop .dg-ov').inert), `DG-26c ${n} 終わりで離すと「もう一度／次」が出る`, await st());
+  await pg.click('#dougaPop [data-dg-again]'); await pg.waitForTimeout(800);
+  await pg.focus('#dougaPop .dg-seek'); const k0 = await cur(); await pg.keyboard.press('ArrowRight'); await pg.waitForTimeout(200); const k1 = await cur();
+  ok(k1 - k0 > 4.5 && k1 - k0 < 6.5, `DG-26d ${n} 矢印キーで5秒進む`, [k0, k1]);
   await ctx.close();
-}
+}));
 //  DG-11 「未送信」の札と更新ボタンが同時に出ても、上の帯がはみ出さない（監査 High）
 for (const q of ['', '?lang=es']) for (const w of [320, 360, 390]) for (const real of [true, false]) {
   const { ctx, pg } = await open(q, { width: w, height: 700 });

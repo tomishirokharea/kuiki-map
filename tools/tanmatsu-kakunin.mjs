@@ -74,6 +74,17 @@ for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
           const fit = !!c && c.y + c.height <= pg.viewportSize().height + 1 && c.y >= 0;
           if (!fit) bad.push('「閉じる」が画面の外: ' + id);
           if (id === ids[0]) await shot('4-saisei');
+          if (id === ids[0]) { // 動画の上のバー：指でまん中を押すと、そこへ動くか
+            const top = await pg.locator('#dougaPop video').boundingBox();
+            if (!await pg.evaluate(() => document.querySelector('#dougaPop .dg-ov').classList.contains('on'))) await pg.touchscreen.tap(top.x + top.width / 2, top.y + 20);
+            const tr = await pg.locator('#dougaPop .dg-track').boundingBox();
+            await pg.evaluate(() => { window.__sk = []; const o = HTMLMediaElement.prototype, d = Object.getOwnPropertyDescriptor(o, 'currentTime'); Object.defineProperty(document.querySelector('#dougaPop video'), 'currentTime', { configurable: true, get() { return d.get.call(this); }, set(v) { window.__sk.push(v); d.set.call(this, v); } }); });
+            await pg.touchscreen.tap(tr.x + tr.width / 2, tr.y + tr.height / 2); await pg.waitForTimeout(300);
+            const sk = await pg.evaluate(() => window.__sk);
+            if (!sk.length || Math.abs(sk[0] - 25.5) > 2) bad.push('バーを押しても動かない: ' + JSON.stringify(sk));
+            for (const e of await pg.locator('#dougaPop .dg-ov button, #dougaPop .dg-time').all()) { const r = await e.boundingBox(); if (!r || r.y + r.height > top.y + top.height + 1 || r.x + r.width > top.x + top.width + 1) bad.push('動画の上の操作がはみ出す'); }
+            await shot('5-bar');
+          }
           await pg.evaluate(() => document.querySelector('#dougaPop [data-dg-pop-close]')?.click());
         }
       }
