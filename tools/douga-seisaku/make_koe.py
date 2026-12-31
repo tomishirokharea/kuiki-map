@@ -1,6 +1,7 @@
 import json,subprocess,os,shutil,sys,math,wave,array
 from PIL import Image,ImageDraw,ImageFont
-B=json.load(open('shots/box.json'))
+MODE=sys.argv[1] if len(sys.argv)>1 and sys.argv[1] in ('simple','detail') else 'simple'; DET=MODE=='detail'; SHOTS='shots-detail' if DET else 'shots' # 使い方：python3 make_koe.py simple|detail [record など]
+B=json.load(open(SHOTS+'/box.json'))
 OUT='out'; os.makedirs(OUT,exist_ok=True)
 FB=os.path.expanduser('~/.fonts/bizud1.ttf')
 F=lambda n:ImageFont.truetype(FB,n,index=0)
@@ -39,7 +40,7 @@ def card(a,b,c=None):
 def dur(t): return round(max(3.8,2.0+len(t)*0.14),1)
 
 B['ato']=[125,74,255,56]
-MET=[16,650,173,104]; AWAY=[201,650,173,104]
+MET=B['met']; AWAY=[B['aptres'][0]+B['aptres'][2]/2+6,B['aptres'][1],B['aptres'][2]/2-6,B['aptres'][3]]
 def S(text,shot,box=None,act=None,after=None,y=None,**kw): return dict(text=text,shot=shot,box=box,act=act,after=after,y=y,**kw)
 def A(shot,trans='fade',box=None,y=None): return dict(shot=shot,trans=trans,box=box,y=y)
 V={
@@ -77,8 +78,8 @@ V={
   S('指2本で広げると大きく、\nつまむと広い範囲が見えます','m1',act='pinch',after=A('m2'),y=130),
   S('丸の一つ一つが家です\n緑のチェックは、訪ねた家です','m2',y=330),
   S('印の意味が\n分からないときは\n右上の「ヘルプ」を押します','m2','hatena','tap',A('m3','fade',y=0),y=0),
-  S('「印の見かた」を押します','m3','marksrow','tap',A('m4','fade',y=230),y=130),
-  S('地図に出ている印の\n説明が表示されます','m4',y=230),
+  S('いちばん上の\n「区域のようす・印の見かた」\nを押します','m3','marksrow','tap',A('m4a','fade',y=0),y=100),
+  S('区域のようすと、\n地図に出ている印の\n説明が表示されます','m4a',None,'pan',A('m4','fade',box='legend',y=60),y=0),
   S('この丸いボタンを押すと、\n今いる場所が表示されます','m2','gps','tap',A('m5','fade',y=365),y=365)]),
  'follow':('再訪問を使う',[
   S('はじめに、\n右上の歯車を押します','home','gear','tap',A('f00','up',box='kmore'),y=0),
@@ -89,17 +90,30 @@ V={
   S('メモや次の約束を入れて\n「記録する」を押します\n（入れなくても大丈夫です）','f3','memosave','tap',A('f3b','down',box='ftab',y=438)),
   S('下の「再訪問」で、\nいつでも見られます','f3b','ftab','tap',A('f4','fade',y=200),y=438)]),
 }
-ids={'record':'record-simple','fix':'fix-simple','apt':'apt-simple','take':'take-simple','map':'map-simple','follow':'follow'}
+ids={k:k+'-'+MODE for k in V}
+
+def Td(key,i,text): V[key][1][i-1]['text']=text
+if DET: # くわしい表示：ボタンの名前や場所がちがう所
+    Td('record',3,'これで記録できました\n地図に印が付きます')
+    V['record'][1][2]=dict(V['record'][1][2],act=None,after=None,box='house3',y=150)
+    Td('apt',4,'記録した部屋には\n緑のチェックが付きます\n次の部屋の番号を押して続けます')
+    Td('follow',2,'「使う機能」を押します')
 
 FPS=30; K=W/390; SH=H-TOP; CH=SH/K
 FULL={}
 def full(n):
-    if n not in FULL: FULL[n]=Image.open(f'shots/{n}.png').convert('RGB').resize((W,round(844*K)),Image.LANCZOS)
+    if n not in FULL: FULL[n]=Image.open(f'{SHOTS}/{n}.png').convert('RGB').resize((W,round(844*K)),Image.LANCZOS)
     return FULL[n]
 def bx(b): return B[b] if isinstance(b,str) else b
 def autoy(box,y):
     if y is None: y=bx(box)[1]+bx(box)[3]/2-CH*0.62 if box else 0
     return max(0,min(y,844-CH))
+if DET: # 見せる高さは、押す所が入るように決め、前の場面の終わりと次の場面の始まりをそろえる
+    for key,(t,sc) in V.items():
+        for x in sc:
+            if x['box']: x['y']=autoy(x['box'],None)
+        for a,b in zip(sc,sc[1:]):
+            if a['after'] and a['after']['shot']==b['shot'] and a['act']!='pan': a['after']['y']=autoy(b['box'],b['y'])
 def view(im,y):
     t=round(y*K); return im.crop((0,t,W,t+SH))
 def head(title,i,n,text):
@@ -180,7 +194,8 @@ def transition(a,y0,b,y1,kind,p):
 def secs(n): return range(round(n*FPS))
 KOE='koe'
 def koe(key,i):
-    with wave.open(f'{KOE}/{key}-{i}.wav') as w: assert (w.getframerate(),w.getnchannels(),w.getsampwidth())==(24000,1,2); return array.array('h',w.readframes(w.getnframes()))
+    f=f'{KOE}/{key}-{i}-detail.wav' if DET and os.path.exists(f'{KOE}/{key}-{i}-detail.wav') else f'{KOE}/{key}-{i}.wav'
+    with wave.open(f) as w: assert (w.getframerate(),w.getnchannels(),w.getsampwidth())==(24000,1,2); return array.array('h',w.readframes(w.getnframes()))
 AT=0.3  # 場面が始まってから声が出るまで（秒）
 def render(sc,title,i,n,voice):  # voice＝声の長さ（秒）。声が終わるころに指が押す
     hd=head(title,i,n,sc['text']); box=sc['box']; act=sc['act']; af=sc['after']; shot=sc['shot']
@@ -262,7 +277,7 @@ def render(sc,title,i,n,voice):  # voice＝声の長さ（秒）。声が終わ�
         yield im
 
 for key,(title,scenes) in V.items():
-    if len(sys.argv)>1 and key not in sys.argv[1:]: continue
+    if [x for x in sys.argv[1:] if x!=MODE] and key not in sys.argv[1:]: continue
     name=ids[key]; t1=title.replace('\n','')
     out=f'{OUT}/{name}-ja.mp4'; tmp=f'{OUT}/{name}-tmp.mp4'; V_=[koe(key,i) for i in range(len(scenes)+2)]; cues=[(0.35,0)]
     p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-c:v','libx264','-profile:v','main','-pix_fmt','yuv420p','-crf','25','-movflags','+faststart',tmp],stdin=subprocess.PIPE)

@@ -1,13 +1,13 @@
 const {chromium}=require('playwright'); const fs=require('fs');
-const DIR='shots'; const B={};
+const DET=process.env.MODE==='detail', DIR=DET?'shots-detail':'shots', URL_=process.env.APP||'http://localhost:8765/'; fs.mkdirSync(DIR,{recursive:true}); const B={};
 async function open(geo){
   const b=await chromium.launch({args:['--lang=ja-JP'],env:{...process.env,LANG:'ja_JP.UTF-8',LANGUAGE:'ja'},proxy:process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY,bypass:'localhost'}:undefined});
   const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,locale:'ja-JP',timezoneId:'Asia/Tokyo',serviceWorkers:'block',...(geo?{permissions:['geolocation'],geolocation:geo}:{})});
   const p=await c.newPage(); await p.addInitScript(()=>{const R=Date,off=new R('2027-01-09T10:00:00+09:00').getTime()-R.now();class D extends R{constructor(...a){super(...(a.length?a:[R.now()+off]))}static now(){return R.now()+off}}window.Date=D});
   p.on('pageerror',e=>console.log('ERR',e.message));
   await p.route(u=>!['localhost','cyberjapandata.gsi.go.jp','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname),r=>r.abort());
-  await p.route('**/douga.js',async r=>{const t=fs.readFileSync('../../douga.js','utf8').replace("if (!ready() || isPractice() || !list().length) return '';","if (!ready() || !list().length) return '';");r.fulfill({contentType:'application/javascript',body:t})}); // 本番と同じく動画の行を出して撮る
-  await p.goto('http://localhost:8765/?renshu=1&m=simple'); await p.waitForTimeout(2500);
+  await p.route('**/douga.js',async r=>{const t=fs.readFileSync(process.env.DOUGA||'../../douga.js','utf8').replace('return ready() && !isPractice() && list().length > 0;','return ready() && list().length > 0;');r.fulfill({contentType:'application/javascript',body:t})}); // 本番と同じく動画の行を出して撮る
+  await p.goto(URL_+'?renshu=1&m='+(DET?'detail':'simple')); await p.waitForTimeout(2500);
   await p.addStyleTag({content:'#renshuBar,#modePill,#renshuMapNote,#homeDouga{display:none!important}.qbtn[hidden]{display:flex!important}'});
   await p.evaluate(()=>{const d=Store.data; const u1=d.users.find(u=>u.id==='u1'); u1.name='見本 はな子'; delete u1.leader; delete u1.overseer; UI.fFollow='off'; uiSave();
     d.territories.forEach(t=>t.name=t.name.replace('試作','見本の'));
@@ -35,7 +35,7 @@ const parts={
   await p.evaluate(()=>openTerr('t1')); await p.waitForTimeout(12000); await shot(p,'map');
   let xy=await zoomTo(p,'h1_8'); await p.waitForTimeout(9000); await shot(p,'r1'); hb('house',xy);
   await p.touchscreen.tap(...xy); await shot(p,'r2',1500); await box('met',vis(p,'#sheet button',/会えた/)); await box('both',vis(p,'#sheet button',/会えた/).locator('..'));
-  await vis(p,'#sheet button',/会えた/).click(); await shot(p,'r3',1200); await box('undo',vis(p,'#toast button',/取り消す/)); hb('house3',xy);
+  await vis(p,'#sheet button',/会えた/).click(); await shot(p,'r3',DET?2200:1200); await box('undo',vis(p,'#toast button',/取り消す/)); hb('house3',xy);
   await p.waitForTimeout(14000); await shot(p,'r4');
   await p.touchscreen.tap(...xy); await shot(p,'r5',1500); await box('naosu',vis(p,'#sheet button',/^直す$/));
   await vis(p,'#sheet button',/^直す$/).click(); await shot(p,'r6',1500); await box('henkou',vis(p,'#sheet button',/に変える/)); await vis(p,'#sheet button',/に変える/).click(); await shot(p,'r7',900); await p.evaluate(()=>closeSheet()); await p.waitForTimeout(10000);
@@ -60,18 +60,18 @@ const parts={
   await zoomTo(p,'h1_8',15); await p.waitForTimeout(10000); await shot(p,'m1');
   await zoomTo(p,'h1_8',18); await p.waitForTimeout(10000); await shot(p,'m2');
   await box('hatena',p.locator('#legendBtn')); await box('gps',p.locator('#btnLocate'));
-  await p.locator('#legendBtn').click(); await shot(p,'m3',1500); await box('legend',p.locator('#legend')); await box('marksrow',p.locator('#legendMarks>summary')); await p.locator('#legendMarks>summary').click(); await shot(p,'m4',1200);
+  await p.locator('#legendBtn').click(); await shot(p,'m3',1500); await box('marksrow',p.locator('#sheet [data-dg-marks]')); await p.locator('#sheet [data-dg-marks]').click(); await shot(p,'m4a',900); await box('legend',p.locator('#legend')); await p.evaluate(()=>{const g=document.querySelector('#legend'),n=document.querySelector('#legendNow');g.scrollTop=n.offsetTop-60}); await shot(p,'m4',1200);
   await b.close(); const g=await open({latitude:26.17,longitude:127.68,accuracy:8});
   await g.p.evaluate(()=>openTerr('t1')); await g.p.waitForTimeout(3000); const h=await g.p.evaluate(()=>{const h=D().houses.find(h=>h.id==='h1_8');return {latitude:h.lat-0.00012,longitude:h.lng+0.00008,accuracy:8}});
   await g.p.context().setGeolocation(h); await zoomTo(g.p,'h1_8',18); await g.p.waitForTimeout(8000); await g.p.locator('#btnLocate').click(); await shot(g.p,'m5',3500); await g.b.close()},
- async follow(){{const {b,p}=await open(); await box('gear',p.locator('#btnUi')); await p.evaluate(()=>openUiSheet()); await p.waitForTimeout(1200); await vis(p,'#sheet summary',/機能をふやす/).evaluate(e=>e.scrollIntoView({block:'center'})); await shot(p,'f00',900); await box('kmore',vis(p,'#sheet summary',/機能をふやす/)); await vis(p,'#sheet summary',/機能をふやす/).click(); await p.waitForTimeout(600);
+ async follow(){{const {b,p}=await open(); await box('gear',p.locator('#btnUi')); await p.evaluate(()=>openUiSheet()); await p.waitForTimeout(1200); await vis(p,'#sheet summary,#sheet button',(DET?/使う機能/:/機能をふやす/)).evaluate(e=>e.scrollIntoView({block:'center'})); await shot(p,'f00',900); await box('kmore',vis(p,'#sheet summary,#sheet button',(DET?/使う機能/:/機能をふやす/))); await vis(p,'#sheet summary,#sheet button',(DET?/使う機能/:/機能をふやす/)).click(); await p.waitForTimeout(600);
   await p.locator('#sheet .featrow:visible').filter({hasText:'再訪問'}).first().evaluate(e=>e.scrollIntoView({block:'center'})); await shot(p,'f0a',1200); await b.close()}
   const {b,p}=await open(); await p.evaluate(()=>{UI.fFollow='on';uiSave();updateTabs();renderAll()});
   await p.evaluate(()=>openTerr('t1')); await p.waitForTimeout(2500); const xy=await zoomTo(p,'h1_18'); await p.waitForTimeout(6000);
   await p.touchscreen.tap(...xy); await p.waitForTimeout(1500); await shot(p,'f1'); await box('fmet',vis(p,'#sheet button',/会えた/)); await longPress(p); await shot(p,'f2'); await box('saihou',vis(p,'#sheet button',/再訪問する/));
   await vis(p,'#sheet button',/再訪問する/).click(); await shot(p,'f3',1500); await box('memosave',vis(p,'#sheet button',/^記録する$/)); await vis(p,'#sheet button',/^記録する$/).click(); await shot(p,'f3b',1500);
   await p.evaluate(()=>{closeSheet();showView('follow')}); await shot(p,'f4',2000); await box('ftab',vis(p,'#tabs button',/再訪問/))
-  await p.evaluate(()=>openUiSheet()); await p.waitForTimeout(1200); await vis(p,'#sheet summary',/機能をふやす/).click(); await p.waitForTimeout(600);
+  await p.evaluate(()=>openUiSheet()); await p.waitForTimeout(1200); await vis(p,'#sheet summary,#sheet button',(DET?/使う機能/:/機能をふやす/)).click(); await p.waitForTimeout(600);
   const row=p.locator('#sheet .featrow:visible').filter({hasText:'再訪問'}).first(); await row.evaluate(e=>e.scrollIntoView({block:'center'})); await shot(p,'f0',1200); await box('feat',row); await box('use',row.getByRole('button',{name:'使う',exact:true}));  await b.close()},
 };
 (async()=>{const want=process.argv.slice(2); try{Object.assign(B,JSON.parse(fs.readFileSync(DIR+'/box.json')))}catch{}

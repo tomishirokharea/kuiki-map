@@ -1,12 +1,12 @@
 // 使い方：サイトを http://localhost:8765 で開いた状態で  node tools/annai-kakusu-test.mjs [ポート]
 // 2026.13.212（2026-12-18 R A さんの声）：留守宅カード・おすすめの家を地図で見るとき、下の案内（#cardBar）をはじめは出さない。
 //   文字を大きくした画面では、案内で地図がほとんど隠れてしまうため。
-//  AK-1  留守宅カードを開くと、下の案内は出ない。右下の「?」は色が付く（案内がある印）
-//  AK-2  「?」を押すと案内が出る（印の見かたは開かない）。案内を押すと隠れる
+//  AK-1  留守宅カードを開くと、下の案内は出ない。上の「ヘルプ」は色が付く（案内がある印）
+//  AK-2  「ヘルプ」を押すと、ほかのタブと同じ一覧が1回で開き、下の案内も出る（2026.13.258）。案内を押すと隠れる
 //  AK-3  案内を出したあと、ほかの留守宅カードを開き直すと、また隠れている
-//  AK-4  おすすめの家の地図も同じ（はじめは出ない・「?」で出る・開き直すと隠れる）
+//  AK-4  おすすめの家の地図も同じ（はじめは出ない・「ヘルプ」で出る・開き直すと隠れる）
 //  AK-5  文字を大きくした画面（いちばん大きい文字）でも、地図の下が案内で隠れない
-//  AK-6  ふつうの区域の地図では、「?」は今までどおり印の見かたを開く
+//  AK-6  ふつうの区域の地図では、「ヘルプ」の一覧のいちばん上の行から、印の見かたが開く
 //  AK-7  スマホ・PC の幅で、画面のエラーがない
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
@@ -48,36 +48,39 @@ async function run(vp, tag, touch, big) {
 
   const state = () => pg.evaluate(() => { const bar = document.getElementById('cardBar'), lb = document.getElementById('legendBtn'), lg = document.getElementById('legend');
     const r = bar.getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect();
-    return { barShown: !bar.hidden && r.height > 0, barH: Math.round(r.height), mapH: Math.round(m.height), hasbar: lb.classList.contains('hasbar'), legend: !lg.hidden, txt: bar.hidden ? '' : bar.textContent.replace(/\s+/g, ' ') }; });
+    return { barShown: !bar.hidden && r.height > 0, barH: Math.round(r.height), mapH: Math.round(m.height), hasbar: lb.classList.contains('hasbar'), legend: !lg.hidden, list: !document.getElementById('sheet').hidden && !!document.querySelector('#sheet [data-dg-marks]') && document.querySelectorAll('#sheet [data-dg-play]').length === 6, txt: bar.hidden ? '' : bar.textContent.replace(/\s+/g, ' ') }; });
 
+  const tojiru = async () => { await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(400); };
   // AK-6a 留守宅カードを開く前：ふつうの区域・再訪問の地図で、1回目の「?」で印の見かたが開く（2026.13.212 監査）
   for (const how of ['terr', 'follow']) {
     await pg.evaluate(([how, tid]) => { showView('map'); if (how === 'terr') selectTerr(tid); else openFollowMap(); }, [how, zs.tids[0]]);
     await pg.waitForTimeout(250);
     await pg.evaluate(() => { if (!document.getElementById('legend').hidden) toggleLegend(false); });
     await pg.click('#legendBtn'); await pg.waitForTimeout(200);
+    const l0 = await state(); await pg.click('#sheet [data-dg-marks]'); await pg.waitForTimeout(400);
     const s0 = await state();
-    ok(s0.legend && !s0.barShown, `${tag}：AK-6a ${how === 'terr' ? '区域の地図' : '再訪問の地図'}では、1回目の「?」で印の見かたが開く`, s0);
+    ok(l0.list && !l0.legend && s0.legend && !s0.barShown, `${tag}：AK-6a ${how === 'terr' ? '区域の地図' : '再訪問の地図'}では、「ヘルプ」の一覧の行から印の見かたが開く`, [l0, s0]);
     await pg.evaluate(() => { if (!document.getElementById('legend').hidden) toggleLegend(false); });
   }
   // AK-1
   await pg.evaluate(() => { showView('map'); openAwayCard('akc0'); });
   await pg.waitForTimeout(300);
   let s = await state();
-  ok(!s.barShown && s.hasbar && !s.legend, `${tag}：AK-1 留守宅カードを開くと、下の案内は出ない・「?」に色が付く`, s);
+  ok(!s.barShown && s.hasbar && !s.legend, `${tag}：AK-1 留守宅カードを開くと、下の案内は出ない・「ヘルプ」に色が付く`, s);
   if (big) await pg.screenshot({ path: `${OUT}/ak_away_hidden_${vp.width}.png` });
   // AK-2
   await pg.click('#legendBtn');
   await pg.waitForTimeout(200);
   s = await state();
-  ok(s.barShown && /留守宅カード/.test(s.txt) && !s.legend && !s.hasbar, `${tag}：AK-2 「?」を押すと案内が出る（印の見かたは開かない）`, s);
+  ok(s.barShown && /留守宅カード/.test(s.txt) && s.list && !s.legend && !s.hasbar, `${tag}：AK-2 「ヘルプ」を1回押すと、一覧が開き、下の案内も出る`, s);
+  await tojiru();
   if (big) { await pg.screenshot({ path: `${OUT}/ak_away_shown_${vp.width}.png` }); ok(true, `${tag}：AK-5 参考：案内を出したときの高さ ${s.barH}px／地図 ${s.mapH}px`); }
   await pg.click('#cardBar p', { position: { x: 5, y: 5 } });
   await pg.waitForTimeout(200);
   s = await state();
   ok(!s.barShown && s.hasbar, `${tag}：AK-2 案内を押すと、また隠れる`, s);
   // AK-3
-  await pg.click('#legendBtn'); await pg.waitForTimeout(150);
+  await pg.click('#legendBtn'); await pg.waitForTimeout(150); await tojiru();
   await pg.evaluate(() => { openAwayCard('akc1'); }); await pg.waitForTimeout(300);
   s = await state();
   ok(!s.barShown && s.hasbar, `${tag}：AK-3 案内を出したあと、ほかのカードを開くと、また隠れている`, s);
@@ -88,7 +91,8 @@ async function run(vp, tag, touch, big) {
   ok(!s.barShown && s.hasbar, `${tag}：AK-4 おすすめの家の地図も、はじめは案内を出さない`, s);
   await pg.click('#legendBtn'); await pg.waitForTimeout(200);
   s = await state();
-  ok(s.barShown && /おすすめの家/.test(s.txt) && !s.legend, `${tag}：AK-4 「?」でおすすめの案内が出る`, s);
+  ok(s.barShown && /おすすめの家/.test(s.txt) && s.list && !s.legend, `${tag}：AK-4 「ヘルプ」で一覧が開き、おすすめの案内も出る`, s);
+  await tojiru();
   if (big) await pg.screenshot({ path: `${OUT}/ak_kf_shown_${vp.width}.png` });
   await pg.evaluate(tids => { const hs = housesOf(tids[1]).filter(h => h.type !== 'apt').slice(0, 2); KGReco.openKF({ keys: hs.map(h => K(h.id, '')) }); }, zs.tids);
   await pg.waitForTimeout(300);
@@ -98,9 +102,9 @@ async function run(vp, tag, touch, big) {
   await pg.evaluate(() => { const k = document.getElementById('kfClose'); if (k) k.click(); }); // おすすめの案内の「表示を戻す」
   await pg.waitForTimeout(300);
   await pg.evaluate(() => { if (!document.getElementById('legend').hidden) toggleLegend(false); });
-  await pg.click('#legendBtn'); await pg.waitForTimeout(200);
+  await pg.click('#legendBtn'); await pg.waitForTimeout(200); await pg.click('#sheet [data-dg-marks]'); await pg.waitForTimeout(400);
   s = await state();
-  ok(s.legend && !s.barShown && !s.hasbar, `${tag}：AK-6 ふつうの区域の地図では「?」で印の見かたが開く`, s);
+  ok(s.legend && !s.barShown && !s.hasbar, `${tag}：AK-6 ふつうの区域の地図では「ヘルプ」の行から印の見かたが開く`, s);
   ok(!errs.length, `${tag}：AK-7 画面のエラーがない`, errs);
   await ctx.close();
 }

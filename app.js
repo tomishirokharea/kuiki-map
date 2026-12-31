@@ -13134,7 +13134,7 @@ function openUiSheet() {
     // 現在地を追いかける（スマホだけ・2026.13.214）。かんたん・くわしくのどちらの設定にも出す
     const S_FOLLOW = isMobile() ? `<h3 class="sub">現在地</h3>
       <div class="featrow"><p><b>現在地を追いかける</b><small>「地図を開いたら」にすると、下の「地図」を押して開いたときから、歩くのに合わせて地図が動き、向いている方も出ます。現在地のボタンを1回押すと止まり、もう1回押すと、また追いかけます。区域カードなどから場所を見に行ったときは、その場所を出したままにします。電池を少し多く使います</small></p>${seg('follow', [['off', 'ボタンを押したときだけ'], ['on', '地図を開いたら']], UI.follow || 'off')}</div>` : '';
-    const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（使い方の動画のお知らせなど）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
+    const S_GUIDE_SIMPLE = `<p class="q">はじめの案内（「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}`;
     const tail = `<button class="btn block" id="uiReset">見え方を最初にもどす</button><button class="btn primary block" data-close>閉じる</button>` +
       // この端末で動いているアプリの版（更新が届いたかを、だれでも確かめられるように。2026-10-29）
       `<button type="button" class="appverbtn" data-page="ver"><span class="appver">区域マップ 版 ${esc(APP_VERSION)}</span><span class="vh"> 変更の一覧を見る</span><span aria-hidden="true"> ›</span></button>`; // hint は「説明を出さない」で消えるので使わない。押すと変更の一覧（2026.13.174）。読み上げでも版の番号が伝わるように、aria-label は使わない。.appver の中は版の文字だけ（auto の ban.e2e.js が見ている）
@@ -13198,7 +13198,7 @@ function openUiSheet() {
         <p class="q">起動のあいさつ（「さぁ、奉仕に行こう！」）</p>${seg('splash', [['on', '出す'], ['off', '出さない']])}
         ${UI.splash !== 'off' ? `<div class="zoomrow"><input type="range" id="uiSplash" min="1" max="5" step="0.5" value="${UI.splashSec || 1.8}" aria-label="あいさつを出す時間（秒）"><output id="uiSplashOut">${UI.splashSec || 1.8}秒</output></div>
           <div class="row"><button type="button" class="btn small" id="uiSplashTry">ためしに見る</button></div>` : ''}
-        <p class="q">はじめの案内（使い方の動画のお知らせ・「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
+        <p class="q">はじめの案内（「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
         ${uiSlot('start')}${diagSetHtml()}`;
       } else if (page === 'lang') {
         body = window.KI ? KI.picker(false, { noHead: true }) : '';
@@ -19097,7 +19097,7 @@ function openTerr(id, opt) {
   showView('map');
   selectTerr(id, { fit: true });
   if (opt && opt.quiet) return; // 呼んだ側が自分の知らせを出すとき（「司会だけする」の地図で見る）は、「右下の？」の案内を重ねない
-  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「ヘルプ」を押すと、印の見かたと「返す」ボタンが出ます' : '上の「ヘルプ」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
+  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「ヘルプ」から、使い方の動画・印の見かた・「返す」ボタンが見られます' : '上の「ヘルプ」から、使い方の動画・この区域の進み具合・「返す」ボタンが見られます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
 }
 
 /* ---------- ボタンの動き ---------- */
@@ -19295,9 +19295,9 @@ function bindStatic() {
     followResume = false;
   });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
-  // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
+  // 「ヘルプ」：どのタブ・どの地図でも、1回押すと同じ一覧が開く
   $('#legendBtn').onclick = e => {
-    if (currentView === 'map' && barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
+    if (currentView === 'map' && barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); } // 留守宅カードで隠した下の案内も、いっしょに出し直す（一覧はどの地図でも1回で開く・2026-12-31）
     openHelp();
     if (e.detail === 0 && !$('#legend').hidden) $('#legendClose').focus(); // キーボードで開いたときは、パネルへ
   };

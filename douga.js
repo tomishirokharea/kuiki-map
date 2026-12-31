@@ -1,7 +1,7 @@
 /* =========================================================
    使い方の動画（douga.js）
    ・動画を足すときは、douga フォルダに mp4 と表紙の jpg を入れ、下の list の ready を true にします。
-   ・mode：'simple'（簡単モードの人だけ）／'detail'（くわしいモードの人だけ）／'all'（両方）
+   ・mode：'simple'（かんたん表示）／'detail'（くわしい表示）／'all'（両方）。どちらの人にも、同じ題名・同じ順で同じ本数が出るように、かならず組でそろえる（2026-12-31 R A さん）
    ・入口は、上の帯の「ヘルプ」だけ（設定・ホームには置かない・2026-12-30 R A さん）。
      画面を開いたときのお知らせの帯は、記録の直後の「取り消す」を上書きするので出さない。
    ・audio：音が入っている動画だけ true にします（動画の上のバーに「声を出す」が出ます。はじめは音なし）。
@@ -15,25 +15,25 @@ var DOUGA = {
   // 動画の入口は「ヘルプ」（丸に?）だけ。ホームの「はじめての方へ」の枠と「練習してみる」のボタンはなくした（2026-12-30 R A さん）。
   // 練習モードそのものは、リンク（index.html?renshu=1）で今までどおり開ける
   list: [
-    { id: 'record-simple', tab: 'map', mode: 'all',    sec: 51, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: true, audio: true },
-    { id: 'fix-simple', tab: 'cards',    mode: 'all',    sec: 76, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: true, audio: true },
-    { id: 'take-simple', tab: 'cards',   mode: 'all',    sec: 53, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-simple-ja.mp4' }, poster: 'take-simple.jpg', ready: true, audio: true },
-    { id: 'map-simple', tab: 'map',    mode: 'all',    sec: 50, t: { ja: '地図の見かた' }, file: { ja: 'map-simple-ja.mp4' }, poster: 'map-simple.jpg', ready: true, audio: true },
-    { id: 'apt-simple', tab: 'map',    mode: 'all',    sec: 35, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-simple-ja.mp4' }, poster: 'apt-simple.jpg', ready: true, audio: true },
-    { id: 'start-detail',  mode: 'detail', sec: 60,  t: { ja: 'くわしい表示のはじめかた' },  file: { ja: 'start-detail-ja.mp4' },  poster: 'start-detail.jpg',  ready: false },
-    { id: 'record-detail', mode: 'detail', sec: 60,   t: { ja: '家を記録する（年代・再訪問まで）' }, file: { ja: 'record-detail-ja.mp4' }, poster: 'record-detail.jpg', ready: false },
-    { id: 'add-detail',    mode: 'detail', sec: 45,    t: { ja: '家・アパートを足す・直す' },  file: { ja: 'add-detail-ja.mp4' },    poster: 'add-detail.jpg',    ready: false },
-    { id: 'away-detail',   mode: 'detail', sec: 45,    t: { ja: '留守宅カードを受け取る' },    file: { ja: 'away-detail-ja.mp4' },   poster: 'away-detail.jpg',   ready: false },
-    { id: 'together',      mode: 'all',    sec: 40,    t: { ja: '一緒に回る' },                file: { ja: 'together-ja.mp4' },      poster: 'together.jpg',      ready: false },
-    { id: 'follow', tab: 'follow',        mode: 'all',    sec: 54, t: { ja: '再訪問を使う' }, file: { ja: 'follow-ja.mp4' }, poster: 'follow.jpg',     ready: true, audio: true },
-    { id: 'reco',          mode: 'detail', sec: 45,  need: 'reco', t: { ja: 'おすすめタブの見かた' }, file: { ja: 'reco-ja.mp4' },  poster: 'reco.jpg',          ready: false }
+    { id: 'record-simple', mode: 'simple', sec: 51, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: true, audio: true },
+    { id: 'fix-simple', mode: 'simple', sec: 76, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: true, audio: true },
+    { id: 'take-simple', mode: 'simple', sec: 53, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-simple-ja.mp4' }, poster: 'take-simple.jpg', ready: true, audio: true },
+    { id: 'map-simple', mode: 'simple', sec: 54, t: { ja: '地図の見かた' }, file: { ja: 'map-simple-ja.mp4' }, poster: 'map-simple.jpg', ready: true, audio: true },
+    { id: 'apt-simple', mode: 'simple', sec: 35, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-simple-ja.mp4' }, poster: 'apt-simple.jpg', ready: true, audio: true },
+    { id: 'follow-simple', mode: 'simple', sec: 54, t: { ja: '再訪問を使う' }, file: { ja: 'follow-simple-ja.mp4' }, poster: 'follow-simple.jpg', ready: true, audio: true },
+    { id: 'record-detail', mode: 'detail', sec: 48, t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-detail-ja.mp4' }, poster: 'record-detail.jpg', ready: true, audio: true },
+    { id: 'fix-detail', mode: 'detail', sec: 76, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-detail-ja.mp4' }, poster: 'fix-detail.jpg', ready: true, audio: true },
+    { id: 'take-detail', mode: 'detail', sec: 53, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-detail-ja.mp4' }, poster: 'take-detail.jpg', ready: true, audio: true },
+    { id: 'map-detail', mode: 'detail', sec: 54, t: { ja: '地図の見かた' }, file: { ja: 'map-detail-ja.mp4' }, poster: 'map-detail.jpg', ready: true, audio: true },
+    { id: 'apt-detail', mode: 'detail', sec: 35, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-detail-ja.mp4' }, poster: 'apt-detail.jpg', ready: true, audio: true },
+    { id: 'follow-detail', mode: 'detail', sec: 54, t: { ja: '再訪問を使う' }, file: { ja: 'follow-detail-ja.mp4' }, poster: 'follow-detail.jpg', ready: true, audio: true }
   ],
   ui: {
     ja: { title: '使い方の動画', hello: 'はじめての方へ', watch: '使い方を見る', more: 'ほかの使い方も見る', practice: '練習してみる', practiceNote: '本番の記録には入りません',
       later: '上の「ヘルプ」から、いつでも見られます',
       pause: '止める', play: '再生', slow: 'ゆっくり', sound: '声を出す', mute: '声を消す', seek: '動画の位置', close: '閉じる',
       again: 'もう一度', next: '次', offline: '電波のある所で、もう一度押してください', seen: '見ました', sec: '秒', min: '分',
-      help: 'ヘルプ', listNote: '短い使い方の動画です（字幕・声つき）。電波のある所で見られます。', detNote: '動画の画面は「かんたん表示」のものです。', marks: '印の見かた', terrMarks: '区域のようす・印の見かた', marksSub: '地図の丸や色の意味', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）　声：VOICEVOX:WhiteCUL',
+      help: 'ヘルプ', listNote: '短い使い方の動画です（字幕・声つき）。電波のある所で見られます。', marks: '印の見かた', terrMarks: '区域のようす・印の見かた', marksSub: '地図の丸や色の意味', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）　声：VOICEVOX:WhiteCUL',
       tryTitle: 'やってみること', tryDone: '練習はおしまいです。本番に戻りましょう', exit: '練習をやめる',
       steps: ['区域カードを開く', '家の丸を押して「会えた」', '別の家で「留守」', 'アパートの部屋を記録', '区域を返す'],
       /* 開拓者の練習（?renshu=1&c=kaitaku）の「やってみること」 */
@@ -42,7 +42,7 @@ var DOUGA = {
       later: 'Puede verlos cuando quiera en «Ayuda», arriba',
       pause: 'Pausar', play: 'Reproducir', slow: 'Lento', sound: 'Con voz', mute: 'Sin voz', seek: 'Posición del video', close: 'Cerrar',
       again: 'Otra vez', next: 'Siguiente', offline: 'Vuelva a intentarlo donde haya señal', seen: 'Visto', sec: ' s', min: ' min',
-      help: 'Ayuda', detNote: 'Los videos muestran la vista sencilla.', marks: 'Significado de las marcas', terrMarks: 'Estado del territorio y marcas', marksSub: 'Círculos y colores del mapa', listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)  Voz: VOICEVOX:WhiteCUL',
+      help: 'Ayuda', marks: 'Significado de las marcas', terrMarks: 'Estado del territorio y marcas', marksSub: 'Círculos y colores del mapa', listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)  Voz: VOICEVOX:WhiteCUL',
       tryTitle: 'Qué probar', tryDone: 'La práctica terminó. Volvamos al uso real', exit: 'Salir de la práctica',
       steps: ['Abrir una tarjeta de territorio', 'Tocar el círculo de una casa y elegir «Encontré»', 'En otra casa, elegir «Ausente»', 'Registrar un apartamento', 'Devolver el territorio'],
       stepsK: ['Cambiar el tamaño de la letra (engranaje arriba a la derecha)', 'Activar «Revisitas» y la pestaña de sugerencias', 'Recibir un territorio personal', 'Registrar casas (Encontré / Ausente)', 'Agregar a revisitas a alguien que encontró', 'Agregar una casa o borrar una casa provisional (vista detallada)', 'Agregar o corregir habitaciones de un apartamento', 'Recibir una tarjeta de ausentes o ver las sugerencias', 'Devolver el territorio'] }
@@ -252,7 +252,7 @@ window.DOUGA = DOUGA;
     setSheet('<h2 id="sheetTitle">' + escH(T('help')) + '</h2><p class="muted">' + escH(T('listNote')) + '</p>' +
       '<div class="dg-list" data-notr>' + rows + '</div>' +
       '<button type="button" class="btn block" data-close>' + escH(T('close')) + '</button>' +
-      '<p class="dg-credit" data-notr>' + (simple() ? '' : escH(T('detNote')) + '<br>') + escH(T('credit')) + '</p>');
+      '<p class="dg-credit" data-notr>' + escH(T('credit')) + '</p>');
   }
 
   /* ---------- 再生の画面（#dougaPop） ---------- */

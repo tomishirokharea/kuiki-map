@@ -39,8 +39,8 @@ K={
  ('指二本で広げると、地図が大きくなります。つまむと、広い範囲が見えます。',"ユビ'/ニ'ホンデ/ヒロゲルト、チ'ズガ/オ'オ_キク/ナリマ'_ス、ツマムト、ヒロ'イ/ハ'ンイガ/ミエマ'_ス"),
  ('丸のひとつひとつが家です。緑のチェックは、訪ねた家です。',"マルノ/_ヒトツ_ヒト'ツガ/イエ'デ_ス、ミ'ドリノ/チェ'ックワ、タズ'ネタ/イエ'デ_ス"),
  ('印の意味が分からないときは、右上のヘルプを押します。',"シルシノイ'ミガ/ワカラ'ナイ/トキ'ワ、ミギウエノヘ'ルプオ/オシマ'_ス"),
- ('印の見かたを押します。',"シルシノミカ'タオ/オシマ'_ス"),
- ('地図に出ている印の説明が出ます。',"チ'ズニ/デ'テイル/シルシノセツメエガ/デマ'_ス"),
+ ('いちばん上の、区域のようす・印の見かたを押します。',"イチバンウエノ、ク'イキノ/ヨオスト、シルシノミカ'タオ/オシマ'_ス"),
+ ('区域のようすと、地図に出ている印の説明が出ます。',"ク'イキノ/ヨオスト、チ'ズニ/デ'テイル/シルシノセツメエガ/デマ'_ス"),
  ('右下の丸いボタンを押すと、今いる場所が分かります。',"ミギ_シタノ/マルイボタンオ/オ_スト、イ'マ/イルバショガワカリマ'_ス"),
  ('これで終わりです。',"コレデオワリデ'_ス")],
 'follow':[('再訪問を使う方法です。',"サイホ'オモンオ/ツカウホオホオデ'_ス"),
@@ -53,6 +53,12 @@ K={
  ('下の再訪問を押すと、いつでも見られます。',"_シタノサイホ'オモンオ/オ_スト、イ'ツデモ/ミラレマ'_ス"),
  ('これで終わりです。',"コレデオワリデ'_ス")],
 }
+# くわしい表示だけ言い方がちがう行（それ以外は同じ声を使う）
+KD={
+('record',3):('これで記録できました。地図に印が付きます。',"コレデキロクデキマ'_シタ、チ'ズニ/シルシガ_ツキマ'_ス"),
+('apt',4):('記録した部屋には、緑のチェックが付きます。次の部屋の番号を押して続けます。',"キロ_クシタヘヤ'ニワ、ミ'ドリノ/チェ'ックガ/_ツキマ'_ス、_ツギ'ノ/ヘヤ'ノ/バンゴ'オオ/オ_シテ/ツズケマ'_ス"),
+('follow',2):('使う機能のボタンを押します。',"ツカウキ'ノオノ/ボタンオ/オシマ'_ス"),
+}
 def kana(t):
     import re
     return ''.join(p if p in '/、' else (p if "'" in p else p+"'") for p in re.split('([/、])',t))
@@ -62,8 +68,8 @@ if __name__=='__main__':
     T='tts'; out='koe'; os.makedirs(out,exist_ok=True)
     s=Synthesizer(Onnxruntime.load_once(filename=glob.glob(T+'/voicevox_onnxruntime*/lib/libvoicevox_onnxruntime.so*')[0]),OpenJtalk(T+'/open_jtalk_dic_utf_8-1.11'))
     with VoiceModelFile.open(T+'/8.vvm') as m: s.load_voice_model(m)
-    for k,L in K.items():
-        for i,(t,y) in enumerate(L):
+    A=[(f'{k}-{i}',y) for k,L in K.items() for i,(t,y) in enumerate(L)]+[(f'{k}-{i}-detail',y) for (k,i),(t,y) in KD.items()]
+    for n,y in A:
             D=b''
             for a,y1 in enumerate(re.sub("(デ'?_ス|マ'_ス|マ'_シタ)、",r"\1。",y).split('。')):  # 文ごとに作ってつなぐ
                 q=s.create_audio_query_from_kana(kana(y1),23)
@@ -71,5 +77,5 @@ if __name__=='__main__':
                 for p in q.accent_phrases:
                     if p.pause_mora: p.pause_mora['vowel_length']=min(max(p.pause_mora['vowel_length'],0.16),0.34)
                 with wave.open(io.BytesIO(s.synthesis(q,23))) as w: D+=w.readframes(w.getnframes())
-            with wave.open(f'{out}/{k}-{i}.wav','wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(D)
+            with wave.open(f'{out}/{n}.wav','wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(D)
     print('ok')

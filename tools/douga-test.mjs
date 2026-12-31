@@ -27,8 +27,8 @@ async function open(query = '', vp = { width: 390, height: 800 }) {
   await pg.evaluate(() => { document.querySelectorAll('.splash,#splash,#hello').forEach(e => e.remove()); const n = document.getElementById('news'); if (n) n.hidden = true; try { closeSheet(); } catch (e) { /* なし */ } });
   return { ctx, pg };
 }
-const HAVE = ['record-simple', 'fix-simple', 'take-simple', 'map-simple', 'apt-simple', 'follow'];
-const setReady = (pg, on) => pg.evaluate(([ids, on]) => DOUGA.list.forEach(v => { v.ready = on && ids.includes(v.id); }), [HAVE, on]);
+const KINDS = ['record', 'fix', 'take', 'map', 'apt', 'follow'], HAVE = KINDS.map(k => k + '-simple'), HAVED = KINDS.map(k => k + '-detail'); // 表示ごとに、その表示の画面で撮った6本
+const setReady = (pg, on) => pg.evaluate(([ids, on]) => DOUGA.list.forEach(v => { v.ready = on && ids.includes(v.id); }), [[...HAVE, ...HAVED], on]);
 const ui = (pg, o) => pg.evaluate(o => { Object.assign(UI, o); uiSave(); applyUi(); updateTabs(); }, o);
 const openLegend = pg => pg.evaluate(() => { closeSheet(); showView('map'); toggleLegend(false); document.querySelector('#legendBtn').click(); });
 const settingsFirst = pg => pg.evaluate(() => {
@@ -94,7 +94,7 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
       await pg.evaluate(t => { closeSheet(); showView(t); }, t); await pg.click('#legendBtn');
       v.push([t, await pg.evaluate(() => { const h = document.querySelector('#sheet').cloneNode(true), m = h.querySelector('[data-dg-marks]'); if (m) m.remove(); return { html: h.innerHTML, marks: !!m }; })]);
     }
-    ok(tabs.length >= 3 && v.every(([t, x]) => x.html === v[0][1].html && x.marks === (t === 'map')) && (await listIds(pg)).join() === HAVE.join(), `DG-27 [${role}・${mode}・${size}] ${tabs.join('・')}：同じ見た目・同じ6本（印の行は地図だけ）`, v.map(([t, x]) => [t, x.marks, x.html.length]));
+    ok(tabs.length >= 3 && v.every(([t, x]) => x.html === v[0][1].html && x.marks === (t === 'map')) && (await listIds(pg)).join() === (mode === 'detail' ? HAVED : HAVE).join(), `DG-27 [${role}・${mode}・${size}] ${tabs.join('・')}：同じ見た目・同じ6本（印の行は地図だけ）`, v.map(([t, x]) => [t, x.marks, x.html.length]));
   }
   await ui(pg, { mode: 'simple', size: 'normal' }); await pg.evaluate(() => { closeSheet(); showView('map'); });
   const s = await settingsFirst(pg); ok(s.rows === 0, 'DG-3a かんたん：設定には動画の入口を置かない', s);
@@ -102,7 +102,7 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   const d = await settingsFirst(pg); ok(d.rows === 0, 'DG-3b くわしく：設定には動画の入口を置かない', d);
   await openLegend(pg);
   const det = await listIds(pg);
-  ok(det.join() === HAVE.join() && /かんたん表示/.test(await pg.textContent('#sheet')), 'DG-6a くわしい表示でも6本（画面はかんたん表示と書く）', det);
+  ok(det.join() === HAVED.join() && !/かんたん表示/.test(await pg.textContent('#sheet')), 'DG-6a くわしい表示では、くわしい表示の画面の6本', det);
   await ui(pg, { mode: 'simple' });
   await pg.evaluate(() => { closeSheet(); window.__toasts = []; const t = document.querySelector('#toast'); new MutationObserver(() => window.__toasts.push(t.textContent)).observe(t, { childList: true, subtree: true }); });
   await pg.evaluate(() => { showView('cards'); }); await pg.waitForTimeout(1800);
@@ -280,7 +280,7 @@ for (const [q, word] of [['', 'ヘルプ'], ['?lang=es', 'Ayuda']]) {
   const { ctx, pg } = await open();
   const v = await pg.evaluate(() => DOUGA.list.filter(x => x.ready).map(x => ({ file: x.file.ja, poster: x.poster, audio: x.audio, sec: x.sec })));
   const missing = v.flatMap(x => [x.file, x.poster]).filter(f => !fs.existsSync(new URL('../douga/' + f, import.meta.url)));
-  ok(v.length === 6 && !missing.length, 'DG-16 動画6本と表紙がある', { n: v.length, missing });
+  ok(v.length === 12 && !missing.length, 'DG-16 動画（6本×2つの表示）と表紙がある', { n: v.length, missing });
   const { execFileSync } = await import('node:child_process');
   const info = v.map(x => { try { const o = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', new URL('../douga/' + x.file, import.meta.url).pathname])); return { f: x.file, a: o.streams.some(t => t.codec_type === 'audio'), want: !!x.audio, d: Math.abs(Number(o.format.duration) - x.sec) }; } catch (e) { return null; } });
   if (info.every(Boolean)) ok(info.every(x => x.a === x.want && x.d < 1), 'DG-20 声が入っていて、秒数が合う', info); else console.log('--  DG-20 ffprobe がないので飛ばした');
