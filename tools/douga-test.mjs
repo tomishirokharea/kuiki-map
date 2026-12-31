@@ -231,7 +231,7 @@ await Promise.all([{ width: 390, height: 664 }, { width: 320, height: 568 }, { w
   const e2 = await st(); ok(!e1.end && !e2.end && !e2.p && e2.t > 20.5 && e2.t < 24 && e2.txt.startsWith('0:2'), `DG-26a ${n} 終わりまでなぞって戻しても、続きが見られる`, { e1, e2 });
   await pg.mouse.move(X(.5), Y); await pg.mouse.down();
   await pg.evaluate(() => { const t = document.querySelector('#dougaPop .dg-track'); for (let i = 0; i < 20; i++) t.dispatchEvent(new PointerEvent('pointercancel', { pointerId: i, bubbles: true })); });
-  await pg.waitForTimeout(1500); const e3 = await st(); await pg.mouse.up(); ok(!e3.p && e3.txt.startsWith('0:' + Math.floor(e3.t)), `DG-26b ${n} 途中で中断されても、時間が止まらない`, e3);
+  await pg.waitForTimeout(1500); const e3 = await st(); await pg.mouse.up(); ok(!e3.p && [0, .5].some(d => e3.txt.startsWith('0:' + Math.floor(e3.t - d))), /* 時間の表示は約0.25秒ごとに変わるので、秒の変わり目の遅れは許す */ `DG-26b ${n} 途中で中断されても、時間が止まらない`, e3);
   await pg.mouse.move(X(1), Y); await pg.mouse.down(); await pg.waitForTimeout(300); await pg.mouse.up(); await pg.waitForTimeout(500);
   ok((await st()).end && await pg.evaluate(() => document.querySelector('#dougaPop .dg-ov').inert), `DG-26c ${n} 終わりで離すと「もう一度／次」が出る`, await st());
   await pg.click('#dougaPop [data-dg-again]'); await pg.waitForTimeout(800);
