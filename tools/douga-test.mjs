@@ -7,6 +7,7 @@
 //  DG-5 音のない動画には「音を出す」を出さない
 //  DG-6 一覧が空の人（スペイン語など）には、入口を出さない。再訪問の動画は「使う」にする前でも出る
 //  DG-7 一覧・再生の画面に、地図の出典と「電波のある所で」
+//  DG-28 動画の一覧は、はじめは「使い方の動画（6本）」の1行にたたんでおき、押すと開く（R A さん 2026-12-31）
 //  DG-8 練習モードでは入口を出さない／画面のエラーがない
 import { chromium } from 'playwright';
 const port = process.argv[2] || '8765';
@@ -53,6 +54,8 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
   const ids = await listIds(pg);
   ok(JSON.stringify(ids) === JSON.stringify(HAVE), 'DG-2b 一覧（6本）', ids);
   ok(await pg.evaluate(() => document.querySelector('#legend').hidden), 'DG-2c 地図でも、ほかのタブと同じ一覧の画面');
+  ok(await pg.evaluate(() => !document.querySelector('#sheet .dg-fold').open), 'DG-28a はじめは1行にたたまれている');
+  await pg.click('#sheet .dg-fold>summary');
   const marks = await pg.evaluate(() => [...document.querySelectorAll('#sheet .dg-row[data-dg-play]')].map(r => { const m = r.querySelector('.dg-thumb .dg-mark'); return m ? Math.round(m.getBoundingClientRect().width) : 0; }));
   ok(marks.length === 6 && marks.every(w => w >= 28), 'DG-15 一覧の画像それぞれに再生マーク', marks);
   const note = await pg.evaluate(() => document.querySelector('#sheet').textContent);
@@ -92,9 +95,9 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
     const v = [];
     for (const t of tabs) {
       await pg.evaluate(t => { closeSheet(); showView(t); }, t); await pg.click('#legendBtn');
-      v.push([t, await pg.evaluate(() => { const h = document.querySelector('#sheet').cloneNode(true), m = h.querySelector('[data-dg-marks]'); if (m) m.remove(); return { html: h.innerHTML, marks: !!m }; })]);
+      v.push([t, await pg.evaluate(() => { const h = document.querySelector('#sheet').cloneNode(true), m = h.querySelector('[data-dg-marks]'); if (m) m.remove(); const f = document.querySelector('#sheet .dg-fold'), vis = () => [...document.querySelectorAll('#sheet [data-dg-play]')].filter(e => e.checkVisibility()).length, c0 = vis(); f.querySelector('summary').click(); const c1 = vis(); return { html: h.innerHTML, marks: !!m, c: [c0, c1] }; })]);
     }
-    ok(tabs.length >= 3 && v.every(([t, x]) => x.html === v[0][1].html && x.marks === (t === 'map')) && (await listIds(pg)).join() === (mode === 'detail' ? HAVED : HAVE).join(), `DG-27 [${role}・${mode}・${size}] ${tabs.join('・')}：同じ見た目・同じ6本（印の行は地図だけ）`, v.map(([t, x]) => [t, x.marks, x.html.length]));
+    ok(tabs.length >= 3 && v.every(([t, x]) => x.html === v[0][1].html && x.c.join() === '0,6' && x.marks === (t === 'map')) && (await listIds(pg)).join() === (mode === 'detail' ? HAVED : HAVE).join(), `DG-27 [${role}・${mode}・${size}] ${tabs.join('・')}：はじめはたたまれ、押すと同じ6本（印の行は地図だけ）`, v.map(([t, x]) => [t, x.marks, x.c, x.html.length]));
   }
   await ui(pg, { mode: 'simple', size: 'normal' }); await pg.evaluate(() => { closeSheet(); showView('map'); });
   const s = await settingsFirst(pg); ok(s.rows === 0, 'DG-3a かんたん：設定には動画の入口を置かない', s);
@@ -186,12 +189,12 @@ for (const [vp, q] of [[{ width: 320, height: 568 }, 'とても小さいスマ�
   ok(await pg.evaluate(() => { showView('admin'); return currentView !== 'admin' || !document.querySelector('#legendBtn').hidden; }), 'DG-10j 係の画面にも出る');
   await ctx.close();
 }
-//  DG-24 小さい画面・文字とても大きくでも、印の行と1本めの動画が送らずに見える
+//  DG-24 小さい画面・文字とても大きくでも、印の行と動画の行が送らずに見える
 for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 664 }]) {
   const { ctx, pg } = await open('', vp);
   await ui(pg, { mode: 'detail', size: 'xlarge' }); await setReady(pg, true); await openLegend(pg);
   const r = await pg.evaluate(() => [...document.querySelectorAll('#sheet .dg-row')].slice(0, 2).map(e => { const b = e.getBoundingClientRect(); return b.bottom <= innerHeight + 1 && b.right <= innerWidth; }));
-  ok(r.length === 2 && r.every(Boolean), `DG-24 ${vp.width}x${vp.height} とても大きくで、印の行と1本めが見える`, r);
+  ok(r.length === 2 && r.every(Boolean), `DG-24 ${vp.width}x${vp.height} とても大きくで、印の行と動画の行が見える`, r);
   await ctx.close();
 }
 //  DG-25 再生・声・速さ・進み具合のバーは、ふつうの動画のように動画の上に重ねる（2026-12-31 R A さん）

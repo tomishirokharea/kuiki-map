@@ -65,7 +65,11 @@ for (const d of LIST.filter(d => ENGINES.includes(d.engine))) {
           for (const t of await pg.evaluate(() => [...document.querySelectorAll('#tabs button[data-view]')].filter(b => !b.hidden).map(b => b.dataset.view))) {
             await pg.evaluate(t => { closeSheet(); showView(t); }, t); await pg.click('#legendBtn'); await pg.waitForTimeout(400);
             const n = await pg.locator('#sheet [data-dg-play]').count(); if (n !== 6) bad.push(`${m}・${t} のヘルプの動画が ${n} 本`);
+            if (await pg.locator('#sheet [data-dg-play]').first().isVisible()) bad.push(`${m}・${t} の動画の一覧が、はじめから開いている`);
             await shot(`3-ichiran-${m}-${t}`);
+            await pg.tap('#sheet .dg-fold>summary'); await pg.waitForTimeout(300);
+            if (!await pg.locator('#sheet [data-dg-play]').first().isVisible()) bad.push(`${m}・${t} の動画の一覧が、押しても開かない`);
+            if (t === 'home' || t === 'map') await shot(`3-ichiran-aita-${m}-${t}`);
           }
         }
         const ids = await pg.evaluate(() => [...document.querySelectorAll('#sheet [data-dg-play]')].map(x => x.dataset.dgPlay));

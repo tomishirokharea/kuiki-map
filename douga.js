@@ -33,7 +33,7 @@ var DOUGA = {
       later: '上の「ヘルプ」から、いつでも見られます',
       pause: '止める', play: '再生', slow: 'ゆっくり', sound: '声を出す', mute: '声を消す', seek: '動画の位置', close: '閉じる',
       again: 'もう一度', next: '次', offline: '電波のある所で、もう一度押してください', seen: '見ました', sec: '秒', min: '分',
-      help: 'ヘルプ', listNote: '短い使い方の動画です（字幕・声つき）。電波のある所で見られます。', marks: '印の見かた', terrMarks: '区域のようす・印の見かた', marksSub: '地図の丸や色の意味', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）　声：VOICEVOX:WhiteCUL',
+      help: 'ヘルプ', listNote: '短い使い方の動画です（字幕・声つき）。電波のある所で見られます。', vids: '使い方の動画', vidsSub: '本・字幕と声つき', marks: '印の見かた', terrMarks: '区域のようす・印の見かた', marksSub: '地図の丸や色の意味', legend: '動画で使い方を見る', count: '短い動画 {n}本', credit: '地図：地理院タイル（国土地理院）　声：VOICEVOX:WhiteCUL',
       tryTitle: 'やってみること', tryDone: '練習はおしまいです。本番に戻りましょう', exit: '練習をやめる',
       steps: ['区域カードを開く', '家の丸を押して「会えた」', '別の家で「留守」', 'アパートの部屋を記録', '区域を返す'],
       /* 開拓者の練習（?renshu=1&c=kaitaku）の「やってみること」 */
@@ -42,7 +42,7 @@ var DOUGA = {
       later: 'Puede verlos cuando quiera en «Ayuda», arriba',
       pause: 'Pausar', play: 'Reproducir', slow: 'Lento', sound: 'Con voz', mute: 'Sin voz', seek: 'Posición del video', close: 'Cerrar',
       again: 'Otra vez', next: 'Siguiente', offline: 'Vuelva a intentarlo donde haya señal', seen: 'Visto', sec: ' s', min: ' min',
-      help: 'Ayuda', marks: 'Significado de las marcas', terrMarks: 'Estado del territorio y marcas', marksSub: 'Círculos y colores del mapa', listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)  Voz: VOICEVOX:WhiteCUL',
+      help: 'Ayuda', vids: 'Videos de ayuda', vidsSub: ' videos con subtítulos y voz', marks: 'Significado de las marcas', terrMarks: 'Estado del territorio y marcas', marksSub: 'Círculos y colores del mapa', listNote: 'Los videos tienen subtítulos, para entenderlos sin sonido. Se necesita señal.', legend: 'Aprender con videos', count: 'Videos cortos: {n}', credit: 'Mapa: teselas GSI (Instituto Geoespacial de Japón)  Voz: VOICEVOX:WhiteCUL',
       tryTitle: 'Qué probar', tryDone: 'La práctica terminó. Volvamos al uso real', exit: 'Salir de la práctica',
       steps: ['Abrir una tarjeta de territorio', 'Tocar el círculo de una casa y elegir «Encontré»', 'En otra casa, elegir «Ausente»', 'Registrar un apartamento', 'Devolver el territorio'],
       stepsK: ['Cambiar el tamaño de la letra (engranaje arriba a la derecha)', 'Activar «Revisitas» y la pestaña de sugerencias', 'Recibir un territorio personal', 'Registrar casas (Encontré / Ausente)', 'Agregar a revisitas a alguien que encontró', 'Agregar una casa o borrar una casa provisional (vista detallada)', 'Agregar o corregir habitaciones de un apartamento', 'Recibir una tarjeta de ausentes o ver las sugerencias', 'Devolver el territorio'] }
@@ -119,6 +119,11 @@ window.DOUGA = DOUGA;
     '.dg-mark::after{content:"";position:absolute;left:11px;top:8px;border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent #fff}' +
     '.dg-row.dg-marks .dg-thumb{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;background:var(--terr-soft,#E5F2EE);border-radius:8px}' +
     '.dg-marks .pin{flex:none;margin:0}' +
+    '.dg-fold>summary{list-style:none;box-sizing:border-box}.dg-fold>summary::-webkit-details-marker{display:none}' +
+    '.dg-row .dg-vic{background:var(--terr-soft,#E5F2EE);border-radius:8px}' +
+    '.dg-fold .dg-chev{flex:none;margin:0 10px 0 auto;width:11px;height:11px;border:solid var(--ink,#17324D);border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg)}' +
+    '.dg-fold[open] .dg-chev{transform:translateY(3px) rotate(225deg)}' +
+    '.dg-fold>.muted{margin:10px 0 0}' +
     '.dg-row small{font-size:14px;color:var(--ink2,#4A5F73)}' +
     '.dg-steps{margin:0 0 4px;padding:0;list-style:none;font-size:18px;line-height:1.5}' +
     '.dg-steps li{display:flex;gap:10px;align-items:flex-start;padding:5px 0;color:var(--ink,#17324D)}' +
@@ -247,10 +252,13 @@ window.DOUGA = DOUGA;
       return '<button type="button" class="dg-row" data-dg-play="' + escH(v.id) + '">' + img +
         '<span><b>' + escH(titleOf(v)) + '</b><small>' + escH(secText(v.sec)) + (st.seen[v.id] ? '　✓' + escH(T('seen')) : '') + '</small></span></button>';
     }).join('');
-    if (map) rows = '<button type="button" class="dg-row dg-marks" data-dg-marks><span class="dg-thumb" aria-hidden="true"><i class="pin st-met done">会<u>✓</u></i></span>' +
-      '<span><b>' + escH(T(map === 'terr' ? 'terrMarks' : 'marks')) + '</b><small>' + escH(T('marksSub')) + '</small></span></button>' + rows;
-    setSheet('<h2 id="sheetTitle">' + escH(T('help')) + '</h2><p class="muted">' + escH(T('listNote')) + '</p>' +
-      '<div class="dg-list" data-notr>' + rows + '</div>' +
+    var marks = map ? '<button type="button" class="dg-row dg-marks" data-dg-marks><span class="dg-thumb" aria-hidden="true"><i class="pin st-met done">会<u>✓</u></i></span>' +
+      '<span><b>' + escH(T(map === 'terr' ? 'terrMarks' : 'marks')) + '</b><small>' + escH(T('marksSub')) + '</small></span></button>' : '';
+    setSheet('<h2 id="sheetTitle">' + escH(T('help')) + '</h2>' +
+      // はじめは1行にたたんでおき、押すと6本が開く（R A さん 2026-12-31。どのタブ・どの表示でも同じ）
+      '<div class="dg-list" data-notr>' + marks + '<details class="dg-fold"><summary class="dg-row"><span class="dg-thumb dg-vic" aria-hidden="true"><span class="dg-mark"></span></span>' +
+      '<span><b>' + escH(T('vids')) + '</b><small>' + escH(L.length + T('vidsSub')) + '</small></span><i class="dg-chev" aria-hidden="true"></i></summary>' +
+      '<p class="muted">' + escH(T('listNote')) + '</p><div class="dg-list">' + rows + '</div></details></div>' +
       '<button type="button" class="btn block" data-close>' + escH(T('close')) + '</button>' +
       '<p class="dg-credit" data-notr>' + escH(T('credit')) + '</p>');
   }
