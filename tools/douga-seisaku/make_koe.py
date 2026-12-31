@@ -45,7 +45,7 @@ def S(text,shot,box=None,act=None,after=None,y=None,**kw): return dict(text=text
 def A(shot,trans='fade',box=None,y=None): return dict(shot=shot,trans=trans,box=box,y=y)
 V={
  'record':('家を記録する\n（会えた・留守・拒否）',[
-  S('訪ねた家の丸を押します','r1','house','tap',A('r2','up',y=438)),
+  S('訪問した家の丸を押します','r1','house','tap',A('r2','up',y=438)),
   S('会えたら「会えた」\n留守なら「留守」を押します','r2','both','tap',A('r3','down',box='house3',y=150),press='met'),
   S('これで記録できました\n地図に印が付き、\n「あと何軒」が減ります','r3','house3','pan',A('r3','fade',box='ato',y=0)),
   S('「もう来ないで」と\n言われたときは\n「会えた」を長く押します','k1','kmet','long',A('k2','fade',y=438)),
@@ -55,7 +55,7 @@ V={
   S('押しまちがえても大丈夫です\n（ここでは「会えた」を押します）','r2','both','tap',A('r3','down',box='undo',y=438),press='met'),
   S('記録した直後は、\n下に出る「取り消す」を\n消える前に押します','r3','undo','tap',A('r1','fade',box='house'),y=438),
   S('あとから直すときは、\n下の「区域カード」を押します','n0','tabcards','tap',A('n1','fade',box='nbtn'),y=438),
-  S('上にある\n「今日の記録を見る・直す」\nを押します','n1','nbtn','tap',A('n2','up',box='nmap'),y=0),
+  S('上にある\n「今日の記録を見る・直す」\nを押します','n1','nbtn','tap',A('n2','up',box='nfix'),y=0),
   S('直したい記録の\n「直す」を押します','n2','nfix','tap',A('n4','up',box='nchg')),
   S('直し方をえらんで押します','n4','nchg','tap',A('n5b','down',y=380)),
   S('どの家か分からないときは、\n「地図で見る」を押すと\n目印が出ます','n5b','nmap','tap',A('n3','fade',y=200),y=380),
@@ -63,7 +63,7 @@ V={
   S('「直す」を押します\n直せるのは記録した日のうちで、\n区域を返す前までです','n7','nline','tap',A('n8','fade',y=438))]),
  'apt':('アパートを記録する',[
   S('地図の「集」の印を押します','a1','apt','tap',A('a2','up',y=200)),
-  S('訪ねる部屋の番号を押します','a2','room','tap',y=200),
+  S('訪ねた部屋の番号を押します','a2','room','tap',y=200),
   S('「会えた」か「留守」を押します','a2','aptres','tap',A('a3','fade',y=110),press=AWAY),
   S('記録した部屋には\n「済」が付きます\n次の部屋の番号を押して続けます','a3','room104','tap',A('a4','fade'),y=110)]),
  'take':('区域カードを\n受け取る・返す',[

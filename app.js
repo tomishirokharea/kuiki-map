@@ -5006,7 +5006,7 @@ function updateHelpBtn() {
 function renderLegend() {
   const box = $('#legendInfo'); if (!box) return;
   const r = roundTerr ? roundInfo(roundTerr) : null;
-  $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : '地図の印';
+  $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : '印の見かた';
   renderLegendNow();
   if (!r) { box.innerHTML = ''; return; } // すべての印の見かたは、はじめはたたんでおく（「この地図に出ている印」を先に見る。開いた人の操作を描きなおしで閉じない・独立監査 10）
   const n = r.c, total = n.todo + n.done + n.recent, pct = r.pct;

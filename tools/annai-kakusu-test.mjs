@@ -1,7 +1,7 @@
 // 使い方：サイトを http://localhost:8765 で開いた状態で  node tools/annai-kakusu-test.mjs [ポート]
 // 2026.13.212（2026-12-18 R A さんの声）：留守宅カード・おすすめの家を地図で見るとき、下の案内（#cardBar）をはじめは出さない。
 //   文字を大きくした画面では、案内で地図がほとんど隠れてしまうため。
-//  AK-1  留守宅カードを開くと、下の案内は出ない。上の「ヘルプ」は色が付く（案内がある印）
+//  AK-1  留守宅カードを開くと、下の案内は出ない。「ヘルプ」を押すと出る（色は付けない：どの画面でも同じ形・2026.13.258）
 //  AK-2  「ヘルプ」を押すと、ほかのタブと同じ一覧が1回で開き、下の案内も出る（2026.13.258）。案内を押すと隠れる
 //  AK-3  案内を出したあと、ほかの留守宅カードを開き直すと、また隠れている
 //  AK-4  おすすめの家の地図も同じ（はじめは出ない・「ヘルプ」で出る・開き直すと隠れる）
@@ -66,7 +66,7 @@ async function run(vp, tag, touch, big) {
   await pg.evaluate(() => { showView('map'); openAwayCard('akc0'); });
   await pg.waitForTimeout(300);
   let s = await state();
-  ok(!s.barShown && s.hasbar && !s.legend, `${tag}：AK-1 留守宅カードを開くと、下の案内は出ない・「ヘルプ」に色が付く`, s);
+  ok(!s.barShown && s.hasbar && !s.legend, `${tag}：AK-1 留守宅カードを開くと、下の案内は出ない`, s);
   if (big) await pg.screenshot({ path: `${OUT}/ak_away_hidden_${vp.width}.png` });
   // AK-2
   await pg.click('#legendBtn');
