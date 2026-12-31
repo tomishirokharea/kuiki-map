@@ -120,6 +120,7 @@ window.DOUGA = DOUGA;
     '.dg-row.dg-marks .dg-thumb{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;background:var(--terr-soft,#E5F2EE);border-radius:8px}' +
     '.dg-marks .pin{flex:none;margin:0}' +
     '.dg-fold>summary{list-style:none;box-sizing:border-box}.dg-fold>summary::-webkit-details-marker{display:none}' +
+    '.dg-row .dg-vic,.dg-row.dg-marks .dg-thumb{width:clamp(44px,calc(290px - 150px*var(--z,1)),96px)}' + // とても大きい文字では絵を細くして、題名が1文字ずつ折れないように
     '.dg-row .dg-vic{background:var(--terr-soft,#E5F2EE);border-radius:8px}' +
     '.dg-fold .dg-chev{flex:none;margin:0 10px 0 auto;width:11px;height:11px;border:solid var(--ink,#17324D);border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg)}' +
     '.dg-fold[open] .dg-chev{transform:translateY(3px) rotate(225deg)}' +
