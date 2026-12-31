@@ -87,7 +87,7 @@
     const pk = $('#ikPick'); if (pk) { pk.disabled = photos.length >= PH_MAX; pk.textContent = photos.length ? `写真をえらぶ（あと${PH_MAX - photos.length}枚）` : `写真をえらぶ（${PH_MAX}枚まで）`; }
   }
   function open() {
-    if (!allowed()) { toast('いまは受け付けていません'); updateHelpBtn(); return; }
+    if (!allowed()) { if ($('#sheet [data-iken]')) closeSheet(); toast('いまは受け付けていません'); updateHelpBtn(); return; } // 開いている間に受け付けが止まったら、押しても効かない行を残さない
     kind = ''; photos = []; curCid = newCid(); // 押し直しても同じ番号で送る（届いていれば2件にならない）
     const c = ctx();
     setSheet(`<h2>こまったこと・提案を送る</h2>

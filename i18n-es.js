@@ -1929,7 +1929,6 @@ window.KUIKI_I18N.es = {
 "上の帯の「ヘルプ」と使い方の動画をいったん取りやめ、前の形（地図の右下の「?」）に戻しました。": "Se retiraron por ahora el botón «Ayuda» de arriba y los videos de ayuda; todo vuelve a como estaba antes (el «?» abajo a la derecha del mapa).",
 "13.256 で入れた「ヘルプ」と使い方の動画を取りやめ、前の画面（地図の右下の「?」）に戻しました。": "Se retiraron «Ayuda» y los videos de ayuda de la 13.256; la pantalla volvió a como estaba antes (el «?» abajo a la derecha del mapa).",
 "ヘルプ：この区域のようすと、印の見かた": "Ayuda: estado del territorio y significado de las marcas",
-"ヘルプ：使い方の動画": "Ayuda: videos de ayuda",
 "地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。どのタブでも同じ使い方の動画が出ます。地図では、いちばん上の行から区域のようすと印の見かたも見られます。": "El «?» de abajo a la derecha del mapa pasó a «Ayuda», junto al engranaje de arriba. En el mapa muestra el estado del territorio y el significado de las marcas. Los videos de ayuda están solo en japonés.",
 "指の動きで分かる短い使い方の動画を見られるようにしました（6本。字幕と声の説明つき・電波のある所で）。「ヘルプ」の「使い方の動画」を押すと、一覧が開きます。": "Se agregaron videos cortos que muestran cómo usar la aplicación. Por ahora están solo en japonés y no aparecen en la versión en español.",
 "上の「ヘルプ」を押すと、また表示されます": "Toque «Ayuda» arriba para verlo otra vez",

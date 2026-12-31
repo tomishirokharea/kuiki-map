@@ -5003,7 +5003,7 @@ function updateHelpBtn() {
   const onMap = currentView === 'map';
   b.hidden = onMap ? (mode === 'draw' || mode === 'sen' || mode === 'tok')
     : !helpList();
-  b.setAttribute('aria-label', helpVideos() ? 'ヘルプ：使い方の動画' : helpList() ? 'ヘルプ' : 'ヘルプ：この区域のようすと、印の見かた');
+  b.setAttribute('aria-label', helpList() ? 'ヘルプ' : 'ヘルプ：この区域のようすと、印の見かた');
   b.setAttribute('aria-expanded', String(onMap && !$('#legend').hidden));
 }
 /* 「?」の中身：その区域の進み具合・細かい数と、印の見かた（番号つきの「おすすめ順」は 2026.13.188 でなくした） */

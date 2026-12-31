@@ -42,7 +42,7 @@ for m in tar.getmembers():
 # 「こまったこと・提案を送る」：サーバーがなくても入口と送る画面を見られるようにする（送れる人の決まりは本番と同じ。送るを押しても、どこにも送らない）
 ik = out / 'iken.js'
 t = ik.read_text(encoding='utf-8')
-for a, b in (("if (!LIVE || !D() || Number(st().ikenOn) !== 1) return false;", "if (!D()) return false;"),
+for a, b in (("if (!LIVE || !D() || Number(st().ikenOn) !== 1) return false;", "if (!D() || RENSHU) return false;"),
              ("    const ph = photos.slice(0, PH_MAX);\n", "    sheetGuard = null; closeSheet(); photos = []; toast('確認用のページなので、送っていません'); return;\n    const ph = photos.slice(0, PH_MAX);\n")):
     assert t.count(a) == 1, a
     t = t.replace(a, b)
