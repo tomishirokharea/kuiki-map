@@ -1,0 +1,46 @@
+# 公開前の端末での確認：ブランチに置いた版を、iPhone（WebKit）と Android（Chromium）の画面を再現して開き、画像を残す
+# ・claude/ で始まるブランチに push すると動きます。「Actions」→ この名前 →「Run workflow」で手でも動かせます
+# ・本番には何も送りません（試作モード）。公開リポジトリなので料金はかかりません
+name: 公開前の端末での確認
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tanmatsu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: 日本語の文字を入れる
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: 見えないブラウザ（iPhone 用の WebKit と Android 用の Chromium）を用意する
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.0
+          npx playwright install --with-deps chromium webkit
+      - name: 画面を開いて確かめる
+        env:
+          PW_CHANNEL: chrome
+        run: |
+          python3 -m http.server 8765 >/dev/null 2>&1 &
+          sleep 1
+          node tools/tanmatsu-kakunin.mjs 8765 tanmatsu-gazou
+      - name: 画像と結果を残す
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tanmatsu-gazou
+          path: tanmatsu-gazou
+          retention-days: 30

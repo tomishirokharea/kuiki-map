@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.257';
+var APP_JS_VER = '2026.13.258';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3239,6 +3239,10 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.258', news: 1, items: [ // 起動時のお知らせに出すかは、公開の前に R A さんに確かめる
+    ['地', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。どのタブでも同じ使い方の動画が出ます。地図では、いちばん上の行から区域のようすと印の見かたも見られます。'],
+    ['使', '指の動きで分かる短い使い方の動画を見られるようにしました（6本。字幕と声の説明つき・電波のある所で）。「ヘルプ」から開けます。'],
+  ] },
   { v: '2026.13.257', items: [ // 起動時のお知らせには出さない（元に戻すだけ・2026-12-31）
     ['地', '13.256 で入れた「ヘルプ」と使い方の動画を取りやめ、前の画面（地図の右下の「?」）に戻しました。'],
   ] },
@@ -4975,16 +4979,34 @@ function setZoomHint(need) {
 }
 function toggleLegend(open) {
   const on = open === undefined ? $('#legend').hidden : open;
-  if (on && $('#legend').hidden) $('#legendKeys').open = false; // 開くときだけ決める（すべての印の見かたは、はじめはたたむ。描きなおしでは閉じない）
+  const opening = on && $('#legend').hidden;
   if (on) renderLegend();
+  if (opening) { // 開くときだけ決める（描きなおしでは閉じない）
+    $('#legendKeys').open = false;
+    $('#legend').scrollTop = 0;
+  }
   $('#legend').hidden = !on;
   $('#legendBtn').setAttribute('aria-expanded', String(on));
+}
+/* 上の帯の「ヘルプ」：どのタブ・どの表示でも、同じ形で同じ動画の一覧を出す（2026-12-31 R A さん「タブごとで表示が違います」）。
+   地図だけ、いちばん上に「印の見かた」の行がつく。動画がない人（スペイン語など）は、地図で印の見かたがすぐ開き、ほかのタブには出さない */
+function openHelp() {
+  if (window.dougaHasVideos && dougaHasVideos()) { toggleLegend(false); dougaOpenList(currentView === 'map' ? (roundTerr ? 'terr' : 'map') : ''); }
+  else if (currentView === 'map') toggleLegend();
+}
+function updateHelpBtn() {
+  const b = $('#legendBtn'); if (!b) return;
+  const onMap = currentView === 'map';
+  b.hidden = onMap ? (mode === 'draw' || mode === 'sen' || mode === 'tok')
+    : !(window.dougaHasVideos && dougaHasVideos());
+  b.setAttribute('aria-label', window.dougaHasVideos && dougaHasVideos() ? 'ヘルプ：使い方の動画' : 'ヘルプ：この区域のようすと、印の見かた');
+  b.setAttribute('aria-expanded', String(onMap && !$('#legend').hidden));
 }
 /* 「?」の中身：その区域の進み具合・細かい数と、印の見かた（番号つきの「おすすめ順」は 2026.13.188 でなくした） */
 function renderLegend() {
   const box = $('#legendInfo'); if (!box) return;
   const r = roundTerr ? roundInfo(roundTerr) : null;
-  $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : '印の見かた';
+  $('#legendTitle').textContent = r ? `区域${r.t.no}のようす` : '地図の印';
   renderLegendNow();
   if (!r) { box.innerHTML = ''; return; } // すべての印の見かたは、はじめはたたんでおく（「この地図に出ている印」を先に見る。開いた人の操作を描きなおしで閉じない・独立監査 10）
   const n = r.c, total = n.todo + n.done + n.recent, pct = r.pct;
@@ -5593,7 +5615,7 @@ function setMode(m) {
   if (m === 'normal' && LIVE && Store.inbox.length) setTimeout(applyInbox, 0);
   document.body.classList.toggle('focusmode', m !== 'normal'); // 作業中は上下の帯を隠して地図を広く
   toggleLegend(false);
-  $('#legendBtn').hidden = m === 'draw' || m === 'sen' || m === 'tok';
+  updateHelpBtn();
   $('#btnLocate').hidden = m !== 'normal';
   if (m !== 'normal') stopHeading(false); // 線引き・家の追加などのときは向きモードを止める
   if (map) {
@@ -11266,7 +11288,7 @@ function lowOld(tid) {
 
 /* ---------- 留守宅カード ---------- */
 let focusCard = null, roundTerr = null, roundNums = null, barMini = false, curTerr = null;
-let barHidden = true; // 下の案内（留守宅カード・おすすめの家の地図）を隠しているか。はじめは出さない（文字を大きくした画面では地図がほとんど隠れるため・2026-12-18 R A さんの声）。右下の「?」を押すと出る。案内を押すと、また隠れる
+let barHidden = true; // 下の案内（留守宅カード・おすすめの家の地図）を隠しているか。はじめは出さない（文字を大きくした画面では地図がほとんど隠れるため・2026-12-18 R A さんの声）。上の「?」を押すと出る。案内を押すと、また隠れる
 const slotText = s => { const [dt, b] = String(s || '').split('・'); return esc(`${dt}の${b}（${BAND_HINT[b] || ''}）`); }; // 時間帯の文字は画面にそのまま入るので、必ず esc する
 /* 時間帯の見せ方。記録の値は「土日・夜」のまま変えず、画面では「週末の夜」と出す（「土日の夜」が土曜日と読まれやすいため。2026.13.89） */
 const dtName = dt => (dt === '土日' ? '週末' : dt);
@@ -13035,7 +13057,7 @@ function setBase(name) {
   }
 }
 /* 歯車の設定に、ほかのファイルが部品を差しこむ口（2026.13.145）。文字の置きかえで差しこむと、目印の文が変わったときに黙って消えるため
-   feat：使う機能（おすすめのタブ・ふり返り）／map：地図（保存した地図）／start：起動と案内（使い方の動画）
+   feat：使う機能（おすすめのタブ・ふり返り）／map：地図（保存した地図）／start：起動と案内
    UI_AFTER：シートを作ったあとに呼ぶ（差しこんだ部品の後処理） */
 window.UI_SLOTS = window.UI_SLOTS || { feat: [], map: [], start: [] };
 window.UI_AFTER = window.UI_AFTER || [];
@@ -15657,7 +15679,7 @@ function helloWxLine() {
   return `<p class="hwx">${parts.length ? `<span>${esc(parts.join('／'))}</span>` : ''}<small>天気：Open-Meteo</small></p>`;
 }
 function showHello() {
-  if (!helloDue()) return;
+  if (!helloDue() || !$('#hello')) return;
   const now = new Date(), today = ymd(now), hr = now.getHours(), o = myData();
   lsSet(helloKey(), today);
   const hi = hr < 5 ? 'こんばんは' : hr < 10 ? 'おはようございます' : hr < 17 ? 'こんにちは' : 'こんばんは';
@@ -18945,6 +18967,7 @@ function showView(name) {
   if (name === 'map' && currentView === 'map') { holdAutoFollow(); if (HEAD.on) { HEAD.hold = true; setTimeout(() => { if (HEAD.on && HEAD.hold) stopFollowJump(); }, 1500); } } // 設定「現在地を追いかける」の人（2026.13.214）
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
+  updateHelpBtn();
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
   $$('#tabs button').forEach(b => { if (b.dataset.view === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (name === 'map') {
@@ -19034,6 +19057,7 @@ function renderAll(skipIndex) {
   if (skipIndex !== true) buildIndex(skipIndex === 'houses' ? 'houses' : undefined); // true：記録だけが届いた（索引は1件ずつ直してある）／'houses'：記録は変わっていない
   if (!extEndBusy && D().awayCards.some(c => c.ext && !c.endedAt && c.by === me().id && extTakenAt(c))) setTimeout(endTakenExtCards, 300);
   updateTabs();
+  updateHelpBtn();
   if (currentView === 'reco' && !recoOn()) { showView('home'); return; }
   if (currentView === 'reco') renderRecoView();
   purgeMemos();
@@ -19073,7 +19097,7 @@ function openTerr(id, opt) {
   showView('map');
   selectTerr(id, { fit: true });
   if (opt && opt.quiet) return; // 呼んだ側が自分の知らせを出すとき（「司会だけする」の地図で見る）は、「右下の？」の案内を重ねない
-  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '右下の「?」を押すと、印の見かたと「返す」ボタンが出ます' : '右下の「?」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
+  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「ヘルプ」を押すと、印の見かたと「返す」ボタンが出ます' : '上の「ヘルプ」を押すと、この区域の進み具合と「返す」ボタンが出ます', null, null, { below: '#mapTools' }), 2500); // 番号つきのおすすめ順は 2026.13.188 でなくした
 }
 
 /* ---------- ボタンの動き ---------- */
@@ -19272,15 +19296,17 @@ function bindStatic() {
   });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
-  $('#legendBtn').onclick = () => {
-    if (barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
-    toggleLegend();
+  $('#legendBtn').onclick = e => {
+    if (currentView === 'map' && barHidden && focusCard && activeCards().some(x => x.id === focusCard)) { barHidden = false; renderCardBar(); return; } // 下の案内があるのは留守宅カードのときだけ（自分の区域・再訪問の地図では印の見かたを開く。2026.13.212 監査）
+    openHelp();
+    if (e.detail === 0 && !$('#legend').hidden) $('#legendClose').focus(); // キーボードで開いたときは、パネルへ
   };
+  $$('[data-maphelp]').forEach(b => b.onclick = () => openHelp()); // 家を追加・範囲を分ける間は上の帯が隠れるので、作業の帯から開く
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
   $('#cardBar').addEventListener('click', e => {
     if (e.target.closest('button, a, input, select, label, .seg')) return;
     barHidden = true; renderCardBar();
-    toast('右下の「?」を押すと、また表示されます');
+    toast('上の「ヘルプ」を押すと、また表示されます');
   });
   $('#lgBiz').innerHTML = kindBadge('office'); $('#lgOut').innerHTML = kindBadge('shop'); // 印の見かたのアイコン（HTMLの中では作れないので、ここで入れる）
   $('#lgLock').innerHTML = '集<b class="lk">' + LOCK_SVG + '</b>';
