@@ -17,12 +17,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
 <!-- 地図の部品（Leaflet）は、外の配布サイトではなく、このアプリと同じ場所（vendor）に置いたものを読む（改ざん対策・監査S14） -->
-<link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="config.js"></script><!-- GASのURLと、会衆ごとの設定はこのファイルに書きます（無ければ試作モード） -->
-<script src="i18n-es.js"></script><script src="i18n-es-chizu.js"></script><script src="i18n-es-kyoukai.js"></script><script src="i18n-es-tokubetsu.js"></script><script src="i18n-es-guruchu.js"></script><script src="i18n-es-meibo.js"></script><script src="i18n-es-shikai.js"></script><script src="i18n-es-tenken.js"></script><script src="i18n-es-kaizen.js"></script><script src="i18n-es-osusume.js"></script><script src="i18n-es-houkoku.js"></script><script src="i18n-es-joukyou.js"></script><script src="i18n-es-shinai.js"></script><script src="i18n-es-obi.js"></script><script src="i18n-es-sakai.js"></script><script src="i18n-es-ichi.js"></script><!-- スペイン語の辞書 / Diccionario español -->
-<script src="i18n.js"></script><!-- 言語の切りかえ / Cambio de idioma -->
-<script src="app-head.js"></script>
+<link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css?k=1231151534">
+<script src="vendor/leaflet-1.9.4/leaflet.js?k=1231151534"></script>
+<script src="config.js?k=1231151534"></script><!-- GASのURLと、会衆ごとの設定はこのファイルに書きます（無ければ試作モード） -->
+<script src="i18n-es.js?k=1231151534"></script><script src="i18n-es-chizu.js?k=1231151534"></script><script src="i18n-es-kyoukai.js?k=1231151534"></script><script src="i18n-es-tokubetsu.js?k=1231151534"></script><script src="i18n-es-guruchu.js?k=1231151534"></script><script src="i18n-es-meibo.js?k=1231151534"></script><script src="i18n-es-shikai.js?k=1231151534"></script><script src="i18n-es-tenken.js?k=1231151534"></script><script src="i18n-es-kaizen.js?k=1231151534"></script><script src="i18n-es-osusume.js?k=1231151534"></script><script src="i18n-es-houkoku.js?k=1231151534"></script><script src="i18n-es-joukyou.js?k=1231151534"></script><script src="i18n-es-shinai.js?k=1231151534"></script><script src="i18n-es-obi.js?k=1231151534"></script><script src="i18n-es-sakai.js?k=1231151534"></script><script src="i18n-es-ichi.js?k=1231151534"></script><!-- スペイン語の辞書 / Diccionario español -->
+<script src="i18n.js?k=1231151534"></script><!-- 言語の切りかえ / Cambio de idioma -->
+<script src="app-head.js?k=1231151534"></script>
 <style>
 /* ===== 基本の色と文字 ===== */
 :root{
@@ -2237,30 +2237,31 @@ body.renshu #btnUpd{display:none!important}
 <div id="joinScreen" hidden></div>
 <div id="blocker" hidden><div class="blockbox" role="alert"><h2 id="blockTitle"></h2><p id="blockMsg"></p><div class="ldprog light" id="blockProg" hidden></div><p class="muted" id="blockDetail" hidden></p><button type="button" class="btn primary block" id="blockRetry" hidden>もう一度読み込む</button></div></div>
 
-<script src="app.js"></script><script src="obi.js"></script><!-- みんなの奉仕のひと言：文と選び方（2026-11-17） --><script src="chizu-okuru.js"></script><script src="heya-wake.js"></script><!-- 区域カードの「印刷・送る」（2026-11-08） --><script src="ichi.js"></script><!-- 現在地をなかまに知らせる（2026-12-05） -->
-<script src="tsuzuki.js"></script>  
-<script src="schedule.js"></script>
-<script src="kantan.js"></script>
-<script src="kangaeru.js"></script>
-<script src="chizu.js"></script><script src="tochi-kugiri.js"></script><!-- 土地の区切り（登記所備付地図の筆の線）：地図とS-12に出す（2026-11-13） -->
-<script src="sakai.js"></script><!-- 会衆の境（S-54）：区域とは別の破線で地図に出す・取り込み・取りこぼしの幅の判定（2026-11-18） -->
-<script src="apt-import.js"></script>
-<script src="apt-wizard.js"></script>
-<script src="apt-heya.js"></script>
-<script src="naoshi.js"></script><!-- まちがえた記録の直し方・二世帯住宅 -->
-<script src="kyohi.js"></script><!-- 係の画面の「拒否」：一覧・エクセル／マイマップの取り込み・地図でえらぶ -->
-<script src="chui.js"></script><script src="kml-koushin.js"></script><script src="gaikokugo.js"></script><!-- 注意（！）の印：地図の！・記録の画面の注意・家の編集の「この家の印」・係の一覧 -->
-<script src="help.js"></script><!-- 区域係の設定の「？」の説明（文はこのファイルだけで直せます） -->
-<script src="douga.js"></script>
-<script src="kyoukai.js"></script><!-- 区域の線を直す（区域係だけ）：区域をえらんで、形を直す・となりに合わせる・分ける・1つにする・すき間と重なり --><!-- 使い方の動画（動画の一覧と文はこのファイルだけで直せます） -->
-<script src="torikomi.js"></script><!-- 区域係の「区域の線・取り込み」：線を引く・直す・消す、えらんだものだけを取り込む（2026-10-21） -->
-<script src="tokubetsu.js"></script><!-- 特別区域を決めた件数ずつのカードに分ける・ふつうの区域カードから外す切りかえ（2026-10-21） -->
-<script src="nozoku.js"></script><!-- 受け取る前に、地図で場所を見る（2026-10-21） -->
-<script src="houkoku.js"></script><script src="iken.js"></script><!-- こまったこと・提案（2026-11-05） --><!-- 奉仕報告を会衆の報告システム（S21）に送る：奉仕時間を使う人の月末の報告・係のつなぎ方（2026-10-27） -->
-<script src="meibo.js"></script><!-- 名簿（グループ表のPDF）から、人とグループをまとめて直す（区域係だけ・2026-10-24） -->
-<script src="guruchu.js"></script><!-- グループの中心：区域係が地図に置き、グループ奉仕の区域の近さに使う（2026-10-23） -->
-<script src="joukyou-graph.js"></script><!-- 状況の「区域カードと留守宅カード」のグラフ（schedule.js のあと・kimari.js の前に読む。2026-10-31） -->
-<script src="bunseki.js"></script><!-- 区域係の「状況」の「分析用に書き出す」：AI に渡す集計（名前・住所なし。2026-11-28） -->
-<script src="kimari.js"></script><!-- 区域係の設定タブ「区域の決まり」の整理。状況の見出しの［⚙ 決まり］から設定へ飛ぶ（2026-10-25／2026-11-09 見直し・いちばん最後に読む） -->
+<script src="app.js?k=1231151534"></script><script src="obi.js?k=1231151534"></script><!-- みんなの奉仕のひと言：文と選び方（2026-11-17） --><script src="chizu-okuru.js?k=1231151534"></script><script src="heya-wake.js?k=1231151534"></script><!-- 区域カードの「印刷・送る」（2026-11-08） --><script src="ichi.js?k=1231151534"></script><!-- 現在地をなかまに知らせる（2026-12-05） -->
+<script src="tsuzuki.js?k=1231151534"></script>  
+<script src="schedule.js?k=1231151534"></script>
+<script src="kantan.js?k=1231151534"></script>
+<script src="kangaeru.js?k=1231151534"></script>
+<script src="chizu.js?k=1231151534"></script><script src="tochi-kugiri.js?k=1231151534"></script><!-- 土地の区切り（登記所備付地図の筆の線）：地図とS-12に出す（2026-11-13） -->
+<script src="sakai.js?k=1231151534"></script><!-- 会衆の境（S-54）：区域とは別の破線で地図に出す・取り込み・取りこぼしの幅の判定（2026-11-18） -->
+<script src="apt-import.js?k=1231151534"></script>
+<script src="apt-wizard.js?k=1231151534"></script>
+<script src="apt-heya.js?k=1231151534"></script>
+<script src="naoshi.js?k=1231151534"></script><!-- まちがえた記録の直し方・二世帯住宅 -->
+<script src="kyohi.js?k=1231151534"></script><!-- 係の画面の「拒否」：一覧・エクセル／マイマップの取り込み・地図でえらぶ -->
+<script src="chui.js?k=1231151534"></script><script src="kml-koushin.js?k=1231151534"></script><script src="gaikokugo.js?k=1231151534"></script><!-- 注意（！）の印：地図の！・記録の画面の注意・家の編集の「この家の印」・係の一覧 -->
+<script src="help.js?k=1231151534"></script><!-- 区域係の設定の「？」の説明（文はこのファイルだけで直せます） -->
+<script src="douga.js?k=1231151534"></script>
+<script src="kyoukai.js?k=1231151534"></script><!-- 区域の線を直す（区域係だけ）：区域をえらんで、形を直す・となりに合わせる・分ける・1つにする・すき間と重なり --><!-- 使い方の動画（動画の一覧と文はこのファイルだけで直せます） -->
+<script src="torikomi.js?k=1231151534"></script><!-- 区域係の「区域の線・取り込み」：線を引く・直す・消す、えらんだものだけを取り込む（2026-10-21） -->
+<script src="tokubetsu.js?k=1231151534"></script><!-- 特別区域を決めた件数ずつのカードに分ける・ふつうの区域カードから外す切りかえ（2026-10-21） -->
+<script src="nozoku.js?k=1231151534"></script><!-- 受け取る前に、地図で場所を見る（2026-10-21） -->
+<script src="houkoku.js?k=1231151534"></script><script src="iken.js?k=1231151534"></script><!-- こまったこと・提案（2026-11-05） --><!-- 奉仕報告を会衆の報告システム（S21）に送る：奉仕時間を使う人の月末の報告・係のつなぎ方（2026-10-27） -->
+<script src="meibo.js?k=1231151534"></script><!-- 名簿（グループ表のPDF）から、人とグループをまとめて直す（区域係だけ・2026-10-24） -->
+<script src="guruchu.js?k=1231151534"></script><!-- グループの中心：区域係が地図に置き、グループ奉仕の区域の近さに使う（2026-10-23） -->
+<script src="joukyou-graph.js?k=1231151534"></script><!-- 状況の「区域カードと留守宅カード」のグラフ（schedule.js のあと・kimari.js の前に読む。2026-10-31） -->
+<script src="bunseki.js?k=1231151534"></script><!-- 区域係の「状況」の「分析用に書き出す」：AI に渡す集計（名前・住所なし。2026-11-28） -->
+<script src="kimari.js?k=1231151534"></script><!-- 区域係の設定タブ「区域の決まり」の整理。状況の見出しの［⚙ 決まり］から設定へ飛ぶ（2026-10-25／2026-11-09 見直し・いちばん最後に読む） -->
+<script src="kid.js?k=1231151534"></script>
 </body>
 </html>
