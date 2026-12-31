@@ -39,10 +39,10 @@ for m in tar.getmembers():
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(tar.extractfile(m).read())
 (out / 'config.js').write_text(CONFIG, encoding='utf-8')
-# 「こまったこと・提案を送る」：サーバーがなくても入口と送る画面を見られるようにする（送れる人の決まりは本番と同じ。送るを押しても、どこにも送らない）
+# 「こまったこと・提案を送る」：サーバーがなくても入口と送る画面を見られるようにする（本番は係の設定で送れる人だけ。確認用のページでは、「使う人」がだれでも出す。送るを押しても、どこにも送らない）
 ik = out / 'iken.js'
 t = ik.read_text(encoding='utf-8')
-for a, b in (("if (!LIVE || !D() || Number(st().ikenOn) !== 1) return false;", "if (!D() || RENSHU) return false;"),
+for a, b in (("if (!LIVE || !D() || Number(st().ikenOn) !== 1) return false;", "return !!D() && !RENSHU; // 確認用のページでは、「使う人」がだれでも出す"),
              ("    const ph = photos.slice(0, PH_MAX);\n", "    sheetGuard = null; closeSheet(); photos = []; toast('確認用のページなので、送っていません'); return;\n    const ph = photos.slice(0, PH_MAX);\n")):
     assert t.count(a) == 1, a
     t = t.replace(a, b)
