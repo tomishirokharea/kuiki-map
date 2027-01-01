@@ -72,7 +72,7 @@ for (const [vp, tag] of PHONE ? [[PHONE.viewport, ENGINE === 'webkit' ? 'iPhone'
   // OE-7（2027-01-01）：縮めた地図の番号の札は、目印（会館・学校など）の印と名前に重ねない。よける場所がなければ親の番号は出さない
   const over = () => pg.evaluate(() => {
     const box = s => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(r => r.width);
-    const lm = box('#map .lm-mark > span').concat(box('#map .lm-label > span')), lab = box('#map .duelab > span');
+    const lm = box('#map .lm-mark > span'), lab = box('#map .duelab > span');
     return { lm: lm.length, lab: lab.length, hit: lab.filter(a => lm.some(b => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)).length };
   });
   await pg.evaluate(async () => {
@@ -96,17 +96,37 @@ for (const [vp, tag] of PHONE ? [[PHONE.viewport, ENGINE === 'webkit' ? 'iPhone'
     [['14', 127.6760], ['33', 127.6820]].forEach(([p, ln]) => { for (let i = 0; i < 3; i++) list.push({ id: `c${p}-${i + 1}`, no: `${p}-${i + 1}`, pno: p, name: '', polygon: sq(26.1820, ln + 0.0011 * i, 0.0009, 0.0011), ...(i ? {} : { pp: sq(26.1820, ln, 0.0009, 0.0033) }), helpers: [], parts: [] }); });
     D().territories.length = 0; D().territories.push(...list); D().houses.length = 0; showView('map'); return list.length;
   });
+  await pg.waitForTimeout(900); // 地図を開いた直後の位置合わせが終わってから動かす
   // 地図を動かした直後（目印の描き直しがあと）でも重ならないように、動かしてから待つ
   for (const [i, z] of [15, 14, 15].entries()) {
     await view(z); await pg.waitForTimeout(600);
     const o = await over(); await shot('5-mejirushi-' + i);
-    ok(o.lm > 0 && o.hit === 0, `OE-7 [${tag}] 拡大${z}：番号の札が目印に重ならない`, o);
+    ok(o.lm > 0 && o.hit === 0, `OE-7 [${tag}] 拡大${z}：番号の札が目印の印に重ならない`, o);
   }
   // OE-8：目印を出さない設定にすると（「?」の「目印を出す」を切る）、親の番号はすぐ全部出る
   await pg.evaluate(() => { lsSet('kuiki_lm_on', '0'); window.lmRepaint(); }); await pg.waitForTimeout(500);
   const back = await labels(); ok(back.includes('14') && back.includes('33'), `OE-8 [${tag}] 目印を出さないときは親の番号が全部出る`, back);
   await pg.evaluate(() => { lsSet('kuiki_lm_on', '1'); window.lmRepaint(); }); await pg.waitForTimeout(500);
   ok((await over()).hit === 0, `OE-8b [${tag}] 目印を出し直すと、また重ならない`, await over());
+  // OE-9：印が離れていて名前だけが区域にかかるときは、親の番号を消さない（監査 2027-01-01 High）
+  await pg.evaluate(() => { window.KZ.landmarks(); D().territories.forEach(t => { t.name = ''; }); });
+  await pg.evaluate(async () => {
+    const items = [{ id: 'far1', name: 'とても長い名前の目印です', kind: 'kaikan', lat: 26.18175, lng: 127.67765, src: '', rev: 20, del: 0 }];
+    await IDB.set('lm_v1', { rev: 20, items });
+  });
+  await pg.reload(); await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data && window.KZ); await pg.waitForTimeout(1200);
+  await pg.evaluate(() => {
+    document.querySelectorAll('.splash,#splash,#hello').forEach(e => e.remove());
+    const n = document.getElementById('news'); if (n) n.hidden = true;
+    const sq = (la, ln, h, w) => [[la, ln], [la, ln + w], [la - h, ln + w], [la - h, ln]];
+    D().territories.length = 0;
+    for (let i = 0; i < 3; i++) D().territories.push({ id: 'd' + i, no: `14-${i + 1}`, pno: '14', name: '', polygon: sq(26.1820, 127.6760 + 0.0011 * i, 0.0009, 0.0011), ...(i ? {} : { pp: sq(26.1820, 127.6760, 0.0009, 0.0033) }), helpers: [], parts: [] });
+    D().houses.length = 0; showView('map');
+  });
+  await pg.waitForTimeout(900);
+  await view(15); await pg.waitForTimeout(600);
+  const far = await labels(); await shot('6-namae');
+  ok(far.includes('14') && (await over()).hit === 0, `OE-9 [${tag}] 名前だけがかかるときは親の番号が出る`, far);
   ok(!errs.length, `OE-6 [${tag}] 画面のエラーがない`, errs);
   await ctx.close();
 }

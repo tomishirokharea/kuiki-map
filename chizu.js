@@ -644,7 +644,7 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
     //    renderHouses からのときは、schedule.js の renderHouses の包みが出し直すので、ここでは呼ばない（二度にしない）
     // 目印の印・名前の出方が変わったときも出し直す（番号の札は目印もよけるため・2027-01-01）
     const sig = hs.filter(e => e.put).map(e => e.c.lat + ',' + e.c.lng + ',' + e.c.cls + ',' + e.c.text)
-      .concat(lms.filter(e => !e.dup).map(e => e.it.id + (e.put ? '+' : ''))).join('\n') + (lms.length ? '|' + z : '');
+      .concat(lms.filter(e => !e.dup).map(e => [e.it.id, e.it.lat, e.it.lng, e.put ? e.t : ''].join(','))).join('\n') + (lms.length ? '|' + z : '');
     if (sig !== hnSig) {
       hnSig = sig;
       if (!fromHouses && typeof window.repaintTerrLabels === 'function') window.repaintTerrLabels();
