@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.258"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.259"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp; media-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1551,6 +1551,16 @@ header.top h1,header.top .pill{flex:none;white-space:nowrap}
 #whoName{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 下のタブ：文字を折り返さない。大きい文字では「区域カード」を「カード」にする */
 nav.tabs button{white-space:nowrap;overflow:hidden}
+/* 名前の長いタブ（区域カード・係の画面）は、短いタブ（地図など）のあいた所を使う。それでも入らないときは fitTabs（app.js）が字を小さくする */
+nav.tabs{grid-template-columns:repeat(var(--tabs,4),minmax(max-content,1fr))}
+nav.tabs button{padding-left:1px;padding-right:1px}
+nav.tabs.measure{grid-template-columns:repeat(var(--tabs,4),max-content)!important;justify-content:start}
+nav.tabs.measure button{font-weight:700}
+nav.tabs.tight{grid-template-columns:repeat(var(--tabs,4),minmax(0,1fr))}
+nav.tabs.tight button{white-space:normal;overflow-wrap:anywhere;line-height:1.15;text-align:center}
+nav.tabs.tight .tabbadge{white-space:nowrap}
+nav.tabs .tabbadge{left:auto;right:max(0px,calc(50% - 34px))} /* 数字がせまい欄の外へ出て切れないように */
+@media (orientation:landscape) and (max-height:540px){nav.tabs .tabbadge{right:auto;left:2px;top:0}} /* 横向き：絵と名前が横並びなので、数字が「係の画面」の字にかぶらないよう左の端へ */
 body.big nav.tabs button{font-size:14px}
 body.big nav.tabs.many button{font-size:11.5px;letter-spacing:-.06em}
 body.big nav.tabs .tl-long{display:none}
