@@ -37,6 +37,11 @@ jobs:
           python3 -m http.server 8765 >/dev/null 2>&1 &
           sleep 1
           node tools/tanmatsu-kakunin.mjs 8765 tanmatsu-gazou
+      - name: 下のタブの名前が欠けないか確かめる
+        if: always()
+        run: |
+          curl -sf -o /dev/null http://localhost:8765/index.html || { python3 -m http.server 8765 >/dev/null 2>&1 & sleep 1; }
+          node tools/shita-tab-test.mjs tanmatsu-gazou/shita-tab
       - name: 画像と結果を残す
         if: always()
         uses: actions/upload-artifact@v4

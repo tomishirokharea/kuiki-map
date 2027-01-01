@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.258';
+var APP_JS_VER = '2026.13.259';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3239,6 +3239,9 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 /* 起動時のお知らせに出すのは news: 1 の印がある変更だけ（見た目や使い方が大きく変わるとき。出すかは毎回 R A さんに確かめる・2026-11-21）。
    印の無い変更も、設定のいちばん下の版を押すと「変更の一覧」で見られる */
 const CHANGELOG = [
+  { v: '2026.13.259', items: [ // 起動時のお知らせには出さない（不具合の直し・2027-01-01 R A さんの声）
+    ['直', '下のタブの名前（係の人の「区域カード」など）の端が欠けることがあったのを直しました。'],
+  ] },
   { v: '2026.13.258', items: [ // 起動時のお知らせには出さない（R A さん 2026-12-31「お知らせなしで公開」）
     ['地', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。どのタブでも同じ使い方の動画が出ます。地図では、いちばん上の行から区域のようすと印の見かたも見られます。'],
     ['使', '指の動きで分かる短い使い方の動画を見られるようにしました（6本。字幕と声の説明つき・電波のある所で）。「ヘルプ」の「使い方の動画」を押すと、一覧が開きます。'],
@@ -19038,6 +19041,30 @@ function updateTabs() {
   $('#tabs').style.setProperty('--tabs', nTabs);
   $('#tabs').classList.toggle('many', nTabs >= 6); // 6つのときは、大きい文字でも名前が切れないように少し小さく
 }
+/* 下のタブの名前が欠けないようにする（係は6つになり「区域カード」の字が切れていた）。
+   ふだんの字の大きさで、名前の長さに合わせて幅を分ける。全部は入らないときだけ、全部の字を同じだけ小さくする（8pxまで）。
+   画面の横にたてに並ぶ形（PC）では何もしない */
+function fitTabs() {
+  const nav = $('#tabs'), bs = $$('#tabs > button').filter(b => !b.hidden);
+  $$('#tabs > button').forEach(b => { b.style.fontSize = ''; });
+  if (!bs.length || !nav.clientWidth || getComputedStyle(nav).display !== 'grid') return;
+  let fs = parseFloat(getComputedStyle(bs[0]).fontSize);
+  while (nav.scrollWidth > nav.clientWidth + 1 && fs > 8) {
+    fs -= 0.5;
+    bs.forEach(b => { b.style.fontSize = fs + 'px'; });
+  }
+}
+/* タブの数・言葉・表示（かんたん/くわしい・文字の大きさ・言語）・画面の幅が変わったら、合わせ直す */
+function watchTabs() {
+  let wait = false;
+  const later = () => { if (wait) return; wait = true; requestAnimationFrame(() => { wait = false; fitTabs(); }); };
+  const mo = new MutationObserver(later);
+  mo.observe($('#tabs'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  [document.documentElement, document.body].forEach(e => mo.observe(e, { attributes: true, attributeFilter: ['class', 'style', 'lang'] }));
+  window.addEventListener('resize', later);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  later();
+}
 function fillWho() {
   $('#whoSel').innerHTML = D().users.map(u => `<option value="${esc(u.id)}"${u.id === D().currentUser ? ' selected' : ''}>${esc(u.name)}</option>`).join('');
 }
@@ -19124,6 +19151,7 @@ function bindStatic() {
   bindHome();
   bindReco();
   bindSwipe();
+  watchTabs();
   $('#splash').addEventListener('click', () => hideSplash(true));
   watchResume();
   watchUpdate();
