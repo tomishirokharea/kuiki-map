@@ -19042,17 +19042,28 @@ function updateTabs() {
   $('#tabs').classList.toggle('many', nTabs >= 6); // 6つのときは、大きい文字でも名前が切れないように少し小さく
 }
 /* 下のタブの名前が欠けないようにする（係は6つになり「区域カード」の字が切れていた）。
-   ふだんの字の大きさで、名前の長さに合わせて幅を分ける。全部は入らないときだけ、全部の字を同じだけ小さくする（8pxまで）。
+   ふだんの字の大きさで、名前の長さに合わせて幅を分ける。全部は入らないときだけ、全部の字を同じだけ小さくする（10pxまで）。
+   それでも入らないとき（スペイン語で文字をとても大きくしたせまいスマホ）は、同じ幅に分けて名前を折り返す。タブは画面の外に出さない。
+   開いているタブは太字で少し幅が増えるので、全部を太字にして測る（どのタブを開いていても、同じ形にするため）。
    画面の横にたてに並ぶ形（PC）では何もしない */
 function fitTabs() {
-  const nav = $('#tabs'), bs = $$('#tabs > button').filter(b => !b.hidden);
-  $$('#tabs > button').forEach(b => { b.style.fontSize = ''; });
+  const nav = $('#tabs'), all = $$('#tabs > button'), bs = all.filter(b => !b.hidden);
+  nav.classList.remove('tight', 'measure');
+  nav.style.gridTemplateColumns = '';
+  all.forEach(b => { b.style.fontSize = ''; });
   if (!bs.length || !nav.clientWidth || getComputedStyle(nav).display !== 'grid') return;
-  let fs = parseFloat(getComputedStyle(bs[0]).fontSize);
-  while (nav.scrollWidth > nav.clientWidth + 1 && fs > 8) {
-    fs -= 0.5;
+  nav.classList.add('measure'); // 太字・名前の長さぴったりの幅
+  let fs = parseFloat(getComputedStyle(bs[0]).fontSize), ws;
+  const measure = () => { ws = bs.map(b => b.offsetWidth + 1); return ws.reduce((x, w) => x + w, 0) <= nav.clientWidth; };
+  let fits = measure();
+  while (!fits && fs > 10) {
+    fs = Math.max(10, fs - 0.5);
     bs.forEach(b => { b.style.fontSize = fs + 'px'; });
+    fits = measure();
   }
+  nav.classList.remove('measure');
+  if (fits) nav.style.gridTemplateColumns = ws.map(w => `minmax(${w}px,1fr)`).join(' ');
+  else nav.classList.add('tight');
 }
 /* タブの数・言葉・表示（かんたん/くわしい・文字の大きさ・言語）・画面の幅が変わったら、合わせ直す */
 function watchTabs() {
@@ -19062,7 +19073,10 @@ function watchTabs() {
   mo.observe($('#tabs'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   [document.documentElement, document.body].forEach(e => mo.observe(e, { attributes: true, attributeFilter: ['class', 'style', 'lang'] }));
   window.addEventListener('resize', later);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(later);
+    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', later); // 設定で選んだ文字の種類が、あとから届いたとき
+  }
   later();
 }
 function fillWho() {

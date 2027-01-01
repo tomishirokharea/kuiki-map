@@ -1554,6 +1554,11 @@ nav.tabs button{white-space:nowrap;overflow:hidden}
 /* 名前の長いタブ（区域カード・係の画面）は、短いタブ（地図など）のあいた所を使う。それでも入らないときは fitTabs（app.js）が字を小さくする */
 nav.tabs{grid-template-columns:repeat(var(--tabs,4),minmax(max-content,1fr))}
 nav.tabs button{padding-left:1px;padding-right:1px}
+nav.tabs.measure{grid-template-columns:repeat(var(--tabs,4),max-content)!important;justify-content:start}
+nav.tabs.measure button{font-weight:700}
+nav.tabs.tight{grid-template-columns:repeat(var(--tabs,4),minmax(0,1fr))}
+nav.tabs.tight button{white-space:normal;overflow-wrap:anywhere;line-height:1.15;text-align:center}
+nav.tabs.tight .tabbadge{white-space:nowrap}
 nav.tabs .tabbadge{left:auto;right:max(0px,calc(50% - 34px))} /* 数字がせまい欄の外へ出て切れないように */
 @media (orientation:landscape) and (max-height:540px){nav.tabs .tabbadge{right:auto;left:2px;top:0}} /* 横向き：絵と名前が横並びなので、数字が「係の画面」の字にかぶらないよう左の端へ */
 body.big nav.tabs button{font-size:14px}

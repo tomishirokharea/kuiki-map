@@ -18,17 +18,17 @@ for (const name of (process.env.ENGINES || 'webkit,chromium').split(',')) {
     await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data);
     await pg.waitForTimeout(1500);
     await pg.evaluate(() => document.querySelectorAll('#splash,#hello').forEach(e => e.remove()));
-    for (const role of ['user', 'overseer', 'admin']) for (const mode of ['simple', 'detail']) for (const size of ['normal', 'large', 'xlarge']) {
+    for (const role of ['user', 'overseer', 'admin']) for (const mode of ['simple', 'detail']) for (const size of ['normal', 'large', 'xlarge', 'pct160']) {
       const ok = await pg.evaluate(([role, mode, size]) => {
         const u = D().users.find(u => role === 'admin' ? u.role === 'admin' : role === 'overseer' ? u.role !== 'admin' && u.overseer : u.role !== 'admin' && !u.overseer && !u.leader);
         if (!u) return false;
-        D().currentUser = u.id; Object.assign(UI, { mode, size }); uiSave(); applyUi(); updateTabs(); showView('cards');
+        D().currentUser = u.id; Object.assign(UI, { mode, size, pct: undefined }); if (size.startsWith('pct')) Object.assign(UI, { size: 'normal', pct: +size.slice(3) }); uiSave(); applyUi(); updateTabs(); showView('cards');
         const bd = document.getElementById('tabBadge'); if (role === 'admin') { bd.textContent = '17'; bd.hidden = false; }
         return true;
       }, [role, mode, size]);
       if (!ok) continue;
       await pg.waitForTimeout(100);
-      const r = await pg.evaluate(() => {
+      const look = () => pg.evaluate(() => {
         const nav = document.getElementById('tabs'), bs = [...nav.children].filter(b => !b.hidden);
         const clip = [];
         if (nav.scrollWidth > nav.clientWidth + 1) clip.push('帯ごと' + (nav.scrollWidth - nav.clientWidth));
@@ -40,8 +40,19 @@ for (const name of (process.env.ENGINES || 'webkit,chromium').split(',')) {
             for (const q of rg.getClientRects()) if (q.width && (q.left < box.left - 1 || q.right > box.right + 1)) clip.push(b.innerText.replace(/\s+/g, ' '));
           }
         }
-        return { clip, n: bs.length, fs: getComputedStyle(bs[0]).fontSize };
+        const right = Math.max(...bs.map(b => b.getBoundingClientRect().right));
+        if (right > innerWidth + 1) clip.push('画面の外' + Math.round(right - innerWidth));
+        return { clip, n: bs.length, fs: getComputedStyle(bs[0]).fontSize, shape: bs.map(b => b.offsetWidth).join(',') + '/' + getComputedStyle(bs[0]).fontSize };
       });
+      const r = await look();
+      // どのタブを開いていても、欠けず・同じ形（係の画面は、かんたん表示の区域係だけ全体の字が小さくなるので比べない）
+      for (const v of ['home', 'map', 'reco', 'follow']) {
+        await pg.evaluate(v => showView(v), v);
+        await pg.waitForTimeout(80);
+        const r2 = await look();
+        r.clip.push(...r2.clip);
+        if (r2.shape !== r.shape) r.clip.push(`${v}で形がちがう ${r.shape} → ${r2.shape}`);
+      }
       n++;
       const tag = `${name}-${lang}-${w}-${role}-${mode}-${size}`;
       if (out) await pg.locator('#tabs').screenshot({ path: `${out}/${tag}.png` });
