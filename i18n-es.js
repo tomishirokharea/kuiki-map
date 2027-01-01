@@ -6,6 +6,7 @@
    ========================================================= */
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = {
+"地図を縮めたとき、区域の番号が、会館や学校などの目印に重ならないようにしました。": "Al alejar el mapa, los números de los territorios ya no tapan los puntos de referencia (salón del reino, escuelas, etc.).",
 "試作版": "versión de prueba",
 "使う人": "Usuario",
 "新しい版があります。押すと更新します": "Hay una versión nueva. Toque para actualizar",

@@ -3,14 +3,17 @@
 //  OE-1 縮めると親の番号だけ／OE-2 拡大すると枝番だけ／OE-3 枝番でない区域はいつも自分の番号
 //  OE-4 縮めていても、えらんだ枝番は「14-2」で出て、その親の「14」は出ない
 //  OE-5 「期限：入」：縮めると記号つきの親の番号・押すと拡大して枝番が出る／OE-6 画面のエラーがない
-import { chromium } from 'playwright';
+// ENGINE=webkit で iPhone（WebKit）の画面、ENGINE=android で Android（Pixel 7）の画面を再現する。MOJI=xlarge で文字とても大きく
+import { chromium, webkit, devices } from 'playwright';
+const ENGINE = process.env.ENGINE || '';
+const PHONE = ENGINE === 'webkit' ? devices['iPhone 13'] : ENGINE === 'android' ? devices['Pixel 7'] : null;
 const port = process.argv[2] || '8765';
 const CFG = "window.KUIKI_CONFIG={apiUrl:'',lang:'ja',homeView:[26.18,127.68],homeZoom:16,ageData:true};";
-const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
+const b = ENGINE === 'webkit' ? await webkit.launch() : await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 let ng = 0, all = 0;
 const ok = (c, name, got) => { all++; if (!c) ng++; console.log((c ? 'OK  ' : 'NG  ') + name + (c ? '' : `  → ${JSON.stringify(got)}`)); };
-for (const [vp, tag] of [[{ width: 390, height: 800 }, 'スマホ'], [{ width: 1280, height: 800 }, 'パソコン']]) {
-  const ctx = await b.newContext({ viewport: vp, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', deviceScaleFactor: process.env.SHOT ? 2 : 1 });
+for (const [vp, tag] of PHONE ? [[PHONE.viewport, ENGINE === 'webkit' ? 'iPhone' : 'Android']] : [[{ width: 390, height: 800 }, 'スマホ'], [{ width: 1280, height: 800 }, 'パソコン']]) {
+  const ctx = await b.newContext({ ...(PHONE ? { userAgent: PHONE.userAgent, isMobile: PHONE.isMobile, hasTouch: PHONE.hasTouch } : {}), viewport: vp, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', deviceScaleFactor: process.env.SHOT ? 2 : 1 });
   const pg = await ctx.newPage();
   const errs = []; pg.on('pageerror', e => errs.push(String(e)));
   await pg.route('**/*', r => /gsi\.go\.jp|fonts\.g|script\.google|open-meteo/.test(r.request().url()) ? r.abort() : r.continue());
@@ -18,6 +21,7 @@ for (const [vp, tag] of [[{ width: 390, height: 800 }, 'スマホ'], [{ width: 1
   await pg.goto(`http://localhost:${port}/index.html`);
   await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data && typeof openTerr === 'function');
   await pg.waitForTimeout(1000);
+  if (process.env.MOJI) await pg.evaluate(size => { UI.size = size; uiSave(); applyUi(); }, process.env.MOJI);
   await pg.evaluate(() => {
     document.querySelectorAll('.splash,#splash,#hello').forEach(e => e.remove());
     const n = document.getElementById('news'); if (n) n.hidden = true;
@@ -36,7 +40,7 @@ for (const [vp, tag] of [[{ width: 390, height: 800 }, 'スマホ'], [{ width: 1
   await pg.waitForTimeout(800);
   const labels = () => pg.evaluate(() => [...document.querySelectorAll('.duelab')].map(e => e.textContent.trim()).sort());
   const view = async z => { await pg.evaluate(z => { map.invalidateSize(); map.setView([26.1810, 127.6802], z, { animate: false }); repaintTerrLabels(); }, z); await pg.waitForTimeout(500); };
-  const shot = async n => { if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/oya-${tag}-${n}.png` }); };
+  const shot = async n => { if (process.env.SHOT) await pg.screenshot({ path: `${process.env.SHOT}/oya-${tag}${process.env.MOJI ? '-' + process.env.MOJI : ''}-${n}.png` }); };
   await view(15); let l = await labels(); await shot('1-chijime');
   ok(l.includes('14') && l.includes('33') && !l.some(t => t.includes('-')), `OE-1 [${tag}] 縮めると親の番号`, l);
   ok(l.includes('7'), `OE-3a [${tag}] 縮めても枝番でない区域の番号`, l);
@@ -65,6 +69,44 @@ for (const [vp, tag] of [[{ width: 390, height: 800 }, 'スマホ'], [{ width: 1
     l = await labels(); ok(l.some(t => /41-/.test(t)), `OE-5c [${tag}] 細長い親も押すと枝番`, l);
     await pg.evaluate(() => document.querySelector('[data-dmtog]').click());
   } else console.log(`--  OE-5 [${tag}] 「期限」のボタンが出ない見本`);
+  // OE-7（2027-01-01）：縮めた地図の番号の札は、目印（会館・学校など）の印と名前に重ねない。よける場所がなければ親の番号は出さない
+  const over = () => pg.evaluate(() => {
+    const box = s => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(r => r.width);
+    const lm = box('#map .lm-mark > span').concat(box('#map .lm-label > span')), lab = box('#map .duelab > span');
+    return { lm: lm.length, lab: lab.length, hit: lab.filter(a => lm.some(b => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)).length };
+  });
+  await pg.evaluate(async () => {
+    const sq = (la, ln, h, w) => [[la, ln], [la, ln + w], [la - h, ln + w], [la - h, ln]];
+    const list = [];
+    [['14', 127.6760], ['33', 127.6820]].forEach(([p, ln]) => { for (let i = 0; i < 3; i++) list.push({ id: `c${p}-${i + 1}`, no: `${p}-${i + 1}`, pno: p, name: '', polygon: sq(26.1820, ln + 0.0011 * i, 0.0009, 0.0011), ...(i ? {} : { pp: sq(26.1820, ln, 0.0009, 0.0033) }), helpers: [], parts: [] }); });
+    D().territories.length = 0; D().territories.push(...list);
+    // 親14の番号が出る場所に会館、親33の全体をおおうように目印をならべる
+    const items = [{ id: 'k1', name: '王国会館', kind: 'kaikan', lat: 26.18155, lng: 127.67765, src: '', rev: 1 }];
+    for (let i = 0; i < 7; i++) items.push({ id: 'p' + i, name: '公園' + i, kind: 'kaikan', lat: 26.18155, lng: 127.6820 + 0.00055 * i, src: '', rev: 1 });
+    await IDB.set('lm_v1', { rev: 9, items });
+  });
+  await pg.reload();
+  await pg.waitForFunction(() => typeof Store !== 'undefined' && Store.data && window.KZ);
+  await pg.waitForTimeout(1200);
+  const terrs = await pg.evaluate(() => {
+    document.querySelectorAll('.splash,#splash,#hello').forEach(e => e.remove());
+    const n = document.getElementById('news'); if (n) n.hidden = true;
+    const sq = (la, ln, h, w) => [[la, ln], [la, ln + w], [la - h, ln + w], [la - h, ln]];
+    const list = [];
+    [['14', 127.6760], ['33', 127.6820]].forEach(([p, ln]) => { for (let i = 0; i < 3; i++) list.push({ id: `c${p}-${i + 1}`, no: `${p}-${i + 1}`, pno: p, name: '', polygon: sq(26.1820, ln + 0.0011 * i, 0.0009, 0.0011), ...(i ? {} : { pp: sq(26.1820, ln, 0.0009, 0.0033) }), helpers: [], parts: [] }); });
+    D().territories.length = 0; D().territories.push(...list); D().houses.length = 0; showView('map'); return list.length;
+  });
+  // 地図を動かした直後（目印の描き直しがあと）でも重ならないように、動かしてから待つ
+  for (const [i, z] of [15, 14, 15].entries()) {
+    await view(z); await pg.waitForTimeout(600);
+    const o = await over(); await shot('5-mejirushi-' + i);
+    ok(o.lm > 0 && o.hit === 0, `OE-7 [${tag}] 拡大${z}：番号の札が目印に重ならない`, o);
+  }
+  // OE-8：目印を出さない設定にすると（「?」の「目印を出す」を切る）、親の番号はすぐ全部出る
+  await pg.evaluate(() => { lsSet('kuiki_lm_on', '0'); window.lmRepaint(); }); await pg.waitForTimeout(500);
+  const back = await labels(); ok(back.includes('14') && back.includes('33'), `OE-8 [${tag}] 目印を出さないときは親の番号が全部出る`, back);
+  await pg.evaluate(() => { lsSet('kuiki_lm_on', '1'); window.lmRepaint(); }); await pg.waitForTimeout(500);
+  ok((await over()).hit === 0, `OE-8b [${tag}] 目印を出し直すと、また重ならない`, await over());
   ok(!errs.length, `OE-6 [${tag}] 画面のエラーがない`, errs);
   await ctx.close();
 }
