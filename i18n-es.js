@@ -6,6 +6,7 @@
    ========================================================= */
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = {
+"地図を縮めたとき、区域の番号が、会館や学校などの目印の印にかぶらないようにしました（場所がない番号は、拡大すると出ます）。": "Al alejar el mapa, los números de los territorios ya no tapan los iconos de los puntos de referencia (salón del reino, escuelas, etc.). Si no hay sitio, el número aparece al acercar.",
 "試作版": "versión de prueba",
 "使う人": "Usuario",
 "新しい版があります。押すと更新します": "Hay una versión nueva. Toque para actualizar",

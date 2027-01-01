@@ -642,7 +642,9 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
     lastView = viewKey(); lastHN = window.HOUSE_NAMES;
     // 6. 出す建物の名前が変わったら、区域の番号の札を出し直す（札は建物の名前をよけるため・M-3）。
     //    renderHouses からのときは、schedule.js の renderHouses の包みが出し直すので、ここでは呼ばない（二度にしない）
-    const sig = hs.filter(e => e.put).map(e => e.c.lat + ',' + e.c.lng + ',' + e.c.cls + ',' + e.c.text).join('\n');
+    // 目印の印・名前の出方が変わったときも出し直す（番号の札は目印もよけるため・2027-01-01）
+    const sig = hs.filter(e => e.put).map(e => e.c.lat + ',' + e.c.lng + ',' + e.c.cls + ',' + e.c.text)
+      .concat(lms.filter(e => !e.dup).map(e => [e.it.id, e.it.lat, e.it.lng, e.put ? e.t : ''].join(','))).join('\n') + (lms.length ? '|' + z : '');
     if (sig !== hnSig) {
       hnSig = sig;
       if (!fromHouses && typeof window.repaintTerrLabels === 'function') window.repaintTerrLabels();

@@ -42,6 +42,19 @@ jobs:
         run: |
           curl -sf -o /dev/null http://localhost:8765/index.html || { python3 -m http.server 8765 >/dev/null 2>&1 & sleep 1; }
           node tools/shita-tab-test.mjs tanmatsu-gazou/shita-tab
+      - name: 地図の区域の番号（親・枝番・目印との重なり）を確かめる
+        if: always()
+        run: |
+          curl -sf -o /dev/null http://localhost:8765/index.html || { python3 -m http.server 8765 >/dev/null 2>&1 & sleep 1; }
+          mkdir -p tanmatsu-gazou/oya-edaban
+          rc=0
+          for e in webkit android; do
+            for m in normal xlarge; do
+              echo "== $e $m"
+              ENGINE=$e MOJI=$m SHOT=tanmatsu-gazou/oya-edaban node tools/oya-edaban-test.mjs 8765 || rc=1
+            done
+          done
+          exit $rc
       - name: 画像と結果を残す
         if: always()
         uses: actions/upload-artifact@v4

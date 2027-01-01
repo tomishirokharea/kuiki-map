@@ -2224,6 +2224,15 @@ body.duemode .terr-label:not(.duelab){display:none}
     });
     return out;
   }
+  /* 画面に出ている目印（会館・学校など）の印と名前の四角。番号の札は目印に重ねない（2027-01-01・R A さん） */
+  function landmarkObstacles() {
+    if (!map) return { marks: [], names: [] };
+    const box = map.getContainer().getBoundingClientRect();
+    const rects = sel => [...map.getContainer().querySelectorAll(sel)].map(el => el.getBoundingClientRect())
+      .filter(b => b.width && b.height && b.right > box.left && b.bottom > box.top && b.left < box.right && b.top < box.bottom)
+      .map(b => [b.left - box.left - 2, b.top - box.top - 2, b.right - box.left + 2, b.bottom - box.top + 2]);
+    return { marks: rects('.lm-mark > span'), names: rects('.lm-label > span') };
+  }
   // 家の印を描き直したあとも、札を出し直す（家の印が出る・消えるのに合わせて、よける場所を変える）
   if (typeof window.renderHouses === 'function') {
     const _rh = window.renderHouses;
@@ -2388,32 +2397,44 @@ body.duemode .terr-label:not(.duelab){display:none}
     // 家の印・建物の名前と重ならないように、札を少しずらす（2026-11-08）。
     // 今の画面に出ている家の印・名前の大きさを、そのまま障害物として使う（拡大・回転・文字の大きさに合わせられる）
     const obs = houseObstacles();
+    /* 縮めた地図の番号は目印もよける（2027-01-01）。印（.lm-mark）は番号の下の層なので必ずよける。
+       名前は番号より上の層に出て読めるので、場所があるときだけよける（名前まで必ずよけると、親の番号が半分近く消える・監査） */
+    const lm = landmarkObstacles(), marks = obs.concat(lm.marks), every = marks.concat(lm.names);
+    const parentView = items.some(it => it.u.parent); // 親の番号を出している縮めた地図
     const hitR = (r, list) => list.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
     const tlEl = document.getElementById('mapTools'), cbEl = document.getElementById('cardBar');
     const topM = tlEl && !tlEl.hidden ? tlEl.offsetHeight + 8 : 0, botM = cbEl && !cbEl.hidden ? cbEl.offsetHeight + 8 : 0;
     const unscr = pt => map.containerPointToLatLng(map._kmRad ? c0.add(rotPt(pt.subtract(c0), -map._kmRad)) : pt);
     for (const it of items) {
-      const w = cp ? 10 + 9 * it.text.length : 18 + 11 * it.text.length, h = cp ? 24 : 36;
+      // 縮めた地図で出す番号（親の番号・枝番のない区域）。「期限：切」の親の番号は文字だけなので、四角は文字の大きさに合わせる
+      const far = it.u.parent || (parentView && !dmPno(it.t)), slim = far && !on;
+      const w = slim ? 4 + 10 * it.text.length : cp ? 10 + 9 * it.text.length : 18 + 11 * it.text.length, h = slim ? 18 : cp ? 24 : 36;
       const rectAt = pt => [pt.x - w / 2 - 2, pt.y - h / 2 - 2, pt.x + w / 2 + 2, pt.y + h / 2 + 2];
-      let r = rectAt(it.p);
-      if (obs.length && hitR(r, obs)) {
-        // まわりを近い順に探す（区域の線の中・ほかの札とも重ならない所）。見つからなければ今までの場所
-        let found = null;
-        for (const rad of [24, 40, 56, 76, 100, 130]) {
+      // まわりを近い順に探す（区域の線の中・ほかの札とも重ならない所）。見つからなければ null
+      const seek = list => {
+        for (const rad of far ? [10, 17, 24, 32, 40, 56, 76, 100, 130] : [24, 40, 56, 76, 100, 130]) {
           const n = rad < 50 ? 8 : 12;
-          for (let i = 0; i < n && !found; i++) {
+          for (let i = 0; i < n; i++) {
             const a = -Math.PI / 2 + i * 2 * Math.PI / n; // 上から時計回り
             const pt = L.point(it.p.x + Math.cos(a) * rad * (w > h ? 1.3 : 1), it.p.y + Math.sin(a) * rad);
             if (pt.x < w / 2 || pt.y < topM + h / 2 || pt.x > sz.x - w / 2 || pt.y > sz.y - botM - h / 2) continue; // 上の「区域をえらぶ」の列・下の帯の下にはずらさない（監査 Low）
             const rr = rectAt(pt);
-            if (hitR(rr, obs) || hitR(rr, placed)) continue;
+            if (hitR(rr, list) || hitR(rr, placed)) continue;
             const ll = unscr(pt);
-            if (!inPoly(ll.lat, ll.lng, it.u.poly)) continue;
-            found = { pt, ll, rr };
+            if (inPoly(ll.lat, ll.lng, it.u.poly)) return { pt, ll, rr };
           }
-          if (found) break;
         }
+        return null;
+      };
+      let r = rectAt(it.p);
+      // 枝番の番号は今までどおり（家の印・建物の名前だけをよける）
+      const first = far ? every : obs;
+      if (hitR(r, first)) {
+        let found = seek(first);
+        if (!found && far && hitR(r, marks)) found = seek(marks);
         if (found) { it.p = found.pt; it.ll = [found.ll.lat, found.ll.lng]; r = found.rr; }
+        // 目印の印をよける場所がない番号は出さない（拡大すれば出る。えらんだ区域は出す）
+        else if (far && !it.isSel && hitR(r, lm.marks)) continue;
       }
       if (hitR(r, placed)) continue;   // 先に置いた札と重なるものは出さない
       placed.push(r);
